@@ -425,7 +425,6 @@ export class AquariumCanvas {
   }
 
   private update(delta: number): void {
-    this.causticsRenderer.update(this.totalTime);
     this.foodManager.update(delta, this.height);
     this.bubbleManager.update(delta, this.width, this.height, this.bubbleDensity);
     this.rippleManager.update(delta);
@@ -441,7 +440,8 @@ export class AquariumCanvas {
         this.isMouseDown,
         this.width,
         this.height,
-        delta
+        delta,
+        this.decorRenderer.anemones
       );
       fish.update(delta);
     }
@@ -489,8 +489,8 @@ export class AquariumCanvas {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // 2. Animated Caustics Grid
-    this.causticsRenderer.draw(ctx, w, h, theme.causticAlpha);
+    // 2. Animated Non-Tiled Caustics Web
+    this.causticsRenderer.draw(ctx, w, h, this.totalTime, theme.causticAlpha);
 
     // 3. Volumetric God Rays
     this.godRaysRenderer.draw(ctx, w, h, this.totalTime, theme.godRayAlpha);

@@ -4,7 +4,7 @@ import { FoodPellet, WaterRipple } from '../types.ts';
 
 export class BoidsManager {
   /**
-   * Applies separation, alignment, cohesion, boundaries, food attraction, and predator/tap reactions
+   * Applies separation, alignment, cohesion, boundaries, food attraction, anemone hosting, and predator/tap reactions
    */
   public static updateFishForces(
     fish: Fish,
@@ -15,7 +15,8 @@ export class BoidsManager {
     isMouseDown: boolean,
     tankWidth: number,
     tankHeight: number,
-    delta: number
+    delta: number,
+    anemones?: { rootX: number; rootY: number }[]
   ): void {
     const steer = new Vector2D(0, 0);
 
@@ -26,10 +27,10 @@ export class BoidsManager {
     // 2. Schooling (Flocking) if this species schools
     if (fish.species.schooling) {
       const flock = this.calculateFlock(fish, allFishes);
-      steer.add(flock);
+      steer.add(flock.mult(1.4));
     } else {
       // Non-schooling fish still maintain minimum personal space
-      const separation = this.calculateSeparation(fish, allFishes, 45);
+      const separation = this.calculateSeparation(fish, allFishes, 48);
       steer.add(separation.mult(1.2));
     }
 
@@ -41,37 +42,61 @@ export class BoidsManager {
       }
     }
 
-    // 4. Reactions to glass tap ripples
+    // 4. Clownfish Symbiosis Attraction to Sea Anemones
+    if (fish.species.id === 'clownfish' && anemones && anemones.length > 0 && fish.startleTimer <= 0) {
+      let closestAnemone: { rootX: number; rootY: number } | null = null;
+      let minADist = 360;
+
+      for (const a of anemones) {
+        const d = Math.hypot(fish.pos.x - a.rootX, fish.pos.y - (a.rootY - 25));
+        if (d < minADist) {
+          minADist = d;
+          closestAnemone = a;
+        }
+      }
+
+      if (closestAnemone) {
+        const targetX = closestAnemone.rootX + Math.sin(fish.age * 0.8) * 25;
+        const targetY = closestAnemone.rootY - 35 + Math.cos(fish.age * 0.6) * 12;
+        const toAnemone = new Vector2D(targetX - fish.pos.x, targetY - fish.pos.y);
+        const dist = toAnemone.mag();
+        if (dist > 30) {
+          steer.add(toAnemone.normalize().mult(0.65));
+        } else {
+          // Playful hover near tentacles
+          steer.add(new Vector2D(-toAnemone.y, toAnemone.x).normalize().mult(0.4));
+        }
+      }
+    }
+
+    // 5. Reactions to glass tap ripples
     for (const ripple of ripples) {
       const rDist = Math.hypot(fish.pos.x - ripple.x, fish.pos.y - ripple.y);
       if (rDist < ripple.radius + 60 && rDist > ripple.radius - 40) {
-        // Startle!
         const fleeAngle = Math.atan2(fish.pos.y - ripple.y, fish.pos.x - ripple.x);
-        const fleeForce = Vector2D.fromAngle(fleeAngle, 5.0 * (1 - fish.personality.bravery * 0.4));
+        const fleeForce = Vector2D.fromAngle(fleeAngle, 5.2 * (1 - fish.personality.bravery * 0.4));
         steer.add(fleeForce);
         fish.startle();
       }
     }
 
-    // 5. Cursor Interaction
+    // 6. Cursor Interaction
     if (mousePos) {
       const dMouse = fish.pos.dist(mousePos);
-      const cursorRadius = 140;
+      const cursorRadius = 135;
 
       if (dMouse < cursorRadius) {
         if (isMouseDown || fish.personality.bravery < 0.4) {
-          // Flee fast cursor or mouse press
-          const flee = Vector2D.sub(fish.pos, mousePos).normalize().mult(4.0);
+          const flee = Vector2D.sub(fish.pos, mousePos).normalize().mult(3.8);
           steer.add(flee);
-        } else if (fish.personality.curiosity > 0.6 && dMouse > 50) {
-          // Friendly gentle approach
-          const approach = Vector2D.sub(mousePos, fish.pos).normalize().mult(0.8);
+        } else if (fish.personality.curiosity > 0.6 && dMouse > 45) {
+          const approach = Vector2D.sub(mousePos, fish.pos).normalize().mult(0.7);
           steer.add(approach);
         }
       }
     }
 
-    // 6. Natural wandering noise
+    // 7. Natural wandering noise
     const wander = this.calculateWander(fish, delta);
     steer.add(wander);
 
@@ -81,9 +106,9 @@ export class BoidsManager {
 
   private static steerBoundaries(fish: Fish, w: number, h: number): Vector2D {
     const steer = new Vector2D(0, 0);
-    const padX = 80;
-    const padTop = 75; // water surface
-    const padBottom = 95; // sand bed
+    const padX = 75;
+    const padTop = 75;
+    const padBottom = 90;
 
     if (fish.pos.x < padX) {
       steer.x = Math.pow((padX - fish.pos.x) / padX, 2) * 3.0;
@@ -101,8 +126,8 @@ export class BoidsManager {
   }
 
   private static calculateFlock(fish: Fish, others: Fish[]): Vector2D {
-    const sepDist = 55;
-    const neighborDist = 130;
+    const sepDist = 50;
+    const neighborDist = 140;
 
     const sepSteer = new Vector2D(0, 0);
     const alignSteer = new Vector2D(0, 0);
@@ -114,8 +139,6 @@ export class BoidsManager {
     for (const other of others) {
       if (other === fish) continue;
       const d = fish.pos.dist(other.pos);
-
-      // Same species gets stronger cohesion/alignment
       const isSameSpecies = other.species.id === fish.species.id;
 
       if (d > 0 && d < sepDist) {
@@ -134,14 +157,14 @@ export class BoidsManager {
     const netForce = new Vector2D(0, 0);
 
     if (sepCount > 0) {
-      sepSteer.div(sepCount).normalize().mult(1.8);
+      sepSteer.div(sepCount).normalize().mult(1.7);
       netForce.add(sepSteer);
     }
 
     if (neighborCount > 0) {
-      alignSteer.div(neighborCount).normalize().mult(1.0);
+      alignSteer.div(neighborCount).normalize().mult(1.2);
       cohCenter.div(neighborCount);
-      const cohSteer = Vector2D.sub(cohCenter, fish.pos).normalize().mult(0.9);
+      const cohSteer = Vector2D.sub(cohCenter, fish.pos).normalize().mult(1.0);
 
       netForce.add(alignSteer);
       netForce.add(cohSteer);
@@ -165,7 +188,7 @@ export class BoidsManager {
     }
 
     if (count > 0) {
-      steer.div(count).normalize().mult(1.5);
+      steer.div(count).normalize().mult(1.4);
     }
     return steer;
   }
@@ -190,7 +213,6 @@ export class BoidsManager {
     const dist = desired.mag();
 
     if (dist < 18) {
-      // Catch!
       closestFood.eaten = true;
       fish.eatFood();
       return null;
@@ -200,11 +222,11 @@ export class BoidsManager {
   }
 
   private static calculateWander(fish: Fish, _delta: number): Vector2D {
-    fish.wanderAngle += (Math.random() - 0.5) * 0.45;
-    const wanderR = 25;
-    const wanderD = 60;
+    fish.wanderAngle += (Math.random() - 0.5) * 0.4;
+    const wanderR = 24;
+    const wanderD = 55;
     const circleCenter = fish.vel.clone().normalize().mult(wanderD);
     const displacement = Vector2D.fromAngle(fish.wanderAngle, wanderR);
-    return circleCenter.add(displacement).normalize().mult(0.6);
+    return circleCenter.add(displacement).normalize().mult(0.55);
   }
 }
