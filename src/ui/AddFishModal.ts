@@ -7,6 +7,9 @@ import { SeaTurtle } from '../entities/SeaTurtle.ts';
 import { EagleRay } from '../entities/EagleRay.ts';
 import { Seahorse } from '../entities/Seahorse.ts';
 import { HermitCrab } from '../entities/Crab.ts';
+import { Pufferfish } from '../entities/Pufferfish.ts';
+import { Cuttlefish } from '../entities/Cuttlefish.ts';
+import { CoralShrimp } from '../entities/Shrimp.ts';
 import { Vector2D } from '../physics/Vector2D.ts';
 import { soundManager } from '../audio/SoundManager.ts';
 
@@ -48,7 +51,7 @@ export class AddFishModal {
         <div class="modal-header">
           <div class="modal-title-group">
             <h2>Add New Aquatic Life</h2>
-            <p class="subtitle">Choose from 15 colorful tropical fishes, graceful sea turtles, rays, and reef dwellers</p>
+            <p class="subtitle">Choose from 20 colorful tropical fishes, graceful sea turtles, rays, cuttlefish, and reef dwellers</p>
           </div>
           <button class="icon-btn close-btn" id="closeAddFishBtn" title="Close">✕</button>
         </div>
@@ -200,6 +203,15 @@ export class AddFishModal {
       case 'jellyfish':
         this.previewEntity = new Jellyfish(spec, cx, cy - 10, { scale: this.selectedScale });
         break;
+      case 'puffer':
+        this.previewEntity = new Pufferfish(spec, cx, cy, { scale: this.selectedScale * 0.95 });
+        break;
+      case 'cuttlefish':
+        this.previewEntity = new Cuttlefish(spec, cx, cy, { scale: this.selectedScale * 0.9 });
+        break;
+      case 'shrimp':
+        this.previewEntity = new CoralShrimp(spec, cx, cy + 25, { scale: this.selectedScale * 1.1 });
+        break;
       case 'shark':
       case 'fish':
       default: {
@@ -273,6 +285,20 @@ export class AddFishModal {
         } else if (this.previewEntity instanceof HermitCrab) {
           this.previewEntity.pos.set(w * 0.5, h * 0.65);
           this.previewEntity.legPhase += delta * 10.0;
+          this.previewEntity.draw(ctx, false);
+        } else if (this.previewEntity instanceof Pufferfish) {
+          this.previewEntity.pos.set(w * 0.5, h * 0.5);
+          this.previewEntity.finPhase += delta * 12.0;
+          this.previewEntity.draw(ctx, false);
+        } else if (this.previewEntity instanceof Cuttlefish) {
+          this.previewEntity.pos.set(w * 0.5, h * 0.5);
+          this.previewEntity.skirtPhase += delta * 6.5;
+          this.previewEntity.colorShiftPhase += delta * 2.5;
+          this.previewEntity.draw(ctx, false);
+        } else if (this.previewEntity instanceof CoralShrimp) {
+          this.previewEntity.pos.set(w * 0.5, h * 0.65);
+          this.previewEntity.antennaPhase += delta * 3.5;
+          this.previewEntity.legPhase += delta * 6.0;
           this.previewEntity.draw(ctx, false);
         }
       }

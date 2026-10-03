@@ -1,4 +1,6 @@
 import { AquariumCanvas, AquaticEntity } from '../canvas/AquariumCanvas.ts';
+import { Pufferfish } from '../entities/Pufferfish.ts';
+import { soundManager } from '../audio/SoundManager.ts';
 
 export class FishInspector {
   private container: HTMLElement;
@@ -83,6 +85,8 @@ export class FishInspector {
           </p>
 
           <div class="inspector-actions">
+            <button class="btn btn-secondary btn-sm" id="petCreatureBtn">💖 Pet</button>
+            ${this.currentEntity instanceof Pufferfish ? '<button class="btn btn-warning btn-sm" id="pokePufferBtn">🐡 Poke (Puff!)</button>' : ''}
             <button class="btn btn-secondary btn-sm" id="feedTreatBtn">🍎 Give Treat</button>
             <button class="btn btn-secondary btn-sm" id="renameFishBtn">✏️ Rename</button>
             <button class="btn btn-danger btn-sm" id="releaseWildBtn">🌊 Release</button>
@@ -94,6 +98,22 @@ export class FishInspector {
     this.container.querySelector('#closeInspectorBtn')?.addEventListener('click', () => {
       this.aquarium.selectedEntity = null;
       this.aquarium.onSelectEntity?.(null);
+    });
+
+    this.container.querySelector('#petCreatureBtn')?.addEventListener('click', () => {
+      if (this.currentEntity && 'heartTimer' in this.currentEntity) {
+        (this.currentEntity as any).heartTimer = 2.0;
+        (this.currentEntity as any).mood = 'happy';
+        soundManager.playBubblePop();
+        this.update();
+      }
+    });
+
+    this.container.querySelector('#pokePufferBtn')?.addEventListener('click', () => {
+      if (this.currentEntity instanceof Pufferfish) {
+        this.currentEntity.startle();
+        this.update();
+      }
     });
 
     this.container.querySelector('#feedTreatBtn')?.addEventListener('click', () => {
