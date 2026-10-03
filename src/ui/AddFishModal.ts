@@ -1,8 +1,13 @@
-import { AquariumCanvas } from '../canvas/AquariumCanvas.ts';
+import { AquariumCanvas, AquaticEntity } from '../canvas/AquariumCanvas.ts';
 import { SPECIES_CATALOG, SPECIES_LIST } from '../species/SpeciesRegistry.ts';
 import { FishSpeciesId } from '../types.ts';
 import { Fish } from '../entities/Fish.ts';
 import { Jellyfish } from '../entities/Jellyfish.ts';
+import { SeaTurtle } from '../entities/SeaTurtle.ts';
+import { EagleRay } from '../entities/EagleRay.ts';
+import { Seahorse } from '../entities/Seahorse.ts';
+import { HermitCrab } from '../entities/Crab.ts';
+import { Vector2D } from '../physics/Vector2D.ts';
 import { soundManager } from '../audio/SoundManager.ts';
 
 export class AddFishModal {
@@ -12,7 +17,7 @@ export class AddFishModal {
   private selectedScale: number = 1.0;
   private previewCanvas: HTMLCanvasElement | null = null;
   private previewCtx: CanvasRenderingContext2D | null = null;
-  private previewEntity: Fish | Jellyfish | null = null;
+  private previewEntity: AquaticEntity | null = null;
   private previewAnimFrame: number = 0;
 
   constructor(aquarium: AquariumCanvas) {
@@ -43,7 +48,7 @@ export class AddFishModal {
         <div class="modal-header">
           <div class="modal-title-group">
             <h2>Add New Aquatic Life</h2>
-            <p class="subtitle">Select a colorful species and customize your new aquarium companion</p>
+            <p class="subtitle">Choose from 15 colorful tropical fishes, graceful sea turtles, rays, and reef dwellers</p>
           </div>
           <button class="icon-btn close-btn" id="closeAddFishBtn" title="Close">✕</button>
         </div>
@@ -57,7 +62,7 @@ export class AddFishModal {
                   <div class="species-card-swatch" style="background: linear-gradient(135deg, ${sp.primaryColor}, ${sp.secondaryColor})"></div>
                   <div class="species-card-info">
                     <h4>${sp.name}</h4>
-                    <span class="species-badge">${sp.bodyShape}</span>
+                    <span class="species-badge">${sp.category.toUpperCase()} • ${sp.bodyShape}</span>
                     <p class="species-desc">${sp.description}</p>
                   </div>
                 </div>
@@ -102,7 +107,6 @@ export class AddFishModal {
       </div>
     `;
 
-    // Bind events
     this.modal.querySelector('#closeAddFishBtn')?.addEventListener('click', () => this.close());
     this.modal.querySelector('#cancelAddFishBtn')?.addEventListener('click', () => this.close());
 
@@ -140,7 +144,8 @@ export class AddFishModal {
     const randomNames = [
       'Bubbles', 'Coral', 'Nemo', 'Dory', 'Ziggy', 'Marlin', 'Splash', 'Finley',
       'Sunny', 'Pebble', 'Gill', 'Sparky', 'Echo', 'Tango', 'Marina', 'Rio', 'Pip',
-      'Velvet', 'Aurora', 'Neptune', 'Poseidon', 'Cleo', 'Pearl', 'Skye', 'Orion'
+      'Velvet', 'Aurora', 'Neptune', 'Poseidon', 'Cleo', 'Pearl', 'Crush', 'Apollo',
+      'Pinchy', 'Barnaby', 'Shelly', 'Shadow', 'Blaze', 'Sunkist', 'Koa'
     ];
     this.modal.querySelector('#randomizeNameBtn')?.addEventListener('click', () => {
       const input = this.modal.querySelector('#fishNameInput') as HTMLInputElement;
@@ -149,29 +154,20 @@ export class AddFishModal {
       }
     });
 
-    // Confirm button
+    // Confirm add button
     this.modal.querySelector('#confirmAddFishBtn')?.addEventListener('click', () => {
       const input = this.modal.querySelector('#fishNameInput') as HTMLInputElement;
       const customName = input?.value.trim() || undefined;
 
-      if (this.selectedSpeciesId === 'moon-jellyfish') {
-        const jelly = this.aquarium.addJellyfish({
-          name: customName,
-          scale: this.selectedScale
-        });
-        this.aquarium.selectedEntity = jelly;
-        this.aquarium.onSelectEntity?.(jelly);
-      } else {
-        const fish = this.aquarium.addFish(this.selectedSpeciesId, {
-          name: customName,
-          scale: this.selectedScale
-        });
-        this.aquarium.selectedEntity = fish;
-        this.aquarium.onSelectEntity?.(fish);
-      }
+      const entity = this.aquarium.addEntity(this.selectedSpeciesId, {
+        name: customName,
+        scale: this.selectedScale
+      });
 
-      // Add a celebratory ripple at top center
-      this.aquarium.rippleManager.addRipple(this.aquarium.width * 0.5, 75, 140, false);
+      this.aquarium.selectedEntity = entity;
+      this.aquarium.onSelectEntity?.(entity);
+
+      this.aquarium.rippleManager.addRipple(this.aquarium.width * 0.5, 75, 150, false);
       soundManager.playWaterDrop();
 
       this.close();
@@ -185,13 +181,35 @@ export class AddFishModal {
 
   private updatePreviewEntity(): void {
     const spec = SPECIES_CATALOG[this.selectedSpeciesId];
-    if (spec.isJellyfish) {
-      this.previewEntity = new Jellyfish(spec, 140, 90, { scale: this.selectedScale });
-    } else {
-      const fish = new Fish(spec, 140, 90, { scale: this.selectedScale });
-      fish.vel.set(spec.swimSpeed.min, 0);
-      fish.heading = 0;
-      this.previewEntity = fish;
+    const cx = 140;
+    const cy = 90;
+
+    switch (spec.category) {
+      case 'turtle':
+        this.previewEntity = new SeaTurtle(spec, cx, cy, { scale: this.selectedScale * 0.85 });
+        break;
+      case 'ray':
+        this.previewEntity = new EagleRay(spec, cx, cy, { scale: this.selectedScale * 0.85 });
+        break;
+      case 'seahorse':
+        this.previewEntity = new Seahorse(spec, cx, cy, { scale: this.selectedScale * 1.1 });
+        break;
+      case 'crab':
+        this.previewEntity = new HermitCrab(spec, cx, cy + 30, { scale: this.selectedScale * 1.1 });
+        break;
+      case 'jellyfish':
+        this.previewEntity = new Jellyfish(spec, cx, cy - 10, { scale: this.selectedScale });
+        break;
+      case 'shark':
+      case 'fish':
+      default: {
+        const fish = new Fish(spec, cx, cy, { scale: this.selectedScale * 0.9 });
+        fish.vel.set(spec.swimSpeed.min, 0);
+        fish.facing = 1;
+        fish.turnScaleX = 1;
+        this.previewEntity = fish;
+        break;
+      }
     }
   }
 
@@ -218,21 +236,20 @@ export class AddFishModal {
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
 
-        // Water caustic subtle grid
+        // Grid border
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
         ctx.lineWidth = 1;
-        ctx.strokeRect(10, 10, w - 20, h - 20);
+        ctx.strokeRect(8, 8, w - 16, h - 16);
 
         if (this.previewEntity instanceof Fish) {
           this.previewEntity.swimPhase += delta * 5.0;
           this.previewEntity.finPhase += delta * 6.0;
-          this.previewEntity.pos.set(w * 0.48, h * 0.52);
-          this.previewEntity.heading = 0;
+          this.previewEntity.pos.set(w * 0.5, h * 0.5);
           this.previewEntity.spine.update(
-            this.previewEntity.pos,
+            new Vector2D(0, 0),
             0,
             this.previewEntity.swimPhase,
-            1.0,
+            0.9,
             this.previewEntity.species.aspectRatio
           );
           this.previewEntity.draw(ctx, false, false);
@@ -240,6 +257,23 @@ export class AddFishModal {
           this.previewEntity.pos.set(w * 0.5, h * 0.45);
           this.previewEntity.update(delta, w, h);
           this.previewEntity.draw(ctx, false, false);
+        } else if (this.previewEntity instanceof SeaTurtle) {
+          this.previewEntity.pos.set(w * 0.5, h * 0.5);
+          this.previewEntity.strokePhase += delta * 2.0;
+          this.previewEntity.draw(ctx, false);
+        } else if (this.previewEntity instanceof EagleRay) {
+          this.previewEntity.pos.set(w * 0.5, h * 0.5);
+          this.previewEntity.wingPhase += delta * 2.5;
+          this.previewEntity.draw(ctx, false);
+        } else if (this.previewEntity instanceof Seahorse) {
+          this.previewEntity.pos.set(w * 0.5, h * 0.5);
+          this.previewEntity.finFlutter += delta * 24.0;
+          this.previewEntity.tailCurlPhase += delta * 2.0;
+          this.previewEntity.draw(ctx, false);
+        } else if (this.previewEntity instanceof HermitCrab) {
+          this.previewEntity.pos.set(w * 0.5, h * 0.65);
+          this.previewEntity.legPhase += delta * 10.0;
+          this.previewEntity.draw(ctx, false);
         }
       }
 

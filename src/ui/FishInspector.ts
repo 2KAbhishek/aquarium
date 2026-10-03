@@ -1,10 +1,8 @@
-import { Fish } from '../entities/Fish.ts';
-import { Jellyfish } from '../entities/Jellyfish.ts';
-import { AquariumCanvas } from '../canvas/AquariumCanvas.ts';
+import { AquariumCanvas, AquaticEntity } from '../canvas/AquariumCanvas.ts';
 
 export class FishInspector {
   private container: HTMLElement;
-  private currentEntity: Fish | Jellyfish | null = null;
+  private currentEntity: AquaticEntity | null = null;
   private aquarium: AquariumCanvas;
 
   constructor(aquarium: AquariumCanvas) {
@@ -14,7 +12,7 @@ export class FishInspector {
     document.body.appendChild(this.container);
   }
 
-  public show(entity: Fish | Jellyfish | null): void {
+  public show(entity: AquaticEntity | null): void {
     this.currentEntity = entity;
     if (!entity) {
       this.container.classList.add('hidden');
@@ -71,6 +69,11 @@ export class FishInspector {
           </div>
 
           <div class="inspector-stat-row">
+            <span class="stat-label">Category:</span>
+            <span class="stat-value">${this.capitalize(species.category)}</span>
+          </div>
+
+          <div class="inspector-stat-row">
             <span class="stat-label">Temperament:</span>
             <span class="stat-value">${this.capitalize(species.temperament)}</span>
           </div>
@@ -88,7 +91,6 @@ export class FishInspector {
       </div>
     `;
 
-    // Bind action buttons
     this.container.querySelector('#closeInspectorBtn')?.addEventListener('click', () => {
       this.aquarium.selectedEntity = null;
       this.aquarium.onSelectEntity?.(null);
@@ -96,13 +98,13 @@ export class FishInspector {
 
     this.container.querySelector('#feedTreatBtn')?.addEventListener('click', () => {
       if (this.currentEntity) {
-        this.aquarium.foodManager.dropFood(this.currentEntity.pos.x, Math.max(70, this.currentEntity.pos.y - 40), 2);
+        this.aquarium.foodManager.dropFood(this.currentEntity.pos.x, Math.max(70, this.currentEntity.pos.y - 35), 2);
       }
     });
 
     this.container.querySelector('#renameFishBtn')?.addEventListener('click', () => {
       if (!this.currentEntity) return;
-      const newName = prompt('Enter a new name for your fish:', this.currentEntity.name);
+      const newName = prompt('Enter a new name for your creature:', this.currentEntity.name);
       if (newName && newName.trim()) {
         this.currentEntity.name = newName.trim();
         const title = this.container.querySelector('#inspectorName');
