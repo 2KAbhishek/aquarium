@@ -563,27 +563,27 @@ export class AquariumCanvas {
     }
 
     for (const jelly of this.jellyfishes) {
-      jelly.update(delta, this.width, this.height);
+      jelly.update(delta, this.width, this.height, this.foodManager.foods);
     }
 
     for (const turtle of this.turtles) {
-      turtle.update(delta, this.width, this.height);
+      turtle.update(delta, this.width, this.height, this.foodManager.foods);
     }
 
     for (const ray of this.rays) {
-      ray.update(delta, this.width, this.height);
+      ray.update(delta, this.width, this.height, this.foodManager.foods);
     }
 
     for (const seahorse of this.seahorses) {
-      seahorse.update(delta, this.width, this.height);
+      seahorse.update(delta, this.width, this.height, this.foodManager.foods);
     }
 
     for (const puffer of this.puffers) {
-      puffer.update(delta, this.width, this.height);
+      puffer.update(delta, this.width, this.height, this.foodManager.foods);
     }
 
     for (const cuttle of this.cuttlefishes) {
-      cuttle.update(delta, this.width, this.height);
+      cuttle.update(delta, this.width, this.height, this.foodManager.foods);
     }
 
     for (const crab of this.crabs) {

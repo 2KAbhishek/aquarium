@@ -1,5 +1,5 @@
 import { Vector2D } from '../physics/Vector2D.ts';
-import { FishSpeciesDefinition, FishMood } from '../types.ts';
+import { FishSpeciesDefinition, FishMood, FoodPellet } from '../types.ts';
 import { soundManager } from '../audio/SoundManager.ts';
 
 export class SeaTurtle {
@@ -16,6 +16,7 @@ export class SeaTurtle {
   public scale: number = 1.0;
   public depthLayer: number = 1;
 
+  public age: number = 0;
   public hunger: number = 90;
   public mood: FishMood = 'happy';
 
@@ -42,9 +43,37 @@ export class SeaTurtle {
     this.vel = new Vector2D(this.facing * 0.8, 0);
   }
 
-  public update(delta: number, w: number, h: number): void {
+  public update(delta: number, w: number, h: number, foods?: FoodPellet[]): void {
+    this.age += delta;
+    this.hunger = Math.max(0, this.hunger - delta * 0.15);
     this.strokePhase += delta * this.strokeSpeed;
     const flapPower = Math.max(0, Math.sin(this.strokePhase));
+
+    // Food seeking & eating
+    if (foods && foods.length > 0) {
+      let closestFood: FoodPellet | null = null;
+      let minDist = 160 * this.scale;
+      for (const food of foods) {
+        if (!food.eaten) {
+          const d = Math.hypot(food.x - this.pos.x, food.y - this.pos.y);
+          if (d < minDist) {
+            minDist = d;
+            closestFood = food;
+          }
+        }
+      }
+
+      if (closestFood) {
+        const dx = closestFood.x - this.pos.x;
+        const dy = closestFood.y - this.pos.y;
+        this.vel.x += Math.sign(dx) * 0.035 * delta * 60;
+        this.vel.y += Math.sign(dy) * 0.025 * delta * 60;
+        if (minDist < 32 * this.scale) {
+          closestFood.eaten = true;
+          this.eatFood();
+        }
+      }
+    }
 
     // Propulsion impulse during downstroke (gentle & rhythmic for an ancient sea turtle)
     this.vel.x += this.facing * flapPower * 0.025 * delta * 60;
@@ -336,12 +365,17 @@ export class SeaTurtle {
 
     // Selection ring
     if (isSelected) {
+      ctx.save();
       ctx.beginPath();
       ctx.arc(0, 0, 52, 0, Math.PI * 2);
-      ctx.strokeStyle = '#00f5ff';
+      ctx.strokeStyle = '#00f0ff';
       ctx.lineWidth = 2.0;
-      ctx.setLineDash([6, 5]);
+      ctx.lineDashOffset = -performance.now() * 0.012;
+      ctx.setLineDash([7, 5]);
+      ctx.shadowColor = '#00f0ff';
+      ctx.shadowBlur = 8;
       ctx.stroke();
+      ctx.restore();
     }
 
     ctx.restore();

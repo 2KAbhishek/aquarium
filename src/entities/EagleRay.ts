@@ -1,5 +1,5 @@
 import { Vector2D } from '../physics/Vector2D.ts';
-import { FishSpeciesDefinition, FishMood } from '../types.ts';
+import { FishSpeciesDefinition, FishMood, FoodPellet } from '../types.ts';
 import { soundManager } from '../audio/SoundManager.ts';
 
 export class EagleRay {
@@ -16,6 +16,7 @@ export class EagleRay {
   public scale: number = 1.0;
   public depthLayer: number = 1;
 
+  public age: number = 0;
   public hunger: number = 88;
   public mood: FishMood = 'happy';
 
@@ -39,8 +40,36 @@ export class EagleRay {
     this.vel = new Vector2D(this.facing * 1.2, 0);
   }
 
-  public update(delta: number, w: number, h: number): void {
+  public update(delta: number, w: number, h: number, foods?: FoodPellet[]): void {
+    this.age += delta;
+    this.hunger = Math.max(0, this.hunger - delta * 0.18);
     this.wingPhase += delta * this.wingSpeed;
+
+    // Food seeking & eating
+    if (foods && foods.length > 0) {
+      let closestFood: FoodPellet | null = null;
+      let minDist = 150 * this.scale;
+      for (const food of foods) {
+        if (!food.eaten) {
+          const d = Math.hypot(food.x - this.pos.x, food.y - this.pos.y);
+          if (d < minDist) {
+            minDist = d;
+            closestFood = food;
+          }
+        }
+      }
+
+      if (closestFood) {
+        const dx = closestFood.x - this.pos.x;
+        const dy = closestFood.y - this.pos.y;
+        this.vel.x += Math.sign(dx) * 0.04 * delta * 60;
+        this.vel.y += Math.sign(dy) * 0.03 * delta * 60;
+        if (minDist < 32 * this.scale) {
+          closestFood.eaten = true;
+          this.eatFood();
+        }
+      }
+    }
 
     // Wing flight wave propulsion
     this.vel.x += this.facing * 0.025 * delta * 60;
@@ -268,12 +297,17 @@ export class EagleRay {
 
     // Selection ring
     if (isSelected) {
+      ctx.save();
       ctx.beginPath();
       ctx.arc(0, 0, 58, 0, Math.PI * 2);
-      ctx.strokeStyle = '#00f5ff';
+      ctx.strokeStyle = '#00f0ff';
       ctx.lineWidth = 2.0;
-      ctx.setLineDash([6, 5]);
+      ctx.lineDashOffset = -performance.now() * 0.012;
+      ctx.setLineDash([7, 5]);
+      ctx.shadowColor = '#00f0ff';
+      ctx.shadowBlur = 8;
       ctx.stroke();
+      ctx.restore();
     }
 
     ctx.restore();

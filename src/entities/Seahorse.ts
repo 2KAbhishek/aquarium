@@ -1,5 +1,5 @@
 import { Vector2D } from '../physics/Vector2D.ts';
-import { FishSpeciesDefinition, FishMood } from '../types.ts';
+import { FishSpeciesDefinition, FishMood, FoodPellet } from '../types.ts';
 import { soundManager } from '../audio/SoundManager.ts';
 
 export class Seahorse {
@@ -15,6 +15,7 @@ export class Seahorse {
   public scale: number = 1.0;
   public depthLayer: number = 1;
 
+  public age: number = 0;
   public hunger: number = 85;
   public mood: FishMood = 'happy';
 
@@ -37,9 +38,37 @@ export class Seahorse {
     this.vel = new Vector2D(this.facing * 0.35, (Math.random() - 0.5) * 0.2);
   }
 
-  public update(delta: number, w: number, h: number): void {
+  public update(delta: number, w: number, h: number, foods?: FoodPellet[]): void {
+    this.age += delta;
+    this.hunger = Math.max(0, this.hunger - delta * 0.16);
     this.finFlutter += delta * 24.0; // Rapid ~20Hz fluttering fin
     this.tailCurlPhase += delta * 1.5;
+
+    // Food seeking & eating
+    if (foods && foods.length > 0) {
+      let closestFood: FoodPellet | null = null;
+      let minDist = 100 * this.scale;
+      for (const food of foods) {
+        if (!food.eaten) {
+          const d = Math.hypot(food.x - this.pos.x, food.y - this.pos.y);
+          if (d < minDist) {
+            minDist = d;
+            closestFood = food;
+          }
+        }
+      }
+
+      if (closestFood) {
+        const dx = closestFood.x - this.pos.x;
+        const dy = closestFood.y - this.pos.y;
+        this.vel.x += Math.sign(dx) * 0.025 * delta * 60;
+        this.vel.y += Math.sign(dy) * 0.025 * delta * 60;
+        if (minDist < 20 * this.scale) {
+          closestFood.eaten = true;
+          this.eatFood();
+        }
+      }
+    }
 
     // Upright hover drift with small sinusoidal bobbing
     const bob = Math.sin(this.tailCurlPhase) * 0.2;
@@ -227,12 +256,17 @@ export class Seahorse {
 
     // Selection ring
     if (isSelected) {
+      ctx.save();
       ctx.beginPath();
       ctx.arc(0, 0, 32, 0, Math.PI * 2);
-      ctx.strokeStyle = '#00f5ff';
+      ctx.strokeStyle = '#00f0ff';
       ctx.lineWidth = 2.0;
-      ctx.setLineDash([5, 4]);
+      ctx.lineDashOffset = -performance.now() * 0.012;
+      ctx.setLineDash([7, 5]);
+      ctx.shadowColor = '#00f0ff';
+      ctx.shadowBlur = 8;
       ctx.stroke();
+      ctx.restore();
     }
 
     ctx.restore();

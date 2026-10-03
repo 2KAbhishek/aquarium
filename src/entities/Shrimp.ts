@@ -237,12 +237,17 @@ export class CoralShrimp {
 
     // Selection ring
     if (isSelected) {
+      ctx.save();
       ctx.beginPath();
       ctx.arc(0, 0, 32, 0, Math.PI * 2);
-      ctx.strokeStyle = '#00f5ff';
+      ctx.strokeStyle = '#00f0ff';
       ctx.lineWidth = 2.0;
-      ctx.setLineDash([5, 4]);
+      ctx.lineDashOffset = -performance.now() * 0.012;
+      ctx.setLineDash([7, 5]);
+      ctx.shadowColor = '#00f0ff';
+      ctx.shadowBlur = 8;
       ctx.stroke();
+      ctx.restore();
     }
 
     ctx.restore();

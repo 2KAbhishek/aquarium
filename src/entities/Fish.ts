@@ -1016,9 +1016,12 @@ export class Fish {
     ctx.save();
     ctx.beginPath();
     ctx.arc(-r * 0.4, 0, r + 6, 0, Math.PI * 2);
-    ctx.strokeStyle = '#00f5ff';
+    ctx.strokeStyle = '#00f0ff';
     ctx.lineWidth = 2.0;
-    ctx.setLineDash([6, 5]);
+    ctx.lineDashOffset = -performance.now() * 0.012;
+    ctx.setLineDash([7, 5]);
+    ctx.shadowColor = '#00f0ff';
+    ctx.shadowBlur = 8;
     ctx.stroke();
     ctx.restore();
   }

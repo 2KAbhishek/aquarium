@@ -1,5 +1,5 @@
 import { Vector2D } from '../physics/Vector2D.ts';
-import { FishSpeciesDefinition, FishMood } from '../types.ts';
+import { FishSpeciesDefinition, FishMood, FoodPellet } from '../types.ts';
 import { soundManager } from '../audio/SoundManager.ts';
 
 export class Jellyfish {
@@ -13,6 +13,7 @@ export class Jellyfish {
   public scale: number = 1.0;
   public depthLayer: number = 1;
 
+  public age: number = 0;
   public hunger: number = 90;
   public mood: FishMood = 'happy';
 
@@ -54,8 +55,34 @@ export class Jellyfish {
     }
   }
 
-  public update(delta: number, w: number, h: number): void {
+  public update(delta: number, w: number, h: number, foods?: FoodPellet[]): void {
+    this.age += delta;
+    this.hunger = Math.max(0, this.hunger - delta * 0.15);
     this.pulsePhase += delta * this.pulseSpeed;
+
+    // Food seeking & eating (oral arms catch food)
+    if (foods && foods.length > 0) {
+      let closestFood: FoodPellet | null = null;
+      let minDist = 90 * this.scale;
+      for (const food of foods) {
+        if (!food.eaten) {
+          const d = Math.hypot(food.x - this.pos.x, food.y - this.pos.y);
+          if (d < minDist) {
+            minDist = d;
+            closestFood = food;
+          }
+        }
+      }
+
+      if (closestFood) {
+        const dx = closestFood.x - this.pos.x;
+        this.vel.x += Math.sign(dx) * 0.02 * delta * 60;
+        if (minDist < 26 * this.scale) {
+          closestFood.eaten = true;
+          this.eatFood();
+        }
+      }
+    }
 
     // Rhythmic pulse calculation: rapid contraction, slow gentle relaxation
     const rawPulse = Math.sin(this.pulsePhase);
@@ -239,12 +266,17 @@ export class Jellyfish {
 
     // 5. Selection Ring
     if (isSelected) {
+      ctx.save();
       ctx.beginPath();
       ctx.arc(0, -bellHeight * 0.4, bellRadius + 14, 0, Math.PI * 2);
-      ctx.strokeStyle = '#00f5ff';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = '#00f0ff';
+      ctx.lineWidth = 2.0;
+      ctx.lineDashOffset = -performance.now() * 0.012;
+      ctx.setLineDash([7, 5]);
+      ctx.shadowColor = '#00f0ff';
+      ctx.shadowBlur = 8;
       ctx.stroke();
+      ctx.restore();
     }
 
     ctx.restore();
