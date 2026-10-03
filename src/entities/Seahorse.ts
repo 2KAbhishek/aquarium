@@ -47,17 +47,19 @@ export class Seahorse {
     this.vel.mult(0.97);
 
     // Prefer bottom-half depth near plants
-    if (this.pos.y < h * 0.45) this.vel.y += 0.05;
-    if (this.pos.y > h - 85) this.vel.y -= 0.06;
+    if (this.pos.y < h * 0.45) this.vel.y += 0.03;
+    if (this.pos.y > h - 85) this.vel.y -= 0.03;
 
     const pad = 80 * this.scale;
     if (this.pos.x < pad) {
       this.targetFacing = 1;
-      this.vel.x += 0.18;
+      this.vel.x += 0.03 * delta * 60;
     } else if (this.pos.x > w - pad) {
       this.targetFacing = -1;
-      this.vel.x -= 0.18;
+      this.vel.x -= 0.03 * delta * 60;
     }
+
+    this.vel.limit(0.75);
 
     this.pos.add(this.vel);
 

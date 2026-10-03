@@ -42,21 +42,23 @@ export class EagleRay {
     this.wingPhase += delta * this.wingSpeed;
 
     // Wing flight wave propulsion
-    this.vel.x += this.facing * 0.05 * delta * 60;
+    this.vel.x += this.facing * 0.025 * delta * 60;
     this.vel.mult(0.98);
 
     // Hover bounds
-    if (this.pos.y < 110) this.vel.y += 0.08;
-    if (this.pos.y > h - 130) this.vel.y -= 0.08;
+    if (this.pos.y < 110) this.vel.y += 0.04;
+    if (this.pos.y > h - 130) this.vel.y -= 0.04;
 
     const pad = 120 * this.scale;
     if (this.pos.x < pad) {
       this.targetFacing = 1;
-      this.vel.x += 0.28;
+      this.vel.x += 0.06 * delta * 60;
     } else if (this.pos.x > w - pad) {
       this.targetFacing = -1;
-      this.vel.x -= 0.28;
+      this.vel.x -= 0.06 * delta * 60;
     }
+
+    this.vel.limit(1.6);
 
     this.pos.add(this.vel);
 

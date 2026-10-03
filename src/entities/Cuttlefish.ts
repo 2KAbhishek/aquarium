@@ -48,20 +48,22 @@ export class Cuttlefish {
       this.jetTimer = 0;
       this.vel.x += this.facing * 0.4;
     }
-    this.vel.mult(0.98);
+    this.vel.mult(0.975);
 
     // Hover bounds
-    if (this.pos.y < 120) this.vel.y += 0.06;
-    if (this.pos.y > h - 110) this.vel.y -= 0.06;
+    if (this.pos.y < 120) this.vel.y += 0.04;
+    if (this.pos.y > h - 110) this.vel.y -= 0.04;
 
     const pad = 95 * this.scale;
     if (this.pos.x < pad) {
       this.targetFacing = 1;
-      this.vel.x += 0.22;
+      this.vel.x += 0.05 * delta * 60;
     } else if (this.pos.x > w - pad) {
       this.targetFacing = -1;
-      this.vel.x -= 0.22;
+      this.vel.x -= 0.05 * delta * 60;
     }
+
+    this.vel.limit(1.2);
 
     this.pos.add(this.vel);
 

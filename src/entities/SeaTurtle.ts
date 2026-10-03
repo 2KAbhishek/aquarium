@@ -45,36 +45,39 @@ export class SeaTurtle {
     this.strokePhase += delta * this.strokeSpeed;
     const flapPower = Math.max(0, Math.sin(this.strokePhase));
 
-    // Propulsion impulse during downstroke
-    this.vel.x += this.facing * flapPower * 0.08 * delta * 60;
-    this.vel.mult(0.985);
+    // Propulsion impulse during downstroke (gentle & rhythmic for an ancient sea turtle)
+    this.vel.x += this.facing * flapPower * 0.025 * delta * 60;
+    this.vel.mult(0.975);
 
     // Surfacing behavior to breathe air
     this.breathTimer -= delta;
     if (this.breathTimer <= 0) {
-      // Steer toward surface
-      this.vel.y += -0.15;
+      // Gentle ascent toward surface
+      this.vel.y += -0.025 * delta * 60;
       if (this.pos.y <= 75) {
         // Reached surface! Take breath
         soundManager.playBubblePop();
-        this.breathTimer = 25 + Math.random() * 25;
+        this.breathTimer = 30 + Math.random() * 30;
         this.mood = 'happy';
       }
     } else {
       // Gentle depth hover
-      if (this.pos.y < 120) this.vel.y += 0.06;
-      if (this.pos.y > h - 140) this.vel.y -= 0.08;
+      if (this.pos.y < 120) this.vel.y += 0.02;
+      if (this.pos.y > h - 140) this.vel.y -= 0.03;
     }
 
     // Boundaries & Guidance
     const pad = 110 * this.scale;
     if (this.pos.x < pad) {
       this.targetFacing = 1;
-      this.vel.x += 0.25;
+      this.vel.x += 0.05 * delta * 60;
     } else if (this.pos.x > w - pad) {
       this.targetFacing = -1;
-      this.vel.x -= 0.25;
+      this.vel.x -= 0.05 * delta * 60;
     }
+
+    // Strict speed cap for serene, ancient turtle gliding
+    this.vel.limit(1.25);
 
     this.pos.add(this.vel);
 
