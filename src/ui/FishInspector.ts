@@ -77,6 +77,7 @@ export class FishInspector {
     this.container.innerHTML = `
       <div class="inspector-card glass-panel">
         <div class="inspector-header">
+          <div class="inspector-avatar" style="background: linear-gradient(135deg, ${species.primaryColor}, ${species.secondaryColor});"></div>
           <div class="inspector-title-group">
             <h3 class="inspector-name" id="inspectorName">${name}</h3>
             <span class="inspector-species">${species.name} (<em>${species.scientificName}</em>)</span>
@@ -145,6 +146,13 @@ export class FishInspector {
     this.container.querySelector('#feedTreatBtn')?.addEventListener('click', () => {
       if (this.currentEntity) {
         this.aquarium.foodManager.dropFood(this.currentEntity.pos.x, Math.max(70, this.currentEntity.pos.y - 35), 2);
+        soundManager.playWaterDrop();
+        this.currentEntity.mood = 'happy';
+        this.currentEntity.hunger = Math.min(100, this.currentEntity.hunger + 25);
+        if ('heartTimer' in this.currentEntity) {
+          (this.currentEntity as any).heartTimer = 2.0;
+        }
+        this.update();
       }
     });
 

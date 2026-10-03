@@ -367,9 +367,24 @@ button, .btn, .icon-btn, .mode-pill, .dock-item, .species-card {
 
 .inspector-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  gap: 12px;
   justify-content: space-between;
   margin-bottom: 12px;
+}
+
+.inspector-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.4);
+  flex-shrink: 0;
+}
+
+.inspector-title-group {
+  flex: 1;
+  min-width: 0;
 }
 
 .inspector-title-group h3 {

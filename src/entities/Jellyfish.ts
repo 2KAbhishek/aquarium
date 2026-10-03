@@ -16,6 +16,7 @@ export class Jellyfish {
   public age: number = 0;
   public hunger: number = 90;
   public mood: FishMood = 'happy';
+  public heartTimer: number = 0;
 
   // Bell pulse physics
   public pulsePhase: number = Math.random() * Math.PI * 2;
@@ -58,6 +59,7 @@ export class Jellyfish {
   public update(delta: number, w: number, h: number, foods?: FoodPellet[]): void {
     this.age += delta;
     this.hunger = Math.max(0, this.hunger - delta * 0.15);
+    if (this.heartTimer > 0) this.heartTimer -= delta;
     this.pulsePhase += delta * this.pulseSpeed;
 
     // Food seeking & eating (oral arms catch food)
@@ -169,6 +171,7 @@ export class Jellyfish {
   public eatFood(): void {
     this.hunger = Math.min(100, this.hunger + 30);
     this.mood = 'happy';
+    this.heartTimer = 2.0;
     soundManager.playEat();
   }
 
@@ -279,9 +282,14 @@ export class Jellyfish {
       ctx.restore();
     }
 
+    // 6. Floating Heart
+    if (this.heartTimer > 0) {
+      this.drawHeart(ctx, 0, -bellHeight * 0.85);
+    }
+
     ctx.restore();
 
-    // 6. Draw world-space tentacles
+    // 7. Draw world-space tentacles
     ctx.save();
     for (const tentacle of this.tentacles) {
       ctx.beginPath();
@@ -294,6 +302,24 @@ export class Jellyfish {
       ctx.lineWidth = 1.2 * this.scale;
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  private drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+    ctx.save();
+    ctx.translate(x, y - (2.0 - this.heartTimer) * 12);
+    const alpha = Math.min(1, this.heartTimer);
+    ctx.globalAlpha = alpha;
+
+    ctx.fillStyle = '#ff4081';
+    ctx.beginPath();
+    const s = 0.8;
+    ctx.scale(s, s);
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-10, -10, -15, 5, 0, 15);
+    ctx.bezierCurveTo(15, 5, 10, -10, 0, 0);
+    ctx.fill();
+
     ctx.restore();
   }
 }
