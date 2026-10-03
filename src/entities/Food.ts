@@ -1,7 +1,8 @@
-import { FoodPellet } from '../types.ts';
+import { FoodPellet, FoodCrumbParticle } from '../types.ts';
 
 export class FoodManager {
   public foods: FoodPellet[] = [];
+  public crumbs: FoodCrumbParticle[] = [];
 
   public dropFood(x: number, y: number, count: number = 3): void {
     const foodColors = ['#ffab40', '#ff6d00', '#d84315', '#ffd54f', '#aed581'];
@@ -26,28 +27,41 @@ export class FoodManager {
     }
   }
 
+  public spawnCrumbs(x: number, y: number, color: string = '#ffd54f'): void {
+    for (let i = 0; i < 5; i++) {
+      this.crumbs.push({
+        x: x + (Math.random() - 0.5) * 8,
+        y: y + (Math.random() - 0.5) * 8,
+        vx: (Math.random() - 0.5) * 0.6,
+        vy: 0.2 + Math.random() * 0.4,
+        radius: 1.0 + Math.random() * 1.2,
+        color,
+        alpha: 0.85,
+        life: 1.0
+      });
+    }
+  }
+
   public update(delta: number, tankHeight: number): void {
     const sandFloor = tankHeight - 35;
 
+    // 1. Sinking food
     for (let i = this.foods.length - 1; i >= 0; i--) {
       const f = this.foods[i];
 
       if (f.eaten) {
+        this.spawnCrumbs(f.x, f.y, f.color);
         this.foods.splice(i, 1);
         continue;
       }
 
-      // Sinking physics with gentle sinusoidal drift
       f.wobblePhase += delta * 3.5;
       const lateralDrift = Math.sin(f.wobblePhase) * 0.45;
 
       f.x += (f.vx + lateralDrift) * delta * 50;
       f.y += f.vy * delta * 50;
-
-      // Water drag
       f.vx *= 0.98;
 
-      // Bottom rest and slow dissolving
       if (f.y >= sandFloor) {
         f.y = sandFloor;
         f.vy = 0;
@@ -58,27 +72,48 @@ export class FoodManager {
         }
       }
     }
+
+    // 2. Dispersing crumbs
+    for (let i = this.crumbs.length - 1; i >= 0; i--) {
+      const c = this.crumbs[i];
+      c.life -= delta * 0.8;
+      c.alpha = Math.max(0, c.life);
+      c.x += c.vx * delta * 50;
+      c.y += c.vy * delta * 50;
+
+      if (c.life <= 0) {
+        this.crumbs.splice(i, 1);
+      }
+    }
   }
 
   public draw(ctx: CanvasRenderingContext2D): void {
     ctx.save();
+
+    // Draw food pellets and flakes
     for (const f of this.foods) {
       if (f.eaten) continue;
 
       ctx.beginPath();
       if (f.type === 'flake') {
-        // Flake is an organic irregular oval
         ctx.ellipse(f.x, f.y, f.radius * 1.3, f.radius * 0.8, f.wobblePhase, 0, Math.PI * 2);
       } else {
-        // Round sinking pellet
         ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
       }
 
       ctx.fillStyle = f.color;
-      ctx.shadowColor = 'rgba(0,0,0,0.3)';
-      ctx.shadowBlur = 3;
       ctx.fill();
     }
+
+    // Draw floating crumbs
+    for (const c of this.crumbs) {
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, c.radius, 0, Math.PI * 2);
+      ctx.fillStyle = c.color;
+      ctx.globalAlpha = c.alpha;
+      ctx.fill();
+    }
+
     ctx.restore();
   }
 }
