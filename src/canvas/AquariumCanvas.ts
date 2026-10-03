@@ -178,6 +178,23 @@ export class AquariumCanvas {
 
     this.canvas.addEventListener('mousemove', (e) => {
       this.mousePos = getPos(e);
+
+      // Interactive hover cursor: change to pointer when hovering over any creature
+      const hovered = this.findEntityAt(this.mousePos.x, this.mousePos.y, 4);
+      if (hovered) {
+        this.canvas.style.cursor = 'pointer';
+      } else {
+        if (this.toolMode === 'feed') {
+          this.canvas.style.cursor = 'crosshair';
+        } else if (this.toolMode === 'hand') {
+          this.canvas.style.cursor = 'grab';
+        } else if (this.toolMode === 'tap') {
+          this.canvas.style.cursor = 'cell';
+        } else {
+          this.canvas.style.cursor = 'default';
+        }
+      }
+
       if (this.isMouseDown && this.toolMode === 'feed') {
         const now = performance.now();
         if (now - this.lastMouseFeedTime > 120) {
@@ -250,21 +267,30 @@ export class AquariumCanvas {
     const hitTolerance = isTouch ? 18 : 4;
     const clicked = this.findEntityAt(pos.x, pos.y, hitTolerance);
 
-    if (this.toolMode === 'inspect') {
-      this.selectedEntity = clicked;
-      this.onSelectEntity?.(this.selectedEntity);
-      if (clicked) soundManager.playFishDart();
-      return;
-    }
-
-    if (clicked && !this.selectedEntity) {
+    // If an entity was already selected and user clicked elsewhere on empty water, close inspector:
+    if (this.selectedEntity && !clicked) {
+      this.selectedEntity = null;
+      this.onSelectEntity?.(null);
+    } else if (clicked && clicked !== this.selectedEntity) {
+      // User clicked on a creature (or switched to a different creature):
       this.selectedEntity = clicked;
       this.onSelectEntity?.(this.selectedEntity);
       soundManager.playFishDart();
+      this.rippleManager.addRipple(pos.x, pos.y, 65, false);
 
-      // Tap on puffer inflates it!
-      if (clicked instanceof Pufferfish) {
+      if (clicked instanceof Pufferfish && this.toolMode === 'hand') {
         clicked.startle();
+      }
+      return;
+    } else if (clicked && clicked === this.selectedEntity) {
+      // User clicked on the currently selected creature again:
+      soundManager.playFishDart();
+      this.rippleManager.addRipple(pos.x, pos.y, 65, false);
+      if (this.toolMode === 'hand') {
+        clicked.hunger = Math.min(100, clicked.hunger + 10);
+        clicked.mood = 'happy';
+        if ('heartTimer' in clicked) (clicked as any).heartTimer = 2.0;
+        if (clicked instanceof Pufferfish) clicked.startle();
       }
       return;
     }
@@ -284,11 +310,6 @@ export class AquariumCanvas {
       }
     } else if (this.toolMode === 'hand') {
       this.rippleManager.addRipple(pos.x, pos.y, 60, false);
-      if (clicked) {
-        clicked.hunger = Math.min(100, clicked.hunger + 10);
-        clicked.mood = 'happy';
-        if (clicked instanceof Pufferfish) clicked.startle();
-      }
     }
   }
 

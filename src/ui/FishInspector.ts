@@ -12,6 +12,33 @@ export class FishInspector {
     this.container = document.createElement('div');
     this.container.className = 'fish-inspector hidden';
     document.body.appendChild(this.container);
+
+    // Close when clicking anywhere outside the inspector card
+    document.addEventListener('pointerdown', (e) => {
+      if (!this.currentEntity || this.container.classList.contains('hidden')) return;
+      const target = e.target as HTMLElement;
+      // Keep open if clicking inside the inspector itself
+      if (this.container.contains(target)) return;
+      // If clicking on the canvas, AquariumCanvas handlePointerDown handles deselection or switching
+      if (target.classList.contains('aquarium-canvas')) return;
+      // If clicking outside (e.g. top bar, bottom dock, or backdrop), close inspector
+      this.close();
+    });
+
+    // Close on Escape key
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.currentEntity && !this.container.classList.contains('hidden')) {
+        this.close();
+        e.stopPropagation();
+      }
+    });
+  }
+
+  public close(): void {
+    this.currentEntity = null;
+    this.container.classList.add('hidden');
+    this.aquarium.selectedEntity = null;
+    this.aquarium.onSelectEntity?.(null);
   }
 
   public show(entity: AquaticEntity | null): void {
@@ -96,8 +123,7 @@ export class FishInspector {
     `;
 
     this.container.querySelector('#closeInspectorBtn')?.addEventListener('click', () => {
-      this.aquarium.selectedEntity = null;
-      this.aquarium.onSelectEntity?.(null);
+      this.close();
     });
 
     this.container.querySelector('#petCreatureBtn')?.addEventListener('click', () => {
