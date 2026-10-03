@@ -1,0 +1,124 @@
+import { Fish } from '../entities/Fish.ts';
+import { Jellyfish } from '../entities/Jellyfish.ts';
+import { AquariumCanvas } from '../canvas/AquariumCanvas.ts';
+
+export class FishInspector {
+  private container: HTMLElement;
+  private currentEntity: Fish | Jellyfish | null = null;
+  private aquarium: AquariumCanvas;
+
+  constructor(aquarium: AquariumCanvas) {
+    this.aquarium = aquarium;
+    this.container = document.createElement('div');
+    this.container.className = 'fish-inspector hidden';
+    document.body.appendChild(this.container);
+  }
+
+  public show(entity: Fish | Jellyfish | null): void {
+    this.currentEntity = entity;
+    if (!entity) {
+      this.container.classList.add('hidden');
+      return;
+    }
+
+    this.render();
+    this.container.classList.remove('hidden');
+  }
+
+  public update(): void {
+    if (!this.currentEntity || this.container.classList.contains('hidden')) return;
+
+    const hungerFill = this.container.querySelector('.hunger-fill') as HTMLElement;
+    const moodValue = this.container.querySelector('.mood-value') as HTMLElement;
+
+    if (hungerFill) {
+      hungerFill.style.width = `${Math.round(this.currentEntity.hunger)}%`;
+    }
+    if (moodValue) {
+      moodValue.textContent = this.capitalize(this.currentEntity.mood);
+    }
+  }
+
+  private render(): void {
+    if (!this.currentEntity) return;
+
+    const species = this.currentEntity.species;
+    const name = this.currentEntity.name;
+    const mood = this.currentEntity.mood;
+    const hunger = Math.round(this.currentEntity.hunger);
+
+    this.container.innerHTML = `
+      <div class="inspector-card glass-panel">
+        <div class="inspector-header">
+          <div class="inspector-title-group">
+            <h3 class="inspector-name" id="inspectorName">${name}</h3>
+            <span class="inspector-species">${species.name} (<em>${species.scientificName}</em>)</span>
+          </div>
+          <button class="icon-btn close-btn" id="closeInspectorBtn" title="Close Inspector">✕</button>
+        </div>
+
+        <div class="inspector-body">
+          <div class="inspector-stat-row">
+            <span class="stat-label">Mood:</span>
+            <span class="stat-value mood-value">${this.capitalize(mood)}</span>
+          </div>
+
+          <div class="inspector-stat-row">
+            <span class="stat-label">Hunger:</span>
+            <div class="hunger-bar">
+              <div class="hunger-fill" style="width: ${hunger}%"></div>
+            </div>
+          </div>
+
+          <div class="inspector-stat-row">
+            <span class="stat-label">Temperament:</span>
+            <span class="stat-value">${this.capitalize(species.temperament)}</span>
+          </div>
+
+          <p class="inspector-fun-fact">
+            💡 <strong>Fun Fact:</strong> ${species.funFact}
+          </p>
+
+          <div class="inspector-actions">
+            <button class="btn btn-secondary btn-sm" id="feedTreatBtn">🍎 Give Treat</button>
+            <button class="btn btn-secondary btn-sm" id="renameFishBtn">✏️ Rename</button>
+            <button class="btn btn-danger btn-sm" id="releaseWildBtn">🌊 Release</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // Bind action buttons
+    this.container.querySelector('#closeInspectorBtn')?.addEventListener('click', () => {
+      this.aquarium.selectedEntity = null;
+      this.aquarium.onSelectEntity?.(null);
+    });
+
+    this.container.querySelector('#feedTreatBtn')?.addEventListener('click', () => {
+      if (this.currentEntity) {
+        this.aquarium.foodManager.dropFood(this.currentEntity.pos.x, Math.max(70, this.currentEntity.pos.y - 40), 2);
+      }
+    });
+
+    this.container.querySelector('#renameFishBtn')?.addEventListener('click', () => {
+      if (!this.currentEntity) return;
+      const newName = prompt('Enter a new name for your fish:', this.currentEntity.name);
+      if (newName && newName.trim()) {
+        this.currentEntity.name = newName.trim();
+        const title = this.container.querySelector('#inspectorName');
+        if (title) title.textContent = this.currentEntity.name;
+      }
+    });
+
+    this.container.querySelector('#releaseWildBtn')?.addEventListener('click', () => {
+      if (!this.currentEntity) return;
+      if (confirm(`Are you sure you want to release ${this.currentEntity.name} into the open ocean?`)) {
+        this.aquarium.removeEntity(this.currentEntity);
+      }
+    });
+  }
+
+  private capitalize(str: string): string {
+    return str.charAt(0).toUpperCase() + str.slice(1);
+  }
+}
