@@ -134,8 +134,8 @@ export class Jellyfish {
     }
   }
 
-  public isPointInside(x: number, y: number): boolean {
-    const r = 35 * this.scale;
+  public isPointInside(x: number, y: number, tolerance: number = 0): boolean {
+    const r = 35 * this.scale + tolerance;
     return Math.hypot(x - this.pos.x, y - this.pos.y) <= r;
   }
 

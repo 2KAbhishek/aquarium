@@ -122,8 +122,8 @@ export class Pufferfish {
     }
   }
 
-  public isPointInside(x: number, y: number): boolean {
-    const currentR = (30 + this.puffAmount * 18) * this.scale;
+  public isPointInside(x: number, y: number, tolerance: number = 0): boolean {
+    const currentR = (30 + this.puffAmount * 18) * this.scale + tolerance;
     return Math.hypot(x - this.pos.x, y - this.pos.y) <= currentR;
   }
 

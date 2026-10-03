@@ -279,8 +279,8 @@ export class Fish {
     soundManager.playEat();
   }
 
-  public isPointInside(x: number, y: number): boolean {
-    const hitRadius = (this.species.baseLength * this.scale) * 0.6;
+  public isPointInside(x: number, y: number, tolerance: number = 0): boolean {
+    const hitRadius = (this.species.baseLength * this.scale) * 0.6 + tolerance;
     return Math.hypot(x - this.pos.x, y - this.pos.y) <= hitRadius;
   }
 

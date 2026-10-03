@@ -139,6 +139,9 @@ export class AquariumCanvas {
     this.bubbleManager = new BubbleManager(this.width, this.height);
 
     window.addEventListener('resize', () => this.resize());
+    window.addEventListener('orientationchange', () => {
+      setTimeout(() => this.resize(), 150);
+    });
     this.setupEventListeners();
     this.populateInitialLife();
 
@@ -193,7 +196,7 @@ export class AquariumCanvas {
     this.canvas.addEventListener('mousedown', (e) => {
       this.isMouseDown = true;
       const pos = getPos(e);
-      this.handlePointerDown(pos);
+      this.handlePointerDown(pos, false);
     });
 
     window.addEventListener('mouseup', () => {
@@ -202,27 +205,50 @@ export class AquariumCanvas {
 
     this.canvas.addEventListener('touchstart', (e) => {
       if (e.touches.length > 0) {
+        if (e.cancelable) e.preventDefault();
         this.isMouseDown = true;
         const pos = getPos(e.touches[0]);
         this.mousePos = pos;
-        this.handlePointerDown(pos);
+        this.handlePointerDown(pos, true);
       }
-    }, { passive: true });
+    }, { passive: false });
 
     this.canvas.addEventListener('touchmove', (e) => {
       if (e.touches.length > 0) {
+        if (e.cancelable) e.preventDefault();
         this.mousePos = getPos(e.touches[0]);
+        if (this.isMouseDown && this.toolMode === 'feed') {
+          const now = performance.now();
+          if (now - this.lastMouseFeedTime > 120) {
+            this.foodManager.dropFood(this.mousePos.x, this.mousePos.y, 1);
+            soundManager.playWaterDrop();
+            this.lastMouseFeedTime = now;
+          }
+        } else if (this.isMouseDown && this.toolMode === 'hand') {
+          const now = performance.now();
+          if (now - this.lastMouseFeedTime > 160) {
+            this.rippleManager.addRipple(this.mousePos.x, this.mousePos.y, 40, false);
+            this.lastMouseFeedTime = now;
+          }
+        }
       }
-    }, { passive: true });
+    }, { passive: false });
 
-    this.canvas.addEventListener('touchend', () => {
+    this.canvas.addEventListener('touchend', (e) => {
+      if (e.cancelable) e.preventDefault();
+      this.isMouseDown = false;
+      this.mousePos = null;
+    }, { passive: false });
+
+    this.canvas.addEventListener('touchcancel', () => {
       this.isMouseDown = false;
       this.mousePos = null;
     });
   }
 
-  private handlePointerDown(pos: Vector2D): void {
-    const clicked = this.findEntityAt(pos.x, pos.y);
+  private handlePointerDown(pos: Vector2D, isTouch: boolean = false): void {
+    const hitTolerance = isTouch ? 18 : 4;
+    const clicked = this.findEntityAt(pos.x, pos.y, hitTolerance);
 
     if (this.toolMode === 'inspect') {
       this.selectedEntity = clicked;
@@ -266,33 +292,33 @@ export class AquariumCanvas {
     }
   }
 
-  private findEntityAt(x: number, y: number): AquaticEntity | null {
+  private findEntityAt(x: number, y: number, tolerance: number = 0): AquaticEntity | null {
     for (let i = this.crabs.length - 1; i >= 0; i--) {
-      if (this.crabs[i].isPointInside(x, y)) return this.crabs[i];
+      if (this.crabs[i].isPointInside(x, y, tolerance)) return this.crabs[i];
     }
     for (let i = this.shrimps.length - 1; i >= 0; i--) {
-      if (this.shrimps[i].isPointInside(x, y)) return this.shrimps[i];
+      if (this.shrimps[i].isPointInside(x, y, tolerance)) return this.shrimps[i];
     }
     for (let i = this.puffers.length - 1; i >= 0; i--) {
-      if (this.puffers[i].isPointInside(x, y)) return this.puffers[i];
+      if (this.puffers[i].isPointInside(x, y, tolerance)) return this.puffers[i];
     }
     for (let i = this.cuttlefishes.length - 1; i >= 0; i--) {
-      if (this.cuttlefishes[i].isPointInside(x, y)) return this.cuttlefishes[i];
+      if (this.cuttlefishes[i].isPointInside(x, y, tolerance)) return this.cuttlefishes[i];
     }
     for (let i = this.turtles.length - 1; i >= 0; i--) {
-      if (this.turtles[i].isPointInside(x, y)) return this.turtles[i];
+      if (this.turtles[i].isPointInside(x, y, tolerance)) return this.turtles[i];
     }
     for (let i = this.rays.length - 1; i >= 0; i--) {
-      if (this.rays[i].isPointInside(x, y)) return this.rays[i];
+      if (this.rays[i].isPointInside(x, y, tolerance)) return this.rays[i];
     }
     for (let i = this.seahorses.length - 1; i >= 0; i--) {
-      if (this.seahorses[i].isPointInside(x, y)) return this.seahorses[i];
+      if (this.seahorses[i].isPointInside(x, y, tolerance)) return this.seahorses[i];
     }
     for (let i = this.fishes.length - 1; i >= 0; i--) {
-      if (this.fishes[i].isPointInside(x, y)) return this.fishes[i];
+      if (this.fishes[i].isPointInside(x, y, tolerance)) return this.fishes[i];
     }
     for (let i = this.jellyfishes.length - 1; i >= 0; i--) {
-      if (this.jellyfishes[i].isPointInside(x, y)) return this.jellyfishes[i];
+      if (this.jellyfishes[i].isPointInside(x, y, tolerance)) return this.jellyfishes[i];
     }
     return null;
   }

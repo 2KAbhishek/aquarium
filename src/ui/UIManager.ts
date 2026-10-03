@@ -62,10 +62,10 @@ export class UIManager {
 
       <div class="top-bar-center">
         <div class="lighting-mode-toggle" role="group" aria-label="Aquarium Lighting">
-          <button class="mode-pill active" data-mode="day" title="Tropical Noon (Sunny & Bright)">☀️ Day</button>
-          <button class="mode-pill" data-mode="sunset" title="Golden Sunset (Warm & Romantic)">🌅 Sunset</button>
-          <button class="mode-pill" data-mode="twilight" title="Deep Twilight (Oceanic Indigo)">🌊 Twilight</button>
-          <button class="mode-pill" data-mode="bioluminescent" title="Bioluminescent Night (Neon Glow!)">🌌 Neon Night</button>
+          <button class="mode-pill active" data-mode="day" title="Tropical Noon (Sunny & Bright)"><span class="mode-icon">☀️</span><span class="mode-text"> Day</span></button>
+          <button class="mode-pill" data-mode="sunset" title="Golden Sunset (Warm & Romantic)"><span class="mode-icon">🌅</span><span class="mode-text"> Sunset</span></button>
+          <button class="mode-pill" data-mode="twilight" title="Deep Twilight (Oceanic Indigo)"><span class="mode-icon">🌊</span><span class="mode-text"> Twilight</span></button>
+          <button class="mode-pill" data-mode="bioluminescent" title="Bioluminescent Night (Neon Glow!)"><span class="mode-icon">🌌</span><span class="mode-text"> Neon</span></button>
         </div>
       </div>
 
@@ -74,7 +74,7 @@ export class UIManager {
           <span id="audioIcon">🔊</span>
         </button>
         <button class="btn btn-secondary btn-sm" id="zenModeBtn" title="Zen Screensaver Mode">
-          ✨ Zen Mode
+          <span class="zen-btn-icon">✨</span><span class="zen-btn-text"> Zen Mode</span>
         </button>
       </div>
     `;
@@ -121,7 +121,7 @@ export class UIManager {
 
         <button class="dock-item" data-tool="tap" title="Tap Glass: Tap aquarium glass to cause ripples">
           <span class="dock-icon">🪟</span>
-          <span class="dock-label">Tap Glass</span>
+          <span class="dock-label"><span class="label-full">Tap Glass</span><span class="label-short">Tap</span></span>
         </button>
 
         <button class="dock-item" data-tool="inspect" title="Inspect Fish: Click any fish to view stats & mood">
@@ -138,12 +138,12 @@ export class UIManager {
 
         <button class="dock-item" id="toggleAirstoneBtn" title="Toggle Bubbles: Low, Medium, High">
           <span class="dock-icon">🫧</span>
-          <span class="dock-label" id="airstoneLabel">Bubbles: Med</span>
+          <span class="dock-label" id="airstoneLabel"><span class="label-full">Bubbles: Med</span><span class="label-short">Bubbles</span></span>
         </button>
 
-        <button class="dock-item dock-item-highlight" id="openAddFishBtn" title="Add New Fish or Jellyfish">
+        <button class="dock-item dock-item-highlight" id="openAddFishBtn" title="Add New Aquatic Life">
           <span class="dock-icon">➕</span>
-          <span class="dock-label">Add Fish</span>
+          <span class="dock-label"><span class="label-full">Add Life</span><span class="label-short">Add</span></span>
         </button>
       </div>
     `;
@@ -165,10 +165,10 @@ export class UIManager {
     const bubbleBtn = this.bottomDock.querySelector('#toggleAirstoneBtn');
     const bubbleLabel = this.bottomDock.querySelector('#airstoneLabel');
     const densities = [
-      { label: 'Bubbles: Off', val: 0 },
-      { label: 'Bubbles: Low', val: 0.5 },
-      { label: 'Bubbles: Med', val: 1.0 },
-      { label: 'Bubbles: High', val: 2.0 }
+      { full: 'Bubbles: Off', short: 'Off', val: 0 },
+      { full: 'Bubbles: Low', short: 'Low', val: 0.5 },
+      { full: 'Bubbles: Med', short: 'Med', val: 1.0 },
+      { full: 'Bubbles: High', short: 'High', val: 2.0 }
     ];
     let dIndex = 2;
 
@@ -176,7 +176,7 @@ export class UIManager {
       dIndex = (dIndex + 1) % densities.length;
       this.aquarium.bubbleDensity = densities[dIndex].val;
       if (bubbleLabel) {
-        bubbleLabel.textContent = densities[dIndex].label;
+        bubbleLabel.innerHTML = `<span class="label-full">${densities[dIndex].full}</span><span class="label-short">${densities[dIndex].short}</span>`;
       }
     });
 

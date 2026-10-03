@@ -103,8 +103,8 @@ export class HermitCrab {
     if (this.heartTimer > 0) this.heartTimer -= delta;
   }
 
-  public isPointInside(x: number, y: number): boolean {
-    const r = 28 * this.scale;
+  public isPointInside(x: number, y: number, tolerance: number = 0): boolean {
+    const r = 28 * this.scale + tolerance;
     return Math.hypot(x - this.pos.x, y - this.pos.y) <= r;
   }
 
