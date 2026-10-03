@@ -12,11 +12,27 @@ export type FishSpeciesId =
   | 'betta'
   | 'discus'
   | 'mandarin'
-  | 'moon-jellyfish';
+  | 'moon-jellyfish'
+  | 'sea-turtle'
+  | 'reef-shark'
+  | 'spotted-eagle-ray'
+  | 'seahorse'
+  | 'hermit-crab';
 
-export type BodyShape = 'torpedo' | 'disc' | 'oval' | 'slender' | 'flowing' | 'jellyfish';
+export type BodyShape =
+  | 'torpedo'
+  | 'disc'
+  | 'oval'
+  | 'slender'
+  | 'flowing'
+  | 'jellyfish'
+  | 'turtle'
+  | 'ray'
+  | 'shark'
+  | 'seahorse'
+  | 'crab';
 
-export type FinType = 'rounded' | 'forked' | 'flowing' | 'triangular' | 'veil';
+export type FinType = 'rounded' | 'forked' | 'flowing' | 'triangular' | 'veil' | 'flipper' | 'heterocercal';
 
 export type PatternType =
   | 'none'
@@ -26,9 +42,14 @@ export type PatternType =
   | 'angel-stripes'
   | 'tetra-glow'
   | 'discus-bands'
-  | 'mandarin-swirls';
+  | 'mandarin-swirls'
+  | 'turtle-scutes'
+  | 'ray-spots'
+  | 'shark-blacktip';
 
-export type PreferredDepth = 'top' | 'middle' | 'bottom' | 'all';
+export type CreatureCategory = 'fish' | 'jellyfish' | 'turtle' | 'ray' | 'shark' | 'seahorse' | 'crab';
+
+export type PreferredDepth = 'top' | 'middle' | 'bottom' | 'all' | 'sand';
 
 export type FishMood = 'happy' | 'hungry' | 'curious' | 'startled' | 'resting';
 
@@ -38,6 +59,7 @@ export interface FishSpeciesDefinition {
   scientificName: string;
   description: string;
   funFact: string;
+  category: CreatureCategory;
   baseLength: number; // in pixels
   aspectRatio: number; // height / length
   bodyShape: BodyShape;
