@@ -1,0 +1,193 @@
+import { Vector2D } from '../physics/Vector2D.ts';
+import { FishSpeciesDefinition, FishMood } from '../types.ts';
+import { soundManager } from '../audio/SoundManager.ts';
+
+export class Seahorse {
+  public id: string;
+  public name: string;
+  public species: FishSpeciesDefinition;
+  public pos: Vector2D;
+  public vel: Vector2D;
+
+  public facing: number = 1;
+  public targetFacing: number = 1;
+  public turnScaleX: number = 1;
+  public scale: number = 1.0;
+  public depthLayer: number = 1;
+
+  public hunger: number = 85;
+  public mood: FishMood = 'happy';
+
+  public finFlutter: number = 0;
+  public tailCurlPhase: number = Math.random() * Math.PI * 2;
+  public heartTimer: number = 0;
+
+  constructor(
+    species: FishSpeciesDefinition,
+    x: number,
+    y: number,
+    options?: { id?: string; name?: string; scale?: number }
+  ) {
+    this.id = options?.id || 'seahorse_' + Math.random().toString(36).substring(2, 9);
+    this.species = species;
+    this.name = options?.name || 'Coral (Seahorse)';
+    this.scale = options?.scale || 0.95 + Math.random() * 0.2;
+
+    this.pos = new Vector2D(x, y);
+    this.vel = new Vector2D(this.facing * 0.35, (Math.random() - 0.5) * 0.2);
+  }
+
+  public update(delta: number, w: number, h: number): void {
+    this.finFlutter += delta * 24.0; // Rapid ~20Hz fluttering fin
+    this.tailCurlPhase += delta * 1.5;
+
+    // Upright hover drift with small sinusoidal bobbing
+    const bob = Math.sin(this.tailCurlPhase) * 0.2;
+    this.vel.y += bob * 0.1;
+    this.vel.mult(0.97);
+
+    // Prefer bottom-half depth near plants
+    if (this.pos.y < h * 0.45) this.vel.y += 0.05;
+    if (this.pos.y > h - 85) this.vel.y -= 0.06;
+
+    const pad = 80;
+    if (this.pos.x < pad) {
+      this.targetFacing = 1;
+      this.vel.x += 0.15;
+    } else if (this.pos.x > w - pad) {
+      this.targetFacing = -1;
+      this.vel.x -= 0.15;
+    }
+
+    this.pos.add(this.vel);
+
+    if (this.vel.x > 0.05) this.targetFacing = 1;
+    else if (this.vel.x < -0.05) this.targetFacing = -1;
+
+    const turnSpeed = 4.0;
+    if (this.turnScaleX !== this.targetFacing) {
+      if (this.turnScaleX < this.targetFacing) {
+        this.turnScaleX = Math.min(this.targetFacing, this.turnScaleX + delta * turnSpeed);
+      } else {
+        this.turnScaleX = Math.max(this.targetFacing, this.turnScaleX - delta * turnSpeed);
+      }
+    }
+    this.facing = this.turnScaleX >= 0 ? 1 : -1;
+
+    if (this.heartTimer > 0) this.heartTimer -= delta;
+  }
+
+  public isPointInside(x: number, y: number): boolean {
+    const r = 26 * this.scale;
+    return Math.hypot(x - this.pos.x, y - this.pos.y) <= r;
+  }
+
+  public eatFood(): void {
+    this.hunger = Math.min(100, this.hunger + 30);
+    this.mood = 'happy';
+    this.heartTimer = 2.0;
+    soundManager.playEat();
+  }
+
+  public drawShadow(ctx: CanvasRenderingContext2D, tankHeight: number): void {
+    const sandFloor = tankHeight - 45;
+    const distToFloor = sandFloor - this.pos.y;
+    if (distToFloor < 0) return;
+
+    const heightFactor = Math.max(0.1, 1 - distToFloor / (tankHeight * 0.85));
+    const shadowAlpha = 0.32 * heightFactor;
+    const shadowW = 24 * this.scale * (0.6 + heightFactor * 0.4);
+    const shadowH = shadowW * 0.4;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(this.pos.x, sandFloor + 12, shadowW, shadowH, 0, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(15, 25, 35, ${shadowAlpha})`;
+    ctx.filter = `blur(${Math.max(2, Math.round((1 - heightFactor) * 8))}px)`;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false): void {
+    ctx.save();
+    ctx.translate(this.pos.x, this.pos.y);
+
+    const scaleFactorX = Math.abs(this.turnScaleX) < 0.08 ? 0.08 : this.turnScaleX;
+    ctx.scale(scaleFactorX * this.scale, this.scale);
+
+    // 1. Rapidly Fluttering Dorsal Fin on Back
+    const flutterWave = Math.sin(this.finFlutter) * 4;
+    ctx.beginPath();
+    ctx.moveTo(-6, -4);
+    ctx.quadraticCurveTo(-14 + flutterWave, 0, -6, 8);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255, 224, 130, 0.7)';
+    ctx.fill();
+
+    // 2. Upright Body & Curled Prehensile Tail
+    ctx.beginPath();
+    // Coronet (Crown on head)
+    ctx.moveTo(0, -28);
+    ctx.lineTo(2, -32);
+    ctx.lineTo(4, -28);
+    // Tubular Snout
+    ctx.lineTo(12, -26);
+    ctx.lineTo(14, -22);
+    ctx.lineTo(6, -22);
+    // Puffed Chest
+    ctx.quadraticCurveTo(10, -10, 8, 2);
+    // Tapering to Tail
+    ctx.quadraticCurveTo(4, 14, 0, 20);
+    // Spiral Curl Tail
+    const curl = Math.sin(this.tailCurlPhase) * 2;
+    ctx.bezierCurveTo(-6, 26, -10 + curl, 28, -6, 32);
+    ctx.bezierCurveTo(-2, 34, 2, 30, -2, 26);
+    // Back Ridge up to Head
+    ctx.quadraticCurveTo(-6, 12, -6, -2);
+    ctx.quadraticCurveTo(-8, -16, 0, -28);
+    ctx.closePath();
+
+    const seahorseGrad = ctx.createLinearGradient(0, -32, 0, 32);
+    seahorseGrad.addColorStop(0, '#ff7043');
+    seahorseGrad.addColorStop(0.5, '#ffa726');
+    seahorseGrad.addColorStop(1, '#ffca28');
+
+    ctx.fillStyle = seahorseGrad;
+    ctx.fill();
+    ctx.strokeStyle = '#bf360c';
+    ctx.lineWidth = 1.0;
+    ctx.stroke();
+
+    // Segmented ring ridges along body
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 1;
+    for (let y = -14; y <= 16; y += 5) {
+      ctx.beginPath();
+      ctx.moveTo(-4, y);
+      ctx.lineTo(6, y);
+      ctx.stroke();
+    }
+
+    // Eye
+    ctx.beginPath();
+    ctx.arc(2, -24, 2.2, 0, Math.PI * 2);
+    ctx.fillStyle = '#080808';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(1.5, -24.5, 0.7, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+
+    // Selection ring
+    if (isSelected) {
+      ctx.beginPath();
+      ctx.arc(0, 0, 32, 0, Math.PI * 2);
+      ctx.strokeStyle = '#00f5ff';
+      ctx.lineWidth = 2.0;
+      ctx.setLineDash([5, 4]);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+}

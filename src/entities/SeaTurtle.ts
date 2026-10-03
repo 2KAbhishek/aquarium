@@ -1,0 +1,257 @@
+import { Vector2D } from '../physics/Vector2D.ts';
+import { FishSpeciesDefinition, FishMood } from '../types.ts';
+import { soundManager } from '../audio/SoundManager.ts';
+
+export class SeaTurtle {
+  public id: string;
+  public name: string;
+  public species: FishSpeciesDefinition;
+  public pos: Vector2D;
+  public vel: Vector2D;
+
+  public facing: number = 1;
+  public targetFacing: number = 1;
+  public turnScaleX: number = 1;
+  public pitch: number = 0;
+  public scale: number = 1.0;
+  public depthLayer: number = 1;
+
+  public hunger: number = 90;
+  public mood: FishMood = 'happy';
+
+  // Swimming flipper kinematics
+  public strokePhase: number = Math.random() * Math.PI * 2;
+  public strokeSpeed: number = 1.6;
+  public breathTimer: number = 15 + Math.random() * 20; // Time until surfacing
+
+  public heartTimer: number = 0;
+
+  constructor(
+    species: FishSpeciesDefinition,
+    x: number,
+    y: number,
+    options?: { id?: string; name?: string; scale?: number }
+  ) {
+    this.id = options?.id || 'turtle_' + Math.random().toString(36).substring(2, 9);
+    this.species = species;
+    this.name = options?.name || 'Crush (Sea Turtle)';
+    this.scale = options?.scale || 0.95 + Math.random() * 0.2;
+
+    this.pos = new Vector2D(x, y);
+    this.vel = new Vector2D(this.facing * 0.8, 0);
+  }
+
+  public update(delta: number, w: number, h: number): void {
+    this.strokePhase += delta * this.strokeSpeed;
+    const flapPower = Math.max(0, Math.sin(this.strokePhase));
+
+    // Propulsion impulse during downstroke
+    this.vel.x += this.facing * flapPower * 0.08 * delta * 60;
+    this.vel.mult(0.985);
+
+    // Surfacing behavior to breathe air
+    this.breathTimer -= delta;
+    if (this.breathTimer <= 0) {
+      // Steer toward surface
+      this.vel.y += -0.15;
+      if (this.pos.y <= 75) {
+        // Reached surface! Take breath
+        soundManager.playBubblePop();
+        this.breathTimer = 25 + Math.random() * 25;
+        this.mood = 'happy';
+      }
+    } else {
+      // Gentle depth hover
+      if (this.pos.y < 120) this.vel.y += 0.06;
+      if (this.pos.y > h - 140) this.vel.y -= 0.08;
+    }
+
+    // Boundaries
+    const pad = 90;
+    if (this.pos.x < pad) {
+      this.targetFacing = 1;
+      this.vel.x += 0.2;
+    } else if (this.pos.x > w - pad) {
+      this.targetFacing = -1;
+      this.vel.x -= 0.2;
+    }
+
+    this.pos.add(this.vel);
+
+    // Facing & 3D Turning
+    if (this.vel.x > 0.1) this.targetFacing = 1;
+    else if (this.vel.x < -0.1) this.targetFacing = -1;
+
+    const turnSpeed = 4.0;
+    if (this.turnScaleX !== this.targetFacing) {
+      if (this.turnScaleX < this.targetFacing) {
+        this.turnScaleX = Math.min(this.targetFacing, this.turnScaleX + delta * turnSpeed);
+      } else {
+        this.turnScaleX = Math.max(this.targetFacing, this.turnScaleX - delta * turnSpeed);
+      }
+    }
+    this.facing = this.turnScaleX >= 0 ? 1 : -1;
+
+    // Pitch
+    const rawPitch = Math.atan2(this.vel.y, Math.abs(this.vel.x) + 0.001);
+    this.pitch = Math.max(-0.35, Math.min(0.35, rawPitch * 0.65));
+
+    if (this.heartTimer > 0) this.heartTimer -= delta;
+  }
+
+  public isPointInside(x: number, y: number): boolean {
+    const r = 50 * this.scale;
+    return Math.hypot(x - this.pos.x, y - this.pos.y) <= r;
+  }
+
+  public eatFood(): void {
+    this.hunger = Math.min(100, this.hunger + 30);
+    this.mood = 'happy';
+    this.heartTimer = 2.0;
+    soundManager.playEat();
+  }
+
+  public drawShadow(ctx: CanvasRenderingContext2D, tankHeight: number): void {
+    const sandFloor = tankHeight - 45;
+    const distToFloor = sandFloor - this.pos.y;
+    if (distToFloor < 0) return;
+
+    const heightFactor = Math.max(0.1, 1 - distToFloor / (tankHeight * 0.85));
+    const shadowAlpha = 0.38 * heightFactor;
+    const shadowW = 65 * this.scale * (0.6 + heightFactor * 0.4);
+    const shadowH = shadowW * 0.35;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(this.pos.x, sandFloor + 12, shadowW, shadowH, 0, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(10, 20, 30, ${shadowAlpha})`;
+    ctx.filter = `blur(${Math.max(2, Math.round((1 - heightFactor) * 9))}px)`;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false): void {
+    ctx.save();
+    ctx.translate(this.pos.x, this.pos.y);
+
+    const effectivePitch = this.pitch * (this.targetFacing >= 0 ? 1 : -1);
+    ctx.rotate(effectivePitch);
+
+    const scaleFactorX = Math.abs(this.turnScaleX) < 0.08 ? 0.08 : this.turnScaleX;
+    ctx.scale(scaleFactorX * this.scale, this.scale);
+
+    const flipperAngle = Math.sin(this.strokePhase) * 0.55;
+
+    // 1. Back Rear Flipper
+    ctx.save();
+    ctx.translate(-35, 12);
+    ctx.rotate(0.3 + flipperAngle * 0.2);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 16, 8, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#1b5e20';
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Back Fore Flipper
+    ctx.save();
+    ctx.translate(14, 4);
+    ctx.rotate(flipperAngle);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(15, 30, 25, 45, 10, 52);
+    ctx.bezierCurveTo(-5, 45, -5, 20, 0, 0);
+    ctx.fillStyle = '#1b5e20';
+    ctx.fill();
+    ctx.restore();
+
+    // 3. Tail
+    ctx.beginPath();
+    ctx.moveTo(-40, 2);
+    ctx.lineTo(-50, 4);
+    ctx.lineTo(-40, 6);
+    ctx.closePath();
+    ctx.fillStyle = '#2e7d32';
+    ctx.fill();
+
+    // 4. Carapace Shell (Domed Oval with Scute Plates)
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 42, 26, 0, 0, Math.PI * 2);
+    const shellGrad = ctx.createRadialGradient(-6, -6, 4, 0, 0, 36);
+    shellGrad.addColorStop(0, '#558b2f');
+    shellGrad.addColorStop(0.65, '#33691e');
+    shellGrad.addColorStop(1, '#1b5e20');
+    ctx.fillStyle = shellGrad;
+    ctx.fill();
+
+    // Carapace Rim Border
+    ctx.strokeStyle = '#dce775';
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+
+    // Hexagonal Scute Patterns
+    ctx.strokeStyle = 'rgba(220, 240, 150, 0.45)';
+    ctx.lineWidth = 1.4;
+    for (let s = -2; s <= 2; s++) {
+      ctx.beginPath();
+      ctx.arc(s * 14, 0, 9, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 5. Textured Head & Neck
+    ctx.beginPath();
+    ctx.moveTo(35, 4);
+    ctx.quadraticCurveTo(48, -4, 58, 2);
+    ctx.quadraticCurveTo(62, 8, 54, 14);
+    ctx.quadraticCurveTo(42, 16, 32, 10);
+    ctx.closePath();
+    ctx.fillStyle = '#2e7d32';
+    ctx.fill();
+
+    // Eye
+    ctx.beginPath();
+    ctx.arc(52, 4, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#080808';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(51.3, 3.3, 0.8, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+
+    // 6. Front Fore Flipper (Paddling Wing)
+    ctx.save();
+    ctx.translate(16, 10);
+    ctx.rotate(flipperAngle);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(20, 35, 30, 52, 12, 60);
+    ctx.bezierCurveTo(-6, 52, -8, 24, 0, 0);
+    ctx.fillStyle = '#2e7d32';
+    ctx.fill();
+    ctx.strokeStyle = '#dce775';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.restore();
+
+    // 7. Front Rear Flipper
+    ctx.save();
+    ctx.translate(-30, 16);
+    ctx.rotate(0.2 - flipperAngle * 0.3);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 18, 9, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#2e7d32';
+    ctx.fill();
+    ctx.restore();
+
+    // Selection ring
+    if (isSelected) {
+      ctx.beginPath();
+      ctx.arc(0, 0, 52, 0, Math.PI * 2);
+      ctx.strokeStyle = '#00f5ff';
+      ctx.lineWidth = 2.0;
+      ctx.setLineDash([6, 5]);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+}
