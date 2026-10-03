@@ -477,6 +477,21 @@ export class Fish {
     ctx.globalAlpha = 0.88;
     ctx.fill();
 
+    if (this.species.id === 'reef-shark') {
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = '#111111';
+      // Upper lobe black tip
+      ctx.beginPath();
+      ctx.arc(-finLen * 1.1, -finHeight * 1.2, finLen * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      // Lower lobe black margin
+      ctx.beginPath();
+      ctx.arc(-finLen * 0.75, finHeight * 0.6, finLen * 0.16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
     ctx.lineWidth = 1.0;
     const rayCount = 6;
@@ -498,6 +513,96 @@ export class Fish {
   ): void {
     if (joints.length < 7) return;
 
+    // Dedicated Anatomical Fins for Blacktip Reef Shark
+    if (this.species.id === 'reef-shark') {
+      ctx.save();
+      const dStart = joints[2];
+      const dApex = joints[3];
+      const dTrailing = joints[4];
+      const dEnd = joints[5];
+      const dorsalHeight = this.species.baseLength * this.scale * 0.38;
+
+      const apexX = dApex.pos.x - 4;
+      const apexY = -dApex.width * 0.5 - dorsalHeight;
+      const notchX = dTrailing.pos.x - 3;
+      const notchY = -dTrailing.width * 0.5 - 5;
+
+      // 1. First Falcate Dorsal Fin
+      ctx.beginPath();
+      ctx.moveTo(dStart.pos.x, -dStart.width * 0.48);
+      // Swept leading edge
+      ctx.quadraticCurveTo(apexX + 10, apexY + dorsalHeight * 0.35, apexX, apexY);
+      // Recurved trailing edge
+      ctx.quadraticCurveTo(apexX - 8, apexY + dorsalHeight * 0.65, notchX, notchY);
+      // Free rear tip back to body
+      ctx.lineTo(dEnd.pos.x, -dEnd.width * 0.45);
+      ctx.closePath();
+
+      ctx.fillStyle = this.species.primaryColor;
+      ctx.globalAlpha = 0.95;
+      ctx.fill();
+
+      // Black tip strictly clipped to the apex of the fin (no levitation)
+      ctx.save();
+      ctx.clip();
+
+      // White accent boundary band
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.rect(apexX - 30, apexY + dorsalHeight * 0.24, 60, 4);
+      ctx.fill();
+
+      // Jet black tip
+      ctx.fillStyle = '#111111';
+      ctx.beginPath();
+      ctx.rect(apexX - 30, apexY - 6, 60, dorsalHeight * 0.26);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
+      ctx.lineWidth = 1.0;
+      ctx.stroke();
+
+      // 2. Second Dorsal Fin
+      if (joints.length > 8) {
+        const d2Base = joints[7];
+        const d2ApexX = joints[7].pos.x - 3;
+        const d2ApexY = -d2Base.width * 0.5 - dorsalHeight * 0.32;
+        ctx.beginPath();
+        ctx.moveTo(d2Base.pos.x + 4, -d2Base.width * 0.48);
+        ctx.lineTo(d2ApexX, d2ApexY);
+        ctx.lineTo(joints[8].pos.x, -joints[8].width * 0.45);
+        ctx.closePath();
+        ctx.fillStyle = this.species.primaryColor;
+        ctx.fill();
+
+        ctx.save();
+        ctx.clip();
+        ctx.fillStyle = '#111111';
+        ctx.beginPath();
+        ctx.rect(d2ApexX - 10, d2ApexY - 2, 20, dorsalHeight * 0.12);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 3. Shark Anal Fin
+      if (joints.length > 8) {
+        const aBase = joints[7];
+        const aApexX = joints[7].pos.x - 3;
+        const aApexY = aBase.width * 0.5 + dorsalHeight * 0.28;
+        ctx.beginPath();
+        ctx.moveTo(aBase.pos.x + 4, aBase.width * 0.45);
+        ctx.lineTo(aApexX, aApexY);
+        ctx.lineTo(joints[8].pos.x, joints[8].width * 0.42);
+        ctx.closePath();
+        ctx.fillStyle = this.species.secondaryColor;
+        ctx.fill();
+      }
+
+      ctx.restore();
+      return;
+    }
+
     ctx.save();
     ctx.beginPath();
     const dStart = joints[1];
@@ -517,17 +622,6 @@ export class Fish {
     ctx.fillStyle = isBioluminescent && this.species.glowColor ? this.species.glowColor : this.species.secondaryColor;
     ctx.globalAlpha = 0.85;
     ctx.fill();
-
-    // Shark blacktip
-    if (this.species.id === 'reef-shark') {
-      ctx.fillStyle = '#111111';
-      ctx.beginPath();
-      ctx.moveTo(dMid.pos.x - 6, -dMid.width * 0.5 - dorsalHeight);
-      ctx.lineTo(dMid.pos.x + 8, -dMid.width * 0.5 - dorsalHeight + 8);
-      ctx.lineTo(dMid.pos.x - 12, -dMid.width * 0.5 - dorsalHeight + 12);
-      ctx.closePath();
-      ctx.fill();
-    }
 
     // Moorish Idol long trailing dorsal streamer
     if (this.species.id === 'moorish-idol') {
@@ -595,6 +689,38 @@ export class Fish {
     side: number
   ): void {
     if (joints.length < 3) return;
+
+    if (this.species.id === 'reef-shark') {
+      const pJoint = joints[2];
+      ctx.save();
+      ctx.translate(pJoint.pos.x, side * (pJoint.width * 0.32));
+      const pFinLen = this.species.baseLength * this.scale * 0.38;
+      const pFinWidth = pFinLen * 0.38;
+      ctx.rotate(0.2 * side + (side === 1 ? 0.05 : -0.05));
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(-pFinLen * 0.35, side * pFinWidth * 1.05, -pFinLen, side * pFinWidth * 0.65);
+      ctx.quadraticCurveTo(-pFinLen * 0.6, side * pFinWidth * 0.1, 0, 0);
+      ctx.closePath();
+      ctx.fillStyle = side === 1 ? this.species.primaryColor : 'rgba(100, 120, 135, 0.5)';
+      ctx.fill();
+
+      // Black tip on pectoral fin
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = '#111111';
+      ctx.beginPath();
+      ctx.arc(-pFinLen, side * pFinWidth * 0.65, pFinLen * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
     const joint = joints[1];
 
     ctx.save();
