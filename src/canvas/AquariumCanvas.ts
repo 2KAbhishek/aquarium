@@ -8,6 +8,10 @@ import { Vector2D } from '../physics/Vector2D.ts';
 import { BoidsManager } from '../physics/BoidsManager.ts';
 import { Fish } from '../entities/Fish.ts';
 import { Jellyfish } from '../entities/Jellyfish.ts';
+import { SeaTurtle } from '../entities/SeaTurtle.ts';
+import { EagleRay } from '../entities/EagleRay.ts';
+import { Seahorse } from '../entities/Seahorse.ts';
+import { HermitCrab } from '../entities/Crab.ts';
 import { FoodManager } from '../entities/Food.ts';
 import { BubbleManager } from '../entities/Bubble.ts';
 import { RippleManager } from '../canvas/RippleManager.ts';
@@ -16,6 +20,8 @@ import { CausticsRenderer } from '../canvas/CausticsRenderer.ts';
 import { GodRaysRenderer } from '../canvas/GodRaysRenderer.ts';
 import { SPECIES_CATALOG } from '../species/SpeciesRegistry.ts';
 import { soundManager } from '../audio/SoundManager.ts';
+
+export type AquaticEntity = Fish | Jellyfish | SeaTurtle | EagleRay | Seahorse | HermitCrab;
 
 export const THEMES: Record<LightingMode, TankThemeConfig> = {
   day: {
@@ -70,7 +76,12 @@ export class AquariumCanvas {
 
   public fishes: Fish[] = [];
   public jellyfishes: Jellyfish[] = [];
-  public selectedEntity: Fish | Jellyfish | null = null;
+  public turtles: SeaTurtle[] = [];
+  public rays: EagleRay[] = [];
+  public seahorses: Seahorse[] = [];
+  public crabs: HermitCrab[] = [];
+
+  public selectedEntity: AquaticEntity | null = null;
 
   public foodManager: FoodManager;
   public bubbleManager: BubbleManager;
@@ -94,7 +105,7 @@ export class AquariumCanvas {
   private fpsFrames: number = 0;
   private fpsLastTime: number = 0;
 
-  public onSelectEntity?: (entity: Fish | Jellyfish | null) => void;
+  public onSelectEntity?: (entity: AquaticEntity | null) => void;
   public onStatsChange?: (stats: { fps: number; fishCount: number }) => void;
 
   constructor(container: HTMLElement) {
@@ -174,7 +185,7 @@ export class AquariumCanvas {
       this.isMouseDown = false;
     });
 
-    // Touch support
+    // Touch events
     this.canvas.addEventListener('touchstart', (e) => {
       if (e.touches.length > 0) {
         this.isMouseDown = true;
@@ -197,27 +208,22 @@ export class AquariumCanvas {
   }
 
   private handlePointerDown(pos: Vector2D): void {
-    // Check if clicked an existing fish/jellyfish first
     const clicked = this.findEntityAt(pos.x, pos.y);
 
     if (this.toolMode === 'inspect') {
       this.selectedEntity = clicked;
       this.onSelectEntity?.(this.selectedEntity);
-      if (clicked) {
-        soundManager.playFishDart();
-      }
+      if (clicked) soundManager.playFishDart();
       return;
     }
 
     if (clicked && !this.selectedEntity) {
-      // Direct click on fish selects it even in other modes
       this.selectedEntity = clicked;
       this.onSelectEntity?.(this.selectedEntity);
       soundManager.playFishDart();
       return;
     }
 
-    // Otherwise perform active tool action
     if (this.toolMode === 'feed') {
       this.foodManager.dropFood(pos.x, pos.y, 4);
       this.rippleManager.addRipple(pos.x, pos.y, 80, false);
@@ -225,7 +231,6 @@ export class AquariumCanvas {
     } else if (this.toolMode === 'tap') {
       this.rippleManager.addRipple(pos.x, pos.y, 220, true);
     } else if (this.toolMode === 'hand') {
-      // Gentle touch / tickle
       this.rippleManager.addRipple(pos.x, pos.y, 60, false);
       if (clicked) {
         clicked.hunger = Math.min(100, clicked.hunger + 10);
@@ -234,17 +239,25 @@ export class AquariumCanvas {
     }
   }
 
-  private findEntityAt(x: number, y: number): Fish | Jellyfish | null {
-    // Check fishes in reverse (front to back)
+  private findEntityAt(x: number, y: number): AquaticEntity | null {
+    // Check in reverse drawing order (front to back)
+    for (let i = this.crabs.length - 1; i >= 0; i--) {
+      if (this.crabs[i].isPointInside(x, y)) return this.crabs[i];
+    }
+    for (let i = this.turtles.length - 1; i >= 0; i--) {
+      if (this.turtles[i].isPointInside(x, y)) return this.turtles[i];
+    }
+    for (let i = this.rays.length - 1; i >= 0; i--) {
+      if (this.rays[i].isPointInside(x, y)) return this.rays[i];
+    }
+    for (let i = this.seahorses.length - 1; i >= 0; i--) {
+      if (this.seahorses[i].isPointInside(x, y)) return this.seahorses[i];
+    }
     for (let i = this.fishes.length - 1; i >= 0; i--) {
-      if (this.fishes[i].isPointInside(x, y)) {
-        return this.fishes[i];
-      }
+      if (this.fishes[i].isPointInside(x, y)) return this.fishes[i];
     }
     for (let i = this.jellyfishes.length - 1; i >= 0; i--) {
-      if (this.jellyfishes[i].isPointInside(x, y)) {
-        return this.jellyfishes[i];
-      }
+      if (this.jellyfishes[i].isPointInside(x, y)) return this.jellyfishes[i];
     }
     return null;
   }
@@ -252,9 +265,13 @@ export class AquariumCanvas {
   public populateInitialLife(): void {
     this.fishes = [];
     this.jellyfishes = [];
+    this.turtles = [];
+    this.rays = [];
+    this.seahorses = [];
+    this.crabs = [];
 
-    // Add a vibrant starter community
-    const initialSpecies: FishSpeciesId[] = [
+    // Starter community
+    const initialFish: FishSpeciesId[] = [
       'clownfish', 'clownfish',
       'blue-tang', 'yellow-tang',
       'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra',
@@ -262,59 +279,120 @@ export class AquariumCanvas {
       'queen-angelfish',
       'betta',
       'discus',
-      'mandarin'
+      'mandarin',
+      'reef-shark'
     ];
 
-    for (const sId of initialSpecies) {
-      this.addFish(sId);
+    for (const sId of initialFish) {
+      this.addEntity(sId);
     }
 
-    // Add 2 graceful Moon Jellyfishes
-    this.addJellyfish();
-    this.addJellyfish();
+    // Add unique marine creatures
+    this.addEntity('moon-jellyfish');
+    this.addEntity('moon-jellyfish');
+    this.addEntity('sea-turtle');
+    this.addEntity('spotted-eagle-ray');
+    this.addEntity('seahorse');
+    this.addEntity('seahorse');
+    this.addEntity('hermit-crab');
+    this.addEntity('hermit-crab');
   }
 
-  public addFish(speciesId: FishSpeciesId, options?: { name?: string; scale?: number; colorHueShift?: number }): Fish {
+  public getTotalCreatureCount(): number {
+    return (
+      this.fishes.length +
+      this.jellyfishes.length +
+      this.turtles.length +
+      this.rays.length +
+      this.seahorses.length +
+      this.crabs.length
+    );
+  }
+
+  public addEntity(speciesId: FishSpeciesId, options?: { name?: string; scale?: number }): AquaticEntity {
     const spec = SPECIES_CATALOG[speciesId];
-    const x = 100 + Math.random() * (this.width - 200);
-    const y = 120 + Math.random() * (this.height - 240);
-    const depth = Math.random() < 0.25 ? 0 : Math.random() < 0.7 ? 1 : 2;
-
-    const fish = new Fish(spec, x, y, {
-      name: options?.name,
-      scale: options?.scale,
-      depthLayer: depth
-    });
-
-    this.fishes.push(fish);
-    this.onStatsChange?.({ fps: this.fps, fishCount: this.fishes.length + this.jellyfishes.length });
-    return fish;
-  }
-
-  public addJellyfish(options?: { name?: string; scale?: number }): Jellyfish {
-    const spec = SPECIES_CATALOG['moon-jellyfish'];
     const x = 120 + Math.random() * (this.width - 240);
-    const y = 100 + Math.random() * (this.height - 220);
+    const y = 130 + Math.random() * (this.height - 260);
 
-    const jelly = new Jellyfish(spec, x, y, options);
-    this.jellyfishes.push(jelly);
-    this.onStatsChange?.({ fps: this.fps, fishCount: this.fishes.length + this.jellyfishes.length });
-    return jelly;
+    let entity: AquaticEntity;
+
+    switch (spec.category) {
+      case 'turtle': {
+        const turtle = new SeaTurtle(spec, x, y, options);
+        this.turtles.push(turtle);
+        entity = turtle;
+        break;
+      }
+      case 'ray': {
+        const ray = new EagleRay(spec, x, y, options);
+        this.rays.push(ray);
+        entity = ray;
+        break;
+      }
+      case 'seahorse': {
+        const seahorse = new Seahorse(spec, x, y, options);
+        this.seahorses.push(seahorse);
+        entity = seahorse;
+        break;
+      }
+      case 'crab': {
+        const crab = new HermitCrab(spec, x, this.height - 48, options);
+        this.crabs.push(crab);
+        entity = crab;
+        break;
+      }
+      case 'jellyfish': {
+        const jelly = new Jellyfish(spec, x, y, options);
+        this.jellyfishes.push(jelly);
+        entity = jelly;
+        break;
+      }
+      case 'shark':
+      case 'fish':
+      default: {
+        const depth = Math.random() < 0.25 ? 0 : Math.random() < 0.7 ? 1 : 2;
+        const fish = new Fish(spec, x, y, {
+          name: options?.name,
+          scale: options?.scale,
+          depthLayer: depth
+        });
+        this.fishes.push(fish);
+        entity = fish;
+        break;
+      }
+    }
+
+    this.onStatsChange?.({ fps: this.fps, fishCount: this.getTotalCreatureCount() });
+    return entity;
   }
 
-  public removeEntity(entity: Fish | Jellyfish): void {
-    const fIdx = this.fishes.indexOf(entity as Fish);
-    if (fIdx !== -1) this.fishes.splice(fIdx, 1);
-
-    const jIdx = this.jellyfishes.indexOf(entity as Jellyfish);
-    if (jIdx !== -1) this.jellyfishes.splice(jIdx, 1);
+  public removeEntity(entity: AquaticEntity): void {
+    if (entity instanceof Fish) {
+      const idx = this.fishes.indexOf(entity);
+      if (idx !== -1) this.fishes.splice(idx, 1);
+    } else if (entity instanceof Jellyfish) {
+      const idx = this.jellyfishes.indexOf(entity);
+      if (idx !== -1) this.jellyfishes.splice(idx, 1);
+    } else if (entity instanceof SeaTurtle) {
+      const idx = this.turtles.indexOf(entity);
+      if (idx !== -1) this.turtles.splice(idx, 1);
+    } else if (entity instanceof EagleRay) {
+      const idx = this.rays.indexOf(entity);
+      if (idx !== -1) this.rays.splice(idx, 1);
+    } else if (entity instanceof Seahorse) {
+      const idx = this.seahorses.indexOf(entity);
+      if (idx !== -1) this.seahorses.splice(idx, 1);
+    } else if (entity instanceof HermitCrab) {
+      const idx = this.crabs.indexOf(entity);
+      if (idx !== -1) this.crabs.splice(idx, 1);
+    }
 
     if (this.selectedEntity === entity) {
       this.selectedEntity = null;
       this.onSelectEntity?.(null);
     }
 
-    this.onStatsChange?.({ fps: this.fps, fishCount: this.fishes.length + this.jellyfishes.length });
+    this.onStatsChange?.({ fps: this.fps, fishCount: this.getTotalCreatureCount() });
   }
 
   public setLightingMode(mode: LightingMode): void {
@@ -328,17 +406,16 @@ export class AquariumCanvas {
       this.fpsLastTime = timestamp;
     }
 
-    const delta = Math.min((timestamp - this.lastTime) / 1000, 0.05); // cap delta to prevent tunneling
+    const delta = Math.min((timestamp - this.lastTime) / 1000, 0.05);
     this.lastTime = timestamp;
     this.totalTime += delta;
 
-    // FPS counter
     this.fpsFrames++;
     if (timestamp - this.fpsLastTime >= 1000) {
       this.fps = Math.round((this.fpsFrames * 1000) / (timestamp - this.fpsLastTime));
       this.fpsFrames = 0;
       this.fpsLastTime = timestamp;
-      this.onStatsChange?.({ fps: this.fps, fishCount: this.fishes.length + this.jellyfishes.length });
+      this.onStatsChange?.({ fps: this.fps, fishCount: this.getTotalCreatureCount() });
     }
 
     this.update(delta);
@@ -348,19 +425,12 @@ export class AquariumCanvas {
   }
 
   private update(delta: number): void {
-    // 1. Update caustics pattern
     this.causticsRenderer.update(this.totalTime);
-
-    // 2. Update food pellets
     this.foodManager.update(delta, this.height);
-
-    // 3. Update bubbles & particulates
     this.bubbleManager.update(delta, this.width, this.height, this.bubbleDensity);
-
-    // 4. Update ripples
     this.rippleManager.update(delta);
 
-    // 5. Update fish physics & steering
+    // Update Fishes with Boids physics
     for (const fish of this.fishes) {
       BoidsManager.updateFishForces(
         fish,
@@ -376,9 +446,29 @@ export class AquariumCanvas {
       fish.update(delta);
     }
 
-    // 6. Update jellyfishes
+    // Update Jellyfishes
     for (const jelly of this.jellyfishes) {
       jelly.update(delta, this.width, this.height);
+    }
+
+    // Update Sea Turtles
+    for (const turtle of this.turtles) {
+      turtle.update(delta, this.width, this.height);
+    }
+
+    // Update Eagle Rays
+    for (const ray of this.rays) {
+      ray.update(delta, this.width, this.height);
+    }
+
+    // Update Seahorses
+    for (const seahorse of this.seahorses) {
+      seahorse.update(delta, this.width, this.height);
+    }
+
+    // Update Crabs
+    for (const crab of this.crabs) {
+      crab.update(delta, this.width, this.height, this.foodManager.foods);
     }
   }
 
@@ -391,7 +481,7 @@ export class AquariumCanvas {
 
     ctx.clearRect(0, 0, w, h);
 
-    // 1. Deep Ocean Background Gradient
+    // 1. Background Gradient
     const bgGrad = ctx.createLinearGradient(0, 60, 0, h);
     bgGrad.addColorStop(0, theme.bgGradient[0]);
     bgGrad.addColorStop(0.5, theme.bgGradient[1]);
@@ -416,15 +506,49 @@ export class AquariumCanvas {
       }
     }
 
-    // 6. Ambient Bubbles & Floating Plankton
+    // 6. Sand Bed & Decorative Dunes
+    this.decorRenderer.drawSandBed(ctx, w, h, theme.sandColor, theme.sandDarkColor);
+
+    // 7. Soft Ground Shadows on Sand Bed for all Swimming Life!
+    for (const fish of this.fishes) {
+      fish.drawShadow(ctx, h);
+    }
+    for (const turtle of this.turtles) {
+      turtle.drawShadow(ctx, h);
+    }
+    for (const ray of this.rays) {
+      ray.drawShadow(ctx, h);
+    }
+    for (const seahorse of this.seahorses) {
+      seahorse.drawShadow(ctx, h);
+    }
+    for (const crab of this.crabs) {
+      crab.drawShadow(ctx, h);
+    }
+
+    // 8. Bottom Crabs scuttling on sand
+    for (const crab of this.crabs) {
+      crab.draw(ctx, this.selectedEntity === crab);
+    }
+
+    // 9. Ambient Bubbles & Floating Plankton
     this.bubbleManager.draw(ctx, isBio);
 
-    // 7. Sinking Food Pellets / Flakes
+    // 10. Sinking Food Pellets / Flakes
     this.foodManager.draw(ctx);
 
-    // 8. Midground Fish & Creatures (Depth 1)
+    // 11. Midground Creatures & Fish (Depth 1)
     for (const jelly of this.jellyfishes) {
       jelly.draw(ctx, this.selectedEntity === jelly, isBio);
+    }
+    for (const ray of this.rays) {
+      ray.draw(ctx, this.selectedEntity === ray);
+    }
+    for (const turtle of this.turtles) {
+      turtle.draw(ctx, this.selectedEntity === turtle);
+    }
+    for (const seahorse of this.seahorses) {
+      seahorse.draw(ctx, this.selectedEntity === seahorse);
     }
     for (const fish of this.fishes) {
       if (fish.depthLayer === 1) {
@@ -432,32 +556,28 @@ export class AquariumCanvas {
       }
     }
 
-    // 9. Foreground Fish (Depth 2)
+    // 12. Foreground Fish (Depth 2)
     for (const fish of this.fishes) {
       if (fish.depthLayer === 2) {
         fish.draw(ctx, this.selectedEntity === fish, isBio);
       }
     }
 
-    // 10. Sand Bed & Decorative Pebbles
-    this.decorRenderer.drawSandBed(ctx, w, h, theme.sandColor, theme.sandDarkColor);
-
-    // 11. Foreground Plants (swaying in front of sand and fish)
+    // 13. Foreground Plants (swaying in front of sand and creatures)
     this.decorRenderer.drawForegroundPlants(ctx, this.totalTime, fishPoints);
 
-    // 12. Water Surface Waves & Ambient Air
+    // 14. Water Surface Waves
     this.decorRenderer.drawWaterSurface(ctx, w, this.totalTime);
 
-    // 13. Glass Taps & Splash Ripples
+    // 15. Glass Tap & Splash Ripples
     this.rippleManager.draw(ctx);
 
-    // 14. Subtle Glass Rim Vignette
+    // 16. Subtle Glass Rim Vignette
     this.drawGlassVignette(ctx, w, h);
   }
 
   private drawGlassVignette(ctx: CanvasRenderingContext2D, w: number, h: number): void {
     ctx.save();
-    // Inner glass edge highlights
     const rimGrad = ctx.createLinearGradient(0, 0, 0, h);
     rimGrad.addColorStop(0, 'rgba(255, 255, 255, 0.12)');
     rimGrad.addColorStop(0.1, 'rgba(255, 255, 255, 0)');
@@ -467,7 +587,6 @@ export class AquariumCanvas {
     ctx.fillStyle = rimGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // Side edge reflections
     const sideGrad = ctx.createLinearGradient(0, 0, w, 0);
     sideGrad.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
     sideGrad.addColorStop(0.04, 'rgba(255, 255, 255, 0)');
