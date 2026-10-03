@@ -1,0 +1,27 @@
+{
+  "name": "aquarium",
+  "version": "1.0.0",
+  "description": "An interactive, realistic, and colorful 2D canvas aquarium with lifelike swimming physics, dynamic water effects, schooling behaviors, and fish care.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [
+    "aquarium",
+    "canvas",
+    "fish",
+    "simulation",
+    "boids",
+    "interactive",
+    "web-audio"
+  ],
+  "author": "Abhishek",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.0",
+    "vite": "^6.2.0"
+  }
+}
