@@ -20,81 +20,96 @@
 <a href="https://github.com/2KAbhishek/aquarium/pulse">
 <img alt="Last Updated" src="https://img.shields.io/github/last-commit/2kabhishek/aquarium?style=flat&color=e06c75&label="> </a>
 
-<h3>Short Sweet Headline 🎇🎉</h3>
-
-<figure>
-  <img src="docs/images/screenshot.png" alt="aquarium in action">
-  <br/>
-  <figcaption>aquarium in action</figcaption>
-</figure>
+<h3>A fun, realistic, and colorful interactive 2D canvas aquarium 🐠🌊</h3>
 
 </div>
 
-aquarium is a `<utility/tool>` that allows `<target_audience>` to `<action>`.
+**aquarium** is a vibrant, interactive underwater simulation built with TypeScript, modern Canvas 2D, and synthesized Web Audio. It brings colorful aquatic life to your browser with realistic multi-segment spine kinematics, schooling boids physics, feeding behaviors, water caustics, and full tank care.
 
 ## ✨ Features
 
-- Comes with a ready to go README template
-- Works with [mkrepo](https://github.com/2kabhishek/mkrepo)
+- 🐟 **Multi-Segment Spine Kinematics**: Natural undulating swimming physics with sinusoidal body waves and flapping fins—no rigid sprites.
+- 🎨 **10 Colorful & Distinct Species**:
+  - **Ocellaris Clownfish**: Iconic orange with white bars and playful waddles.
+  - **Pacific Blue Tang**: Royal blue body with bold palette curve and neon yellow tail.
+  - **Yellow Tang**: Sun-yellow disc body with tall dorsal fin and tail scalpel.
+  - **Royal Gramma**: Electric magenta-purple transitioning into golden yellow.
+  - **Queen Angelfish**: Royal turquoise fin rims, cobalt crown, and trailing streamers.
+  - **Neon Tetra**: Iridescent cyan glow stripe, crimson belly, and synchronized schooling.
+  - **Veiltail Betta**: Billowing, gossamer multi-layered veil fins waving in water currents.
+  - **Turquoise Discus**: Amazonian disc silhouette with labyrinth turquoise ribbons.
+  - **Mandarin Dragonet**: Psychedelic swirls of emerald green, orange, and sapphire blue.
+  - **Moon Jellyfish**: Translucent pulsating dome bell, horseshoe gonads, and trailing tentacles.
+- 🍲 **Tactile Interactions**:
+  - **Feeding**: Click or drag to drop food flakes and pellets; hungry fish detect and rush to nibble them.
+  - **Glass Tapping**: Tap the aquarium glass to send shockwave ripples and see fishes startle and dart away.
+  - **Hand / Pet**: Hover and play with friendly fishes or tickle them.
+  - **Inspector HUD**: Click any creature to inspect mood, hunger level, temperament, and species fun facts. Give treats or rename them.
+- 🌅 **Dynamic Lighting Modes**:
+  - ☀️ **Tropical Noon**: Crisp Caribbean blue with bright water caustics.
+  - 🌅 **Sunset Glow**: Warm romantic amber and coral hues.
+  - 🌊 **Deep Twilight**: Moody oceanic indigo.
+  - 🌌 **Neon Bioluminescence**: Midnight oceanic darkness where tetras, jellyfish bells, and fluorescent patterns glow!
+- 🫧 **Living Environment**:
+  - Procedural animated water caustics and volumetric god rays.
+  - Multi-tier bubble airstones with surface pop sounds.
+  - Swaying kelp fronds and seagrass with harmonic current sway and fish deflection.
+  - Sand dunes with decorative pebbles and water surface wave refraction.
+- 🔊 **Synthesized Web Audio**: Zero external audio dependencies—procedural underwater rumble, bubble pops, glass taps, and eating crunch sounds.
+- ✨ **Zen Screensaver Mode**: Auto-hides all controls for an ambient, relaxing aquarium screensaver.
 
 ## ⚡ Setup
 
 ### ⚙️ Requirements
 
-- foo >= bar
-- bazz
+- [Node.js](https://nodejs.org/) >= 18.0.0
+- npm >= 9.0.0 (or bun / pnpm)
 
 ### 💻 Installation
-
-Installing aquarium is as simple as cloning and symlinking!
 
 ```bash
 git clone https://github.com/2kabhishek/aquarium
 cd aquarium
-<install_command>
+npm install
 ```
 
 ## 🚀 Usage
 
+### Development Server
+
 ```bash
-USAGE:
-    aquarium [FLAGS] [OPTIONS]
-Example:
-    aquarium
+npm run dev
 ```
 
-## 🏗️ What's Next
+Open `http://localhost:3000` in your browser.
 
-Planning to add `<feature/module>`.
+### Production Build
 
-### ✅ To-Do
+```bash
+npm run build
+npm run preview
+```
 
-- [x] Setup repo
-- [ ] Think real hard
-- [ ] Start typing
+The optimized static files are emitted into the `dist/` directory, ready for deployment to GitHub Pages or any static host.
 
 ## 🧑‍💻 Behind The Code
 
 ### 🌈 Inspiration
 
-aquarium was inspired by `<reason/idea>`.
+Inspired by the serene beauty of tropical coral reefs, childhood desktop screensavers, and biological flocking simulations (Craig Reynolds' Boids algorithm combined with vertebral spine inverse kinematics).
 
 ### 💡 Challenges/Learnings
 
-- The main challenges were `<issue/difficulty>`
-- I learned about `<learning/accomplishment>`
+- Creating natural, fluid fish swimming without heavy 3D assets by using multi-joint spine IK and traveling sine waves.
+- Synthesizing ambient underwater acoustics completely within the Web Audio API using lowpass filtered noise and oscillator sweeps.
+- Balancing boids flocking forces (separation, alignment, cohesion, boundaries, and food attraction) for lifelike ecosystem dynamics.
 
 ### 🧰 Tooling
 
 - [dots2k](https://github.com/2kabhishek/dots2k) — Dev Environment
 - [nvim2k](https://github.com/2kabhishek/nvim2k) — Personalized Editor
-- [sway2k](https://github.com/2kabhishek/sway2k) — Desktop Environment
-- [qute2k](https://github.com/2kabhishek/qute2k) — Personalized Browser
-
-### 🔍 More Info
-
-- [shelly](https://github.com/2kabhishek/shelly) — Command line template
-- [tiny-web](https://github.com/2kabhishek/tiny-web) — Web app template
+- [Vite](https://vitejs.dev/) — Next Generation Frontend Tooling
+- [TypeScript](https://www.typescriptlang.org/) — Type-Safe Application Logic
 
 <hr>
 
