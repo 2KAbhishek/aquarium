@@ -70,7 +70,7 @@ export class Fish {
 
     this.maxSpeed = species.swimSpeed.max * (0.9 + Math.random() * 0.2);
     this.speed = species.swimSpeed.min + Math.random() * 0.4;
-    this.vel = new Vector2D(this.facing * this.speed, (Math.random() - 0.5) * 0.4);
+    this.vel = new Vector2D(this.facing * this.speed, (Math.random() - 0.5) * 0.3);
     this.acc = new Vector2D(0, 0);
 
     this.personality = {
@@ -79,7 +79,6 @@ export class Fish {
       greed: options?.personality?.greed ?? (0.4 + Math.random() * 0.6)
     };
 
-    // Initialize spine with anatomically sculpted width profiles
     const segmentCount = 10;
     const bodyLen = this.species.baseLength * this.scale;
     const widthProfile = this.calculateWidthProfile(segmentCount, bodyLen);
@@ -90,7 +89,7 @@ export class Fish {
     const cuteNames = [
       'Bubbles', 'Finley', 'Coral', 'Nemo', 'Sunny', 'Splash', 'Ziggy', 'Marlin',
       'Pebble', 'Gill', 'Sparky', 'Echo', 'Tango', 'Marina', 'Rio', 'Pip', 'Velvet',
-      'Zephyr', 'Bluey', 'Amber', 'Pearl', 'Onyx', 'Cosmo', 'Cleo', 'Sprite'
+      'Zephyr', 'Bluey', 'Amber', 'Pearl', 'Onyx', 'Cosmo', 'Cleo', 'Sprite', 'Gill'
     ];
     const pick = cuteNames[Math.floor(Math.random() * cuteNames.length)];
     return `${pick} (${speciesName.split(' ')[0]})`;
@@ -106,21 +105,20 @@ export class Fish {
 
       switch (this.species.bodyShape) {
         case 'disc':
-          // Tall circular disc (Angelfish, Discus, Yellow Tang)
           w = Math.sin(p * Math.PI) * (maxHalfHeight * 2.1);
           break;
         case 'slender':
-          // Sleek torpedo (Neon Tetra, Gramma)
           w = Math.sin(p * Math.PI * 0.88 + 0.12) * (maxHalfHeight * 1.8);
           break;
         case 'flowing':
-          // Betta: thicker sculpted chest, graceful slender peduncle
           w = Math.pow(1 - p, 0.65) * (maxHalfHeight * 2.0);
           break;
         case 'shark':
-          // Sleek hydrodynamic predator
           if (p < 0.3) w = Math.sin((p / 0.3) * (Math.PI / 2)) * maxHalfHeight * 1.8;
           else w = Math.cos(((p - 0.3) / 0.7) * (Math.PI / 2)) * maxHalfHeight * 1.8;
+          break;
+        case 'spiny':
+          w = Math.sin(p * Math.PI * 0.9 + 0.1) * (maxHalfHeight * 1.9);
           break;
         case 'oval':
         default:
@@ -142,11 +140,8 @@ export class Fish {
 
   public update(delta: number): void {
     this.age += delta;
+    this.hunger = Math.max(0, this.hunger - delta * 0.28);
 
-    // Hunger decay
-    this.hunger = Math.max(0, this.hunger - delta * 0.3);
-
-    // Timers
     if (this.startleTimer > 0) {
       this.startleTimer -= delta;
       if (this.startleTimer <= 0) {
@@ -167,19 +162,18 @@ export class Fish {
       this.kickCycleTimer = 0;
       this.isKicking = true;
       this.kickDuration = 0.6 + Math.random() * 0.5;
-      this.glideDuration = 1.2 + Math.random() * 1.2;
+      this.glideDuration = 1.4 + Math.random() * 1.4;
     } else {
       this.isKicking = this.kickCycleTimer < this.kickDuration;
     }
 
-    // Physics acceleration
+    // Physics integration with fluid damping (prevents erratic twitching)
     this.vel.add(this.acc);
 
-    // Speed regulation
     const currentMax = this.startleTimer > 0 ? this.species.swimSpeed.burst : this.maxSpeed;
     this.vel.limit(currentMax);
+    this.vel.mult(0.985); // Gentle water drag
 
-    // Minimum cruise speed
     const minSpeed = this.species.swimSpeed.min * (this.isKicking ? 1.0 : 0.6);
     if (this.vel.magSq() < minSpeed * minSpeed) {
       this.vel.setMag(minSpeed);
@@ -188,15 +182,15 @@ export class Fish {
     this.pos.add(this.vel);
     this.acc.set(0, 0);
 
-    // 1. Upright Facing Direction
-    if (this.vel.x > 0.15) {
+    // 1. Upright Facing Direction with Hysteresis (prevents rapid twitching when swimming up/down)
+    if (this.vel.x > 0.35) {
       this.targetFacing = 1;
-    } else if (this.vel.x < -0.15) {
+    } else if (this.vel.x < -0.35) {
       this.targetFacing = -1;
     }
 
-    // Smooth 3D turning transition (scaling horizontally across 0)
-    const turnSpeed = 6.0;
+    // Smooth 3D turning transition
+    const turnSpeed = 4.5;
     if (this.turnScaleX !== this.targetFacing) {
       if (this.turnScaleX < this.targetFacing) {
         this.turnScaleX = Math.min(this.targetFacing, this.turnScaleX + delta * turnSpeed);
@@ -206,24 +200,24 @@ export class Fish {
     }
     this.facing = this.turnScaleX >= 0 ? 1 : -1;
 
-    // 2. Realistic Clamped Pitch (Banking up when ascending, down when descending)
+    // 2. Realistic Clamped Pitch (Banking)
     const rawPitch = Math.atan2(this.vel.y, Math.abs(this.vel.x) + 0.001);
-    const targetPitch = Math.max(-0.4, Math.min(0.4, rawPitch * 0.75));
-    this.pitch += (targetPitch - this.pitch) * Math.min(1, delta * 5.0);
+    const targetPitch = Math.max(-0.35, Math.min(0.35, rawPitch * 0.7));
+    this.pitch += (targetPitch - this.pitch) * Math.min(1, delta * 4.5);
 
     // 3. Sine undulation clocks
     this.speed = this.vel.mag();
     const speedRatio = this.speed / this.species.swimSpeed.min;
-    const kickMultiplier = this.isKicking ? 1.8 : 0.7;
+    const kickMultiplier = this.isKicking ? 1.8 : 0.65;
 
-    this.swimPhase += delta * (4.0 + speedRatio * 3.0) * kickMultiplier;
-    this.finPhase += delta * (5.0 + speedRatio * 3.5);
+    this.swimPhase += delta * (3.8 + speedRatio * 2.8) * kickMultiplier;
+    this.finPhase += delta * (4.5 + speedRatio * 3.0);
 
-    // 4. Update Spine in local fish coordinates
-    const waveAmp = (this.startleTimer > 0 ? 1.5 : (this.isKicking ? 1.15 : 0.45));
+    // 4. Update Spine in local coordinates
+    const waveAmp = this.startleTimer > 0 ? 1.4 : (this.isKicking ? 1.1 : 0.4);
     this.spine.update(
       new Vector2D(0, 0),
-      0, // Heading along local X-axis
+      0,
       this.swimPhase,
       waveAmp,
       this.species.aspectRatio
@@ -253,15 +247,11 @@ export class Fish {
     return Math.hypot(x - this.pos.x, y - this.pos.y) <= hitRadius;
   }
 
-  /**
-   * Render soft shadow on sand bed directly below the fish
-   */
   public drawShadow(ctx: CanvasRenderingContext2D, tankHeight: number): void {
     const sandFloor = tankHeight - 45;
     const distToFloor = sandFloor - this.pos.y;
     if (distToFloor < 0) return;
 
-    // Shadow size and opacity depends on height above sand
     const heightFactor = Math.max(0.1, 1 - distToFloor / (tankHeight * 0.85));
     const shadowAlpha = 0.4 * heightFactor;
     const shadowW = (this.species.baseLength * this.scale) * (0.45 + heightFactor * 0.45);
@@ -280,24 +270,16 @@ export class Fish {
     ctx.restore();
   }
 
-  /**
-   * High-detail realistic rendering with upright posture, 3D turning, striated fin rays, and countershading
-   */
   public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false, isBioluminescent: boolean = false): void {
     ctx.save();
-
-    // 1. Position & Upright Orientation Transform
     ctx.translate(this.pos.x, this.pos.y);
 
-    // Apply pitch tilt (clamped banking)
     const effectivePitch = this.pitch * (this.targetFacing >= 0 ? 1 : -1);
     ctx.rotate(effectivePitch);
 
-    // Apply facing flip with smooth 3D turning compression
     const scaleFactorX = Math.abs(this.turnScaleX) < 0.08 ? 0.08 : this.turnScaleX;
     ctx.scale(scaleFactorX, 1);
 
-    // Fast hardware-accelerated depth layer styling (no CPU filters)
     if (this.depthLayer === 0) {
       ctx.globalAlpha = 0.65;
     } else if (this.depthLayer === 2) {
@@ -311,36 +293,65 @@ export class Fish {
     const head = joints[0];
     const tailJoint = joints[joints.length - 1];
 
-    // 2. Back Pectoral / Pelvic Fin (behind body)
+    // 1. Back Pectoral Fin
     this.drawPectoralFin(ctx, joints, -1);
 
-    // 3. Caudal Tail Fin with detailed rays
+    // 2. Caudal Tail Fin with Striated Rays
     this.drawTailFin(ctx, tailJoint, isBioluminescent);
 
-    // 4. Dorsal & Anal Fins (with striated rays)
+    // 3. Dorsal & Anal Fins
     this.drawDorsalAndAnalFins(ctx, joints, isBioluminescent);
 
-    // 5. Main Fish Body (Smooth organic contour with counter-shading)
+    // 4. Main Fish Body (Counter-shading)
     this.drawSculptedBody(ctx, left, right, head, isBioluminescent);
 
-    // 6. Species-Specific Details & Color Patterns
+    // 5. Species Pattern
     this.drawPattern(ctx, joints, isBioluminescent);
 
-    // 7. Front Pectoral Fin (over body)
+    // 6. Front Pectoral Fin
     this.drawPectoralFin(ctx, joints, 1);
 
-    // 8. Anatomical Head: Eye with specular gleam, Gill operculum, Mouth
+    // 7. Anatomical Head Features
     this.drawHeadFeatures(ctx, head);
 
-    // 9. Selection Focus Ring
+    // 8. Selection Reticle
     if (isSelected) {
       this.drawSelectionReticle(ctx);
     }
 
-    // 10. Floating Heart
+    // 9. Floating Heart
     if (this.heartTimer > 0) {
       this.drawHeart(ctx, 0, -35);
     }
+
+    ctx.restore();
+
+    // 10. Water Surface Reflection Shimmer (when swimming near surface)
+    if (this.pos.y < 105) {
+      this.drawSurfaceReflection(ctx, isBioluminescent);
+    }
+  }
+
+  private drawSurfaceReflection(ctx: CanvasRenderingContext2D, isBioluminescent: boolean): void {
+    const surfaceY = 60;
+    const distToSurface = this.pos.y - surfaceY;
+    if (distToSurface > 45) return;
+
+    const refAlpha = Math.max(0, (1 - distToSurface / 45) * 0.28);
+    const mirrorY = surfaceY - distToSurface * 0.6;
+
+    ctx.save();
+    ctx.translate(this.pos.x, mirrorY);
+    ctx.scale(this.facing * this.scale, -this.scale * 0.65); // Inverted mirror reflection
+    ctx.globalAlpha = refAlpha;
+
+    const bodyW = (this.species.baseLength * this.scale) * 0.4;
+    const bodyH = bodyW * this.species.aspectRatio;
+
+    ctx.beginPath();
+    ctx.ellipse(0, 0, bodyW, bodyH, 0, 0, Math.PI * 2);
+    ctx.fillStyle = isBioluminescent && this.species.glowColor ? this.species.glowColor : this.species.primaryColor;
+    ctx.fill();
 
     ctx.restore();
   }
@@ -355,13 +366,11 @@ export class Fish {
     ctx.save();
     ctx.beginPath();
 
-    // Sculpted Snout
     const mouthExt = this.mouthOpen * 4;
     const snoutX = 6 + mouthExt;
     const snoutY = 0;
     ctx.moveTo(snoutX, snoutY);
 
-    // Dorsal (Top) Spline Curve
     for (let i = 0; i < left.length - 1; i++) {
       const p0 = left[i];
       const p1 = left[i + 1];
@@ -372,11 +381,9 @@ export class Fish {
     const lastLeft = left[left.length - 1];
     ctx.lineTo(lastLeft.x, lastLeft.y);
 
-    // Caudal peduncle seam
     const lastRight = right[right.length - 1];
     ctx.lineTo(lastRight.x, lastRight.y);
 
-    // Ventral (Belly) Spline Curve back to snout
     for (let i = right.length - 1; i > 0; i--) {
       const p0 = right[i];
       const p1 = right[i - 1];
@@ -386,8 +393,6 @@ export class Fish {
     }
     ctx.closePath();
 
-    // Natural 3D Counter-shading Gradient:
-    // Dorsal (top) is rich/darker or vibrant; ventral (belly) is lighter/whiter
     const bodyHeight = this.species.baseLength * this.scale * this.species.aspectRatio;
     const bodyGrad = ctx.createLinearGradient(0, -bodyHeight * 0.6, 0, bodyHeight * 0.6);
 
@@ -404,7 +409,6 @@ export class Fish {
     ctx.fillStyle = bodyGrad;
     ctx.fill();
 
-    // Subtle dorsal highlight specular shine
     ctx.strokeStyle = isBioluminescent ? (this.species.glowColor || '#00f5ff') : 'rgba(255, 255, 255, 0.22)';
     ctx.lineWidth = 1.0;
     ctx.stroke();
@@ -430,31 +434,26 @@ export class Fish {
     ctx.moveTo(0, 0);
 
     if (this.species.finType === 'forked') {
-      // Forked tail (Neon Tetra, Trevally)
       ctx.quadraticCurveTo(-finLen * 0.5, -finHeight * 0.9, -finLen, -finHeight * 0.8);
       ctx.quadraticCurveTo(-finLen * 0.65, 0, -finLen, finHeight * 0.8);
       ctx.quadraticCurveTo(-finLen * 0.5, finHeight * 0.9, 0, 0);
     } else if (this.species.finType === 'heterocercal') {
-      // Shark tail (tall top lobe, small bottom lobe)
       ctx.quadraticCurveTo(-finLen * 0.4, -finHeight * 1.1, -finLen * 1.1, -finHeight * 1.2);
       ctx.quadraticCurveTo(-finLen * 0.7, -finHeight * 0.3, -finLen * 0.45, 0);
       ctx.quadraticCurveTo(-finLen * 0.6, finHeight * 0.5, -finLen * 0.75, finHeight * 0.6);
       ctx.quadraticCurveTo(-finLen * 0.35, finHeight * 0.3, 0, 0);
     } else if (this.species.finType === 'flowing') {
-      // Flowing silk veil tail (Betta)
       const wave1 = Math.sin(this.finPhase * 1.6) * 14;
       const wave2 = Math.cos(this.finPhase * 1.2) * 10;
       ctx.bezierCurveTo(-finLen * 0.4, -finHeight * 0.8, -finLen * 0.7, -finHeight + wave1, -finLen, -finHeight * 0.4 + wave1);
       ctx.bezierCurveTo(-finLen * 1.25, wave2, -finLen * 0.85, finHeight * 0.75 + wave2, -finLen * 0.5, finHeight * 0.8);
       ctx.bezierCurveTo(-finLen * 0.2, finHeight * 0.45, 0, 0, 0, 0);
     } else if (this.species.finType === 'triangular') {
-      // Tang triangular tail
       ctx.lineTo(-finLen, -finHeight * 0.75);
       ctx.lineTo(-finLen * 0.88, 0);
       ctx.lineTo(-finLen, finHeight * 0.75);
       ctx.closePath();
     } else {
-      // Rounded paddle fan tail (Clownfish)
       ctx.quadraticCurveTo(-finLen * 0.6, -finHeight * 0.75, -finLen, -finHeight * 0.4);
       ctx.quadraticCurveTo(-finLen * 1.1, 0, -finLen, finHeight * 0.4);
       ctx.quadraticCurveTo(-finLen * 0.6, finHeight * 0.75, 0, 0);
@@ -478,7 +477,6 @@ export class Fish {
     ctx.globalAlpha = 0.88;
     ctx.fill();
 
-    // Striated Fin Rays (gives lifelike structure)
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
     ctx.lineWidth = 1.0;
     const rayCount = 6;
@@ -500,7 +498,6 @@ export class Fish {
   ): void {
     if (joints.length < 7) return;
 
-    // 1. Dorsal Fin (Top / Back)
     ctx.save();
     ctx.beginPath();
     const dStart = joints[1];
@@ -521,7 +518,7 @@ export class Fish {
     ctx.globalAlpha = 0.85;
     ctx.fill();
 
-    // Blacktip on reef shark dorsal fin
+    // Shark blacktip
     if (this.species.id === 'reef-shark') {
       ctx.fillStyle = '#111111';
       ctx.beginPath();
@@ -532,7 +529,36 @@ export class Fish {
       ctx.fill();
     }
 
-    // Queen Angelfish royal streamer trailing from dorsal tip
+    // Moorish Idol long trailing dorsal streamer
+    if (this.species.id === 'moorish-idol') {
+      ctx.beginPath();
+      ctx.moveTo(dStart.pos.x, -dStart.width * 0.45);
+      const streamerWave = Math.sin(this.swimPhase * 1.5) * 10;
+      ctx.quadraticCurveTo(
+        dStart.pos.x - 22,
+        -dStart.width * 0.5 - dorsalHeight * 1.6 + streamerWave,
+        dStart.pos.x - 52,
+        -dStart.width * 0.5 - dorsalHeight * 2.3
+      );
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+    }
+
+    // Lionfish radiating fan dorsal spines
+    if (this.species.id === 'lionfish') {
+      ctx.strokeStyle = '#b71c1c';
+      ctx.lineWidth = 1.8;
+      for (let s = 1; s <= 7; s++) {
+        const j = joints[s];
+        ctx.beginPath();
+        ctx.moveTo(j.pos.x, -j.width * 0.5);
+        ctx.lineTo(j.pos.x - s * 3, -j.width * 0.5 - 26 - Math.sin(this.swimPhase + s) * 4);
+        ctx.stroke();
+      }
+    }
+
+    // Queen Angelfish streamer
     if (this.species.id === 'queen-angelfish') {
       ctx.beginPath();
       ctx.moveTo(dEnd.pos.x, -dEnd.width * 0.4);
@@ -542,7 +568,7 @@ export class Fish {
       ctx.stroke();
     }
 
-    // 2. Anal Fin (Bottom / Ventral)
+    // Anal fin
     ctx.beginPath();
     const aStart = joints[4];
     const aMid = joints[6];
@@ -566,7 +592,7 @@ export class Fish {
   private drawPectoralFin(
     ctx: CanvasRenderingContext2D,
     joints: { pos: Vector2D; angle: number; width: number }[],
-    side: number // 1: front, -1: back
+    side: number
   ): void {
     if (joints.length < 3) return;
     const joint = joints[1];
@@ -577,8 +603,8 @@ export class Fish {
     const flapAngle = Math.sin(this.finPhase + (side === 1 ? 0 : 0.5)) * 0.4;
     ctx.rotate(flapAngle);
 
-    const finW = this.species.baseLength * this.scale * 0.32;
-    const finH = finW * 0.65;
+    const finW = this.species.baseLength * this.scale * (this.species.id === 'lionfish' ? 0.6 : 0.32);
+    const finH = finW * (this.species.id === 'lionfish' ? 1.1 : 0.65);
 
     ctx.beginPath();
     ctx.moveTo(0, 0);
@@ -604,7 +630,6 @@ export class Fish {
 
     switch (this.species.pattern) {
       case 'clown-stripes': {
-        // 3 iconic curved white vertical bands framed in black
         const stripeIdxs = [1, 4, 7];
         for (const idx of stripeIdxs) {
           if (idx >= joints.length) continue;
@@ -613,26 +638,55 @@ export class Fish {
 
           ctx.save();
           ctx.translate(j.pos.x, 0);
-
-          // Black border
           ctx.fillStyle = '#111111';
           ctx.beginPath();
           ctx.ellipse(0, 0, 6.5 * this.scale, halfH + 1.2, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          // White center bar
           ctx.fillStyle = '#ffffff';
           ctx.beginPath();
           ctx.ellipse(0, 0, 4.5 * this.scale, halfH, 0, 0, Math.PI * 2);
           ctx.fill();
-
           ctx.restore();
         }
         break;
       }
 
+      case 'moorish-bands': {
+        if (joints.length >= 7) {
+          const j1 = joints[1];
+          ctx.fillStyle = '#111111';
+          ctx.beginPath();
+          ctx.ellipse(j1.pos.x, 0, 7 * this.scale, j1.width * 0.52, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          const j4 = joints[4];
+          ctx.beginPath();
+          ctx.ellipse(j4.pos.x, 0, 9 * this.scale, j4.width * 0.52, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#ff6d00';
+          ctx.beginPath();
+          ctx.arc(6, -2, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
+
+      case 'lionfish-stripes': {
+        for (let i = 1; i < joints.length - 1; i++) {
+          const j = joints[i];
+          ctx.beginPath();
+          ctx.moveTo(j.pos.x, -j.width * 0.5);
+          ctx.lineTo(j.pos.x, j.width * 0.5);
+          ctx.strokeStyle = i % 2 === 0 ? '#ffffff' : '#b71c1c';
+          ctx.lineWidth = 2.2 * this.scale;
+          ctx.stroke();
+        }
+        break;
+      }
+
       case 'tang-palette': {
-        // Black painterly palette loop on Blue Tang
         if (joints.length >= 7) {
           ctx.beginPath();
           ctx.ellipse(joints[3].pos.x - 4, 0, 16 * this.scale, 9 * this.scale, 0, 0, Math.PI * 2);
@@ -644,7 +698,6 @@ export class Fish {
       }
 
       case 'tetra-glow': {
-        // Glowing electric cyan line
         ctx.beginPath();
         for (let i = 0; i < joints.length - 2; i++) {
           const j = joints[i];
@@ -660,7 +713,6 @@ export class Fish {
         }
         ctx.stroke();
 
-        // Vivid crimson red belly stripe on rear half
         ctx.beginPath();
         for (let i = 3; i < joints.length - 1; i++) {
           const j = joints[i];
@@ -674,7 +726,6 @@ export class Fish {
       }
 
       case 'discus-bands': {
-        // Vertical turquoise striation ribbons
         for (let i = 2; i < joints.length - 2; i += 2) {
           const j = joints[i];
           ctx.beginPath();
@@ -688,7 +739,6 @@ export class Fish {
       }
 
       case 'mandarin-swirls': {
-        // Psychedelic wavy patterns
         for (let i = 1; i < joints.length - 2; i++) {
           const j = joints[i];
           ctx.beginPath();
@@ -701,7 +751,6 @@ export class Fish {
       }
 
       case 'shark-blacktip': {
-        // White belly countershading
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         ctx.moveTo(joints[0].pos.x, 2);
@@ -713,7 +762,6 @@ export class Fish {
         ctx.globalAlpha = 0.85;
         ctx.fill();
 
-        // 5 Gill slits
         ctx.strokeStyle = 'rgba(0, 0, 0, 0.3)';
         ctx.lineWidth = 1.2;
         for (let g = 0; g < 5; g++) {
@@ -735,38 +783,32 @@ export class Fish {
     const eyeY = -head.width * 0.16;
     const eyeRadius = 3.6 * this.scale;
 
-    // 1. Eye Sclera
     ctx.beginPath();
     ctx.arc(eyeX, eyeY, eyeRadius, 0, Math.PI * 2);
     ctx.fillStyle = '#ffffff';
     ctx.fill();
 
-    // 2. Iris Ring (golden / amber / red)
     ctx.beginPath();
     ctx.arc(eyeX + 0.4, eyeY, eyeRadius * 0.8, 0, Math.PI * 2);
     ctx.fillStyle = this.species.id === 'discus' ? '#d50000' : (this.species.id === 'clownfish' ? '#ff9100' : '#222222');
     ctx.fill();
 
-    // 3. Pupil
     ctx.beginPath();
     ctx.arc(eyeX + 0.6, eyeY, eyeRadius * 0.5, 0, Math.PI * 2);
     ctx.fillStyle = '#080808';
     ctx.fill();
 
-    // 4. Crisp Specular Gleam Highlight
     ctx.beginPath();
     ctx.arc(eyeX - 0.9, eyeY - 0.9, eyeRadius * 0.32, 0, Math.PI * 2);
     ctx.fillStyle = '#ffffff';
     ctx.fill();
 
-    // 5. Operculum (Curved Gill Cover)
     ctx.beginPath();
     ctx.arc(head.pos.x - 5, 0, head.width * 0.38, -Math.PI * 0.4, Math.PI * 0.4);
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    // 6. Mouth Line
     const mouthExt = this.mouthOpen * 4;
     ctx.beginPath();
     ctx.moveTo(head.pos.x + 6 + mouthExt, 1);
