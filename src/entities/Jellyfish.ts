@@ -61,33 +61,51 @@ export class Jellyfish {
     const rawPulse = Math.sin(this.pulsePhase);
     this.bellContraction = Math.max(0, rawPulse);
 
+    // Keep heading strictly in the upper hemisphere (dome ALWAYS pointing up)
+    // -Math.PI / 2 is straight up. Constrained between -130 deg and -50 deg.
+    const minHeading = -Math.PI * 0.72;
+    const maxHeading = -Math.PI * 0.28;
+
+    // Boundaries & Natural Guidance
+    const pad = 70;
+    if (this.pos.x < pad) {
+      this.vel.x += 0.06;
+      this.heading = Math.min(maxHeading, Math.max(minHeading, this.heading + delta * 1.5));
+    } else if (this.pos.x > w - pad) {
+      this.vel.x -= 0.06;
+      this.heading = Math.max(minHeading, Math.min(maxHeading, this.heading - delta * 1.5));
+    } else {
+      // Gentle natural steering drift
+      this.heading += (Math.sin(this.pulsePhase * 0.5) * 0.25 - (this.heading + Math.PI / 2)) * delta * 0.8;
+    }
+    this.heading = Math.max(minHeading, Math.min(maxHeading, this.heading));
+
     // Propulsion impulse during contraction phase
-    if (rawPulse > 0.4) {
-      const impulse = 0.5 * this.scale * delta * 60;
+    if (rawPulse > 0.35 && this.pos.y > 90) {
+      const impulse = 0.52 * this.scale * delta * 60;
       this.vel.x += Math.cos(this.heading) * impulse * 0.08;
       this.vel.y += Math.sin(this.heading) * impulse * 0.08;
+    } else {
+      // Natural gentle negative buoyancy during relaxation: drifts slowly downward upright
+      this.vel.y += 0.014;
+    }
+
+    // Water surface tension & bottom avoidance
+    if (this.pos.y < 85) {
+      this.vel.y += 0.05; // Gently bob down from water surface
+    }
+    if (this.pos.y > h - 120) {
+      this.vel.y -= 0.05; // Gently rise from sand
     }
 
     // Water drag
     this.vel.mult(0.965);
 
-    // Natural buoyancy: slight upward/hover drift
-    this.vel.y += -0.015;
-
-    // Gentle boundary steering
-    const pad = 60;
-    if (this.pos.x < pad) this.vel.x += 0.05;
-    if (this.pos.x > w - pad) this.vel.x -= 0.05;
-    if (this.pos.y < 80) {
-      this.vel.y += 0.06;
-      this.heading = Math.PI / 2 + (Math.random() - 0.5);
-    }
-    if (this.pos.y > h - 110) {
-      this.vel.y -= 0.06;
-      this.heading = -Math.PI / 2 + (Math.random() - 0.5);
-    }
-
     this.pos.add(this.vel);
+
+    // Soft clamp within tank
+    this.pos.x = Math.max(pad * 0.6, Math.min(w - pad * 0.6, this.pos.x));
+    this.pos.y = Math.max(65, Math.min(h - 80, this.pos.y));
 
     // Update trailing tentacles with follow-through physics
     const perpHeading = this.heading + Math.PI / 2;
@@ -101,10 +119,11 @@ export class Jellyfish {
         const curr = tentacle.points[s];
 
         const segLen = tentacle.length / (tentacle.points.length - 1);
-        const wave = Math.sin(this.pulsePhase * 0.8 + s * 0.6) * 2.5;
+        const wave = Math.sin(this.pulsePhase * 0.8 + s * 0.6) * (2.2 * this.scale);
 
+        // Tentacles naturally pull downward with gravity and lag behind movement
         const dx = curr.x - prev.x + wave;
-        const dy = curr.y - prev.y;
+        const dy = curr.y - prev.y + 0.4;
         const dist = Math.hypot(dx, dy);
 
         if (dist > 0.01) {
@@ -134,11 +153,7 @@ export class Jellyfish {
     const bellRadius = 36 * this.scale * (1 - this.bellContraction * 0.25);
     const bellHeight = 32 * this.scale * (1 + this.bellContraction * 0.35);
 
-    // 1. Trailing Gossamer Tentacles
-    ctx.save();
-    ctx.restore(); // Tentacles drawn in world coords below
-
-    // 2. Translucent Bell Dome (Gradient)
+    // 1. Translucent Bell Dome (Gradient)
     ctx.beginPath();
     ctx.moveTo(-bellRadius, 0);
     ctx.bezierCurveTo(
@@ -174,7 +189,40 @@ export class Jellyfish {
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // 3. Four Horseshoe Gonads
+    // 2. Delicate Radial Canals
+    ctx.strokeStyle = isBioluminescent ? 'rgba(234, 128, 252, 0.4)' : 'rgba(255, 255, 255, 0.3)';
+    ctx.lineWidth = 1.0;
+    for (let c = 0; c < 8; c++) {
+      const cAngle = (c / 8) * Math.PI - Math.PI;
+      ctx.beginPath();
+      ctx.moveTo(0, -bellHeight * 0.4);
+      ctx.quadraticCurveTo(
+        Math.cos(cAngle) * bellRadius * 0.6,
+        -bellHeight * 0.7 + Math.sin(cAngle) * bellHeight * 0.25,
+        Math.cos(cAngle) * bellRadius * 0.95,
+        0
+      );
+      ctx.stroke();
+    }
+
+    // 3. Central Frilly Oral Arms
+    const armWave = Math.sin(this.pulsePhase * 1.2) * 4;
+    for (let arm = 0; arm < 4; arm++) {
+      const armSign = arm % 2 === 0 ? 1 : -1;
+      const armDepth = arm < 2 ? 1 : 0.75;
+      ctx.beginPath();
+      ctx.moveTo(armSign * (arm * 2.2), -bellHeight * 0.25);
+      ctx.bezierCurveTo(
+        armSign * 7 + armWave, bellHeight * 0.35,
+        armSign * 3 - armWave, bellHeight * 0.8,
+        armSign * (5 + arm * 2), bellHeight * 1.25 * armDepth
+      );
+      ctx.strokeStyle = isBioluminescent ? 'rgba(234, 128, 252, 0.65)' : 'rgba(255, 230, 245, 0.55)';
+      ctx.lineWidth = 2.2 * this.scale;
+      ctx.stroke();
+    }
+
+    // 4. Four Horseshoe Gonads
     const gRadius = 6.5 * this.scale;
     const gDist = 11 * this.scale;
     for (let a = 0; a < 4; a++) {
@@ -189,7 +237,7 @@ export class Jellyfish {
       ctx.stroke();
     }
 
-    // 4. Selection Ring
+    // 5. Selection Ring
     if (isSelected) {
       ctx.beginPath();
       ctx.arc(0, -bellHeight * 0.4, bellRadius + 14, 0, Math.PI * 2);
@@ -201,7 +249,7 @@ export class Jellyfish {
 
     ctx.restore();
 
-    // Draw world-space tentacles
+    // 6. Draw world-space tentacles
     ctx.save();
     for (const tentacle of this.tentacles) {
       ctx.beginPath();
