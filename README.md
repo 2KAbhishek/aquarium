@@ -28,8 +28,12 @@
 
 ## ✨ Features
 
-- 🐟 **Multi-Segment Spine Kinematics**: Natural undulating swimming physics with sinusoidal body waves and flapping fins—no rigid sprites.
-- 🎨 **10 Colorful & Distinct Species**:
+- 🐟 **Lifelike Swimming & 3D Turning Physics**:
+  - **Upright biological posture**: Dorsal fins stay upright; gentle banking pitch ($\pm 20^\circ$) prevents upside-down disorientation.
+  - **3D Turning Transitions**: Fish smoothly turn towards or away from the camera when changing swim direction.
+  - **Burst-and-Coast (Kick-and-Glide)**: Natural biological stroke cycles—accelerating with tail kicks and coasting with stabilizing pectoral fins.
+  - **Dynamic Sand Bed Shadows**: Every swimming creature casts a soft, height-responsive shadow onto the dunes below.
+- 🎨 **15 Colorful & Distinct Marine Creatures**:
   - **Ocellaris Clownfish**: Iconic orange with white bars and playful waddles.
   - **Pacific Blue Tang**: Royal blue body with bold palette curve and neon yellow tail.
   - **Yellow Tang**: Sun-yellow disc body with tall dorsal fin and tail scalpel.
@@ -39,6 +43,11 @@
   - **Veiltail Betta**: Billowing, gossamer multi-layered veil fins waving in water currents.
   - **Turquoise Discus**: Amazonian disc silhouette with labyrinth turquoise ribbons.
   - **Mandarin Dragonet**: Psychedelic swirls of emerald green, orange, and sapphire blue.
+  - **Blacktip Reef Shark**: Streamlined apex cruiser with iconic black-tipped dorsal fin and gill slits.
+  - **Green Sea Turtle**: Patterned carapace shell, paddling fore-flippers, and periodic surfacing for air.
+  - **Spotted Eagle Ray**: Broad diamond pectoral wings flying through water with a trailing whip tail.
+  - **Pacific Pygmy Seahorse**: Upright posture, curled prehensile tail, and rapid 20Hz fluttering dorsal fin.
+  - **Halloween Hermit Crab**: Bottom-dweller with a spiral conch shell scuttling across sand dunes and eating fallen food.
   - **Moon Jellyfish**: Translucent pulsating dome bell, horseshoe gonads, and trailing tentacles.
 - 🍲 **Tactile Interactions**:
   - **Feeding**: Click or drag to drop food flakes and pellets; hungry fish detect and rush to nibble them.
