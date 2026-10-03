@@ -1,6 +1,15 @@
 import { Vector2D } from '../physics/Vector2D.ts';
 import { FishSpeciesDefinition, FishMood, FoodPellet } from '../types.ts';
 import { soundManager } from '../audio/SoundManager.ts';
+import {
+  drawFloatingHeart,
+  drawSelectionReticle,
+  isPointInRadius,
+  seekAndEatFood,
+  clampBoundaryX,
+  update3DTurning,
+  drawCreatureShadow
+} from './EntityUtils.ts';
 
 export class Cuttlefish {
   public id: string;
@@ -46,30 +55,17 @@ export class Cuttlefish {
     this.colorShiftPhase += delta * 2.5;
 
     // Food seeking & eating
-    if (foods && foods.length > 0) {
-      let closestFood: FoodPellet | null = null;
-      let minDist = 140 * this.scale;
-      for (const food of foods) {
-        if (!food.eaten) {
-          const d = Math.hypot(food.x - this.pos.x, food.y - this.pos.y);
-          if (d < minDist) {
-            minDist = d;
-            closestFood = food;
-          }
-        }
-      }
-
-      if (closestFood) {
-        const dx = closestFood.x - this.pos.x;
-        const dy = closestFood.y - this.pos.y;
-        this.vel.x += Math.sign(dx) * 0.04 * delta * 60;
-        this.vel.y += Math.sign(dy) * 0.03 * delta * 60;
-        if (minDist < 26 * this.scale) {
-          closestFood.eaten = true;
-          this.eatFood();
-        }
-      }
-    }
+    seekAndEatFood(
+      this.pos,
+      this.vel,
+      foods,
+      140 * this.scale,
+      26 * this.scale,
+      delta,
+      0.04,
+      0.03,
+      () => this.eatFood()
+    );
 
     // Rhythmic siphon pulses
     this.jetTimer += delta;
@@ -97,17 +93,16 @@ export class Cuttlefish {
     this.pos.add(this.vel);
 
     // Hard boundary clamping & deflection
-    const minX = 48 * this.scale;
-    const maxX = w - minX;
-    if (this.pos.x < minX) {
-      this.pos.x = minX;
-      this.vel.x = Math.max(0.3, Math.abs(this.vel.x) * 0.6);
-      this.targetFacing = 1;
-    } else if (this.pos.x > maxX) {
-      this.pos.x = maxX;
-      this.vel.x = -Math.max(0.3, Math.abs(this.vel.x) * 0.6);
-      this.targetFacing = -1;
-    }
+    const hitWallFacing = clampBoundaryX(
+      this.pos,
+      this.vel,
+      w,
+      48 * this.scale,
+      0.3,
+      () => {},
+      0.8
+    );
+    if (hitWallFacing !== 0) this.targetFacing = hitWallFacing;
 
     if (this.pos.y < 75) {
       this.pos.y = 75;
@@ -120,22 +115,15 @@ export class Cuttlefish {
     if (this.vel.x > 0.2) this.targetFacing = 1;
     else if (this.vel.x < -0.2) this.targetFacing = -1;
 
-    const turnSpeed = 4.0;
-    if (this.turnScaleX !== this.targetFacing) {
-      if (this.turnScaleX < this.targetFacing) {
-        this.turnScaleX = Math.min(this.targetFacing, this.turnScaleX + delta * turnSpeed);
-      } else {
-        this.turnScaleX = Math.max(this.targetFacing, this.turnScaleX - delta * turnSpeed);
-      }
-    }
-    this.facing = this.turnScaleX >= 0 ? 1 : -1;
+    const turning = update3DTurning(this.turnScaleX, this.targetFacing, delta, 4.0);
+    this.turnScaleX = turning.turnScaleX;
+    this.facing = turning.facing;
 
     if (this.heartTimer > 0) this.heartTimer -= delta;
   }
 
   public isPointInside(x: number, y: number, tolerance: number = 0): boolean {
-    const r = 36 * this.scale + tolerance;
-    return Math.hypot(x - this.pos.x, y - this.pos.y) <= r;
+    return isPointInRadius(x, y, this.pos.x, this.pos.y, 36 * this.scale, tolerance);
   }
 
   public eatFood(): void {
@@ -146,26 +134,7 @@ export class Cuttlefish {
   }
 
   public drawShadow(ctx: CanvasRenderingContext2D, tankHeight: number): void {
-    const sandFloor = tankHeight - 45;
-    const distToFloor = sandFloor - this.pos.y;
-    if (distToFloor < 0) return;
-
-    const heightFactor = Math.max(0.1, 1 - distToFloor / (tankHeight * 0.85));
-    const shadowAlpha = 0.35 * heightFactor;
-    const shadowW = 42 * this.scale * (0.6 + heightFactor * 0.4);
-    const shadowH = shadowW * 0.32;
-
-    ctx.save();
-    ctx.translate(this.pos.x, sandFloor + 10);
-    const grad = ctx.createRadialGradient(0, 0, 1, 0, 0, shadowW);
-    grad.addColorStop(0, `rgba(12, 18, 30, ${shadowAlpha})`);
-    grad.addColorStop(0.5, `rgba(12, 18, 30, ${shadowAlpha * 0.45})`);
-    grad.addColorStop(1, 'rgba(12, 18, 30, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, shadowW, shadowH, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    drawCreatureShadow(ctx, this.pos.x, this.pos.y, 42 * this.scale, tankHeight, 0.32, 10);
   }
 
   public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false): void {
@@ -253,17 +222,12 @@ export class Cuttlefish {
 
     // Selection ring
     if (isSelected) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(0, 0, 42, 0, Math.PI * 2);
-      ctx.strokeStyle = '#00f0ff';
-      ctx.lineWidth = 2.0;
-      ctx.lineDashOffset = -performance.now() * 0.012;
-      ctx.setLineDash([7, 5]);
-      ctx.shadowColor = '#00f0ff';
-      ctx.shadowBlur = 8;
-      ctx.stroke();
-      ctx.restore();
+      drawSelectionReticle(ctx, 0, 0, 42);
+    }
+
+    // Floating heart
+    if (this.heartTimer > 0) {
+      drawFloatingHeart(ctx, 0, -32, this.heartTimer, this.scale);
     }
 
     ctx.restore();

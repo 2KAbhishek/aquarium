@@ -2,6 +2,7 @@ import { Vector2D } from '../physics/Vector2D.ts';
 import { FishSpine } from '../physics/SpineIK.ts';
 import { FishSpeciesDefinition, FishMood, FishPersonality } from '../types.ts';
 import { soundManager } from '../audio/SoundManager.ts';
+import { drawFloatingHeart, drawSelectionReticle, isPointInRadius, drawCreatureShadow } from './EntityUtils.ts';
 
 export class Fish {
   public id: string;
@@ -280,31 +281,13 @@ export class Fish {
   }
 
   public isPointInside(x: number, y: number, tolerance: number = 0): boolean {
-    const hitRadius = (this.species.baseLength * this.scale) * 0.6 + tolerance;
-    return Math.hypot(x - this.pos.x, y - this.pos.y) <= hitRadius;
+    const hitRadius = (this.species.baseLength * this.scale) * 0.6;
+    return isPointInRadius(x, y, this.pos.x, this.pos.y, hitRadius, tolerance);
   }
 
   public drawShadow(ctx: CanvasRenderingContext2D, tankHeight: number): void {
-    const sandFloor = tankHeight - 45;
-    const distToFloor = sandFloor - this.pos.y;
-    if (distToFloor < 0) return;
-
-    const heightFactor = Math.max(0.1, 1 - distToFloor / (tankHeight * 0.85));
-    const shadowAlpha = 0.4 * heightFactor;
-    const shadowW = (this.species.baseLength * this.scale) * (0.45 + heightFactor * 0.45);
-    const shadowH = shadowW * 0.28;
-
-    ctx.save();
-    ctx.translate(this.pos.x, sandFloor + 10);
-    const grad = ctx.createRadialGradient(0, 0, 1, 0, 0, shadowW);
-    grad.addColorStop(0, `rgba(12, 22, 34, ${shadowAlpha})`);
-    grad.addColorStop(0.5, `rgba(12, 22, 34, ${shadowAlpha * 0.45})`);
-    grad.addColorStop(1, 'rgba(12, 22, 34, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, shadowW, shadowH, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    const baseW = (this.species.baseLength * this.scale) * 0.9;
+    drawCreatureShadow(ctx, this.pos.x, this.pos.y, baseW, tankHeight, 0.28, 10);
   }
 
   public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false, isBioluminescent: boolean = false): void {
@@ -353,12 +336,13 @@ export class Fish {
 
     // 8. Selection Reticle
     if (isSelected) {
-      this.drawSelectionReticle(ctx);
+      const r = (this.species.baseLength * this.scale) * 0.65;
+      drawSelectionReticle(ctx, -r * 0.4, 0, r + 6);
     }
 
     // 9. Floating Heart
     if (this.heartTimer > 0) {
-      this.drawHeart(ctx, 0, -35);
+      drawFloatingHeart(ctx, 0, -35, this.heartTimer, this.scale);
     }
 
     ctx.restore();
@@ -1009,38 +993,5 @@ export class Fish {
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
     ctx.lineWidth = 1.1;
     ctx.stroke();
-  }
-
-  private drawSelectionReticle(ctx: CanvasRenderingContext2D): void {
-    const r = (this.species.baseLength * this.scale) * 0.65;
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(-r * 0.4, 0, r + 6, 0, Math.PI * 2);
-    ctx.strokeStyle = '#00f0ff';
-    ctx.lineWidth = 2.0;
-    ctx.lineDashOffset = -performance.now() * 0.012;
-    ctx.setLineDash([7, 5]);
-    ctx.shadowColor = '#00f0ff';
-    ctx.shadowBlur = 8;
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  private drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number): void {
-    ctx.save();
-    ctx.translate(x, y - (2.0 - this.heartTimer) * 12);
-    const alpha = Math.min(1, this.heartTimer);
-    ctx.globalAlpha = alpha;
-
-    ctx.fillStyle = '#ff4081';
-    ctx.beginPath();
-    const s = 0.8;
-    ctx.scale(s, s);
-    ctx.moveTo(0, 0);
-    ctx.bezierCurveTo(-10, -10, -15, 5, 0, 15);
-    ctx.bezierCurveTo(15, 5, 10, -10, 0, 0);
-    ctx.fill();
-
-    ctx.restore();
   }
 }

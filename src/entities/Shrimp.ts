@@ -1,6 +1,13 @@
 import { Vector2D } from '../physics/Vector2D.ts';
 import { FishSpeciesDefinition, FishMood, FoodPellet } from '../types.ts';
 import { soundManager } from '../audio/SoundManager.ts';
+import {
+  drawFloatingHeart,
+  drawSelectionReticle,
+  isPointInRadius,
+  seekAndEatGroundFood,
+  drawGroundShadow
+} from './EntityUtils.ts';
 
 export class CoralShrimp {
   public id: string;
@@ -45,28 +52,20 @@ export class CoralShrimp {
     this.antennaPhase += delta * 3.5;
 
     // Check for nearby food on sand
-    let targetFood: FoodPellet | null = null;
-    let minDist = 200;
-    for (const food of foods) {
-      if (!food.eaten && food.y >= sandTop - 15) {
-        const d = Math.abs(food.x - this.pos.x);
-        if (d < minDist) {
-          minDist = d;
-          targetFood = food;
-        }
-      }
-    }
+    const groundSeek = seekAndEatGroundFood(
+      this.pos,
+      this.vel,
+      foods,
+      sandTop,
+      200,
+      14,
+      0.75,
+      () => this.eatFood()
+    );
 
-    if (targetFood) {
+    if (groundSeek.isSeeking) {
       this.isWalking = true;
-      const dir = targetFood.x > this.pos.x ? 1 : -1;
-      this.targetFacing = dir;
-      this.vel.x = dir * 0.75;
-
-      if (Math.abs(targetFood.x - this.pos.x) < 14) {
-        targetFood.eaten = true;
-        this.eatFood();
-      }
+      this.targetFacing = groundSeek.targetFacing;
     } else {
       this.walkTimer -= delta;
       if (this.walkTimer <= 0) {
@@ -104,8 +103,7 @@ export class CoralShrimp {
   }
 
   public isPointInside(x: number, y: number, tolerance: number = 0): boolean {
-    const r = 26 * this.scale + tolerance;
-    return Math.hypot(x - this.pos.x, y - this.pos.y) <= r;
+    return isPointInRadius(x, y, this.pos.x, this.pos.y, 26 * this.scale, tolerance);
   }
 
   public eatFood(): void {
@@ -116,18 +114,7 @@ export class CoralShrimp {
   }
 
   public drawShadow(ctx: CanvasRenderingContext2D, _tankHeight: number): void {
-    ctx.save();
-    ctx.translate(this.pos.x, this.pos.y + 6);
-    const shadowW = 28 * this.scale;
-    const grad = ctx.createRadialGradient(0, 0, 1, 0, 0, shadowW);
-    grad.addColorStop(0, 'rgba(10, 20, 30, 0.45)');
-    grad.addColorStop(0.5, 'rgba(10, 20, 30, 0.2)');
-    grad.addColorStop(1, 'rgba(10, 20, 30, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, shadowW, 6 * this.scale, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    drawGroundShadow(ctx, this.pos.x, this.pos.y, 28 * this.scale, 6 * this.scale, 6);
   }
 
   public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false): void {
@@ -237,17 +224,12 @@ export class CoralShrimp {
 
     // Selection ring
     if (isSelected) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(0, 0, 32, 0, Math.PI * 2);
-      ctx.strokeStyle = '#00f0ff';
-      ctx.lineWidth = 2.0;
-      ctx.lineDashOffset = -performance.now() * 0.012;
-      ctx.setLineDash([7, 5]);
-      ctx.shadowColor = '#00f0ff';
-      ctx.shadowBlur = 8;
-      ctx.stroke();
-      ctx.restore();
+      drawSelectionReticle(ctx, 0, 0, 32);
+    }
+
+    // Floating heart
+    if (this.heartTimer > 0) {
+      drawFloatingHeart(ctx, 0, -26, this.heartTimer, this.scale);
     }
 
     ctx.restore();

@@ -1,6 +1,15 @@
 import { Vector2D } from '../physics/Vector2D.ts';
 import { FishSpeciesDefinition, FishMood, FoodPellet } from '../types.ts';
 import { soundManager } from '../audio/SoundManager.ts';
+import {
+  drawFloatingHeart,
+  drawSelectionReticle,
+  isPointInRadius,
+  seekAndEatFood,
+  clampBoundaryX,
+  update3DTurning,
+  drawCreatureShadow
+} from './EntityUtils.ts';
 
 export class SeaTurtle {
   public id: string;
@@ -50,30 +59,17 @@ export class SeaTurtle {
     const flapPower = Math.max(0, Math.sin(this.strokePhase));
 
     // Food seeking & eating
-    if (foods && foods.length > 0) {
-      let closestFood: FoodPellet | null = null;
-      let minDist = 160 * this.scale;
-      for (const food of foods) {
-        if (!food.eaten) {
-          const d = Math.hypot(food.x - this.pos.x, food.y - this.pos.y);
-          if (d < minDist) {
-            minDist = d;
-            closestFood = food;
-          }
-        }
-      }
-
-      if (closestFood) {
-        const dx = closestFood.x - this.pos.x;
-        const dy = closestFood.y - this.pos.y;
-        this.vel.x += Math.sign(dx) * 0.035 * delta * 60;
-        this.vel.y += Math.sign(dy) * 0.025 * delta * 60;
-        if (minDist < 32 * this.scale) {
-          closestFood.eaten = true;
-          this.eatFood();
-        }
-      }
-    }
+    seekAndEatFood(
+      this.pos,
+      this.vel,
+      foods,
+      160 * this.scale,
+      32 * this.scale,
+      delta,
+      0.035,
+      0.025,
+      () => this.eatFood()
+    );
 
     // Propulsion impulse during downstroke (gentle & rhythmic for an ancient sea turtle)
     this.vel.x += this.facing * flapPower * 0.025 * delta * 60;
@@ -114,19 +110,16 @@ export class SeaTurtle {
     if (this.turnLockTimer > 0) this.turnLockTimer -= delta;
 
     // Hard boundary clamping & deflection
-    const minX = 65 * this.scale;
-    const maxX = w - minX;
-    if (this.pos.x < minX) {
-      this.pos.x = minX;
-      this.vel.x = Math.max(0.3, Math.abs(this.vel.x) * 0.6);
-      this.targetFacing = 1;
-      this.turnLockTimer = 1.0;
-    } else if (this.pos.x > maxX) {
-      this.pos.x = maxX;
-      this.vel.x = -Math.max(0.3, Math.abs(this.vel.x) * 0.6);
-      this.targetFacing = -1;
-      this.turnLockTimer = 1.0;
-    }
+    const hitWallFacing = clampBoundaryX(
+      this.pos,
+      this.vel,
+      w,
+      65 * this.scale,
+      0.3,
+      (t) => { this.turnLockTimer = t; },
+      1.0
+    );
+    if (hitWallFacing !== 0) this.targetFacing = hitWallFacing;
 
     if (this.pos.y < 70) {
       this.pos.y = 70;
@@ -147,15 +140,9 @@ export class SeaTurtle {
       }
     }
 
-    const turnSpeed = 4.0;
-    if (this.turnScaleX !== this.targetFacing) {
-      if (this.turnScaleX < this.targetFacing) {
-        this.turnScaleX = Math.min(this.targetFacing, this.turnScaleX + delta * turnSpeed);
-      } else {
-        this.turnScaleX = Math.max(this.targetFacing, this.turnScaleX - delta * turnSpeed);
-      }
-    }
-    this.facing = this.turnScaleX >= 0 ? 1 : -1;
+    const turning = update3DTurning(this.turnScaleX, this.targetFacing, delta, 4.0);
+    this.turnScaleX = turning.turnScaleX;
+    this.facing = turning.facing;
 
     // Pitch
     const rawPitch = Math.atan2(this.vel.y, Math.abs(this.vel.x) + 0.001);
@@ -165,8 +152,7 @@ export class SeaTurtle {
   }
 
   public isPointInside(x: number, y: number, tolerance: number = 0): boolean {
-    const r = 50 * this.scale + tolerance;
-    return Math.hypot(x - this.pos.x, y - this.pos.y) <= r;
+    return isPointInRadius(x, y, this.pos.x, this.pos.y, 50 * this.scale, tolerance);
   }
 
   public eatFood(): void {
@@ -177,26 +163,7 @@ export class SeaTurtle {
   }
 
   public drawShadow(ctx: CanvasRenderingContext2D, tankHeight: number): void {
-    const sandFloor = tankHeight - 45;
-    const distToFloor = sandFloor - this.pos.y;
-    if (distToFloor < 0) return;
-
-    const heightFactor = Math.max(0.1, 1 - distToFloor / (tankHeight * 0.85));
-    const shadowAlpha = 0.38 * heightFactor;
-    const shadowW = 65 * this.scale * (0.6 + heightFactor * 0.4);
-    const shadowH = shadowW * 0.35;
-
-    ctx.save();
-    ctx.translate(this.pos.x, sandFloor + 12);
-    const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, shadowW);
-    grad.addColorStop(0, `rgba(10, 20, 30, ${shadowAlpha})`);
-    grad.addColorStop(0.5, `rgba(10, 20, 30, ${shadowAlpha * 0.5})`);
-    grad.addColorStop(1, 'rgba(10, 20, 30, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, shadowW, shadowH, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    drawCreatureShadow(ctx, this.pos.x, this.pos.y, 65 * this.scale, tankHeight, 0.35, 12);
   }
 
   public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false): void {
@@ -365,17 +332,12 @@ export class SeaTurtle {
 
     // Selection ring
     if (isSelected) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(0, 0, 52, 0, Math.PI * 2);
-      ctx.strokeStyle = '#00f0ff';
-      ctx.lineWidth = 2.0;
-      ctx.lineDashOffset = -performance.now() * 0.012;
-      ctx.setLineDash([7, 5]);
-      ctx.shadowColor = '#00f0ff';
-      ctx.shadowBlur = 8;
-      ctx.stroke();
-      ctx.restore();
+      drawSelectionReticle(ctx, 0, 0, 52);
+    }
+
+    // Floating heart
+    if (this.heartTimer > 0) {
+      drawFloatingHeart(ctx, 0, -38, this.heartTimer, this.scale);
     }
 
     ctx.restore();

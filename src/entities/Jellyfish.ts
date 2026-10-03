@@ -1,6 +1,12 @@
 import { Vector2D } from '../physics/Vector2D.ts';
 import { FishSpeciesDefinition, FishMood, FoodPellet } from '../types.ts';
 import { soundManager } from '../audio/SoundManager.ts';
+import {
+  drawFloatingHeart,
+  drawSelectionReticle,
+  isPointInRadius,
+  seekAndEatFood
+} from './EntityUtils.ts';
 
 export class Jellyfish {
   public id: string;
@@ -63,28 +69,17 @@ export class Jellyfish {
     this.pulsePhase += delta * this.pulseSpeed;
 
     // Food seeking & eating (oral arms catch food)
-    if (foods && foods.length > 0) {
-      let closestFood: FoodPellet | null = null;
-      let minDist = 90 * this.scale;
-      for (const food of foods) {
-        if (!food.eaten) {
-          const d = Math.hypot(food.x - this.pos.x, food.y - this.pos.y);
-          if (d < minDist) {
-            minDist = d;
-            closestFood = food;
-          }
-        }
-      }
-
-      if (closestFood) {
-        const dx = closestFood.x - this.pos.x;
-        this.vel.x += Math.sign(dx) * 0.02 * delta * 60;
-        if (minDist < 26 * this.scale) {
-          closestFood.eaten = true;
-          this.eatFood();
-        }
-      }
-    }
+    seekAndEatFood(
+      this.pos,
+      this.vel,
+      foods,
+      90 * this.scale,
+      26 * this.scale,
+      delta,
+      0.02,
+      0.015,
+      () => this.eatFood()
+    );
 
     // Rhythmic pulse calculation: rapid contraction, slow gentle relaxation
     const rawPulse = Math.sin(this.pulsePhase);
@@ -164,8 +159,7 @@ export class Jellyfish {
   }
 
   public isPointInside(x: number, y: number, tolerance: number = 0): boolean {
-    const r = 35 * this.scale + tolerance;
-    return Math.hypot(x - this.pos.x, y - this.pos.y) <= r;
+    return isPointInRadius(x, y, this.pos.x, this.pos.y, 35 * this.scale, tolerance);
   }
 
   public eatFood(): void {
@@ -269,22 +263,12 @@ export class Jellyfish {
 
     // 5. Selection Ring
     if (isSelected) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(0, -bellHeight * 0.4, bellRadius + 14, 0, Math.PI * 2);
-      ctx.strokeStyle = '#00f0ff';
-      ctx.lineWidth = 2.0;
-      ctx.lineDashOffset = -performance.now() * 0.012;
-      ctx.setLineDash([7, 5]);
-      ctx.shadowColor = '#00f0ff';
-      ctx.shadowBlur = 8;
-      ctx.stroke();
-      ctx.restore();
+      drawSelectionReticle(ctx, 0, -bellHeight * 0.4, bellRadius + 14);
     }
 
     // 6. Floating Heart
     if (this.heartTimer > 0) {
-      this.drawHeart(ctx, 0, -bellHeight * 0.85);
+      drawFloatingHeart(ctx, 0, -bellHeight * 0.85, this.heartTimer, this.scale);
     }
 
     ctx.restore();
@@ -302,24 +286,6 @@ export class Jellyfish {
       ctx.lineWidth = 1.2 * this.scale;
       ctx.stroke();
     }
-    ctx.restore();
-  }
-
-  private drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number): void {
-    ctx.save();
-    ctx.translate(x, y - (2.0 - this.heartTimer) * 12);
-    const alpha = Math.min(1, this.heartTimer);
-    ctx.globalAlpha = alpha;
-
-    ctx.fillStyle = '#ff4081';
-    ctx.beginPath();
-    const s = 0.8;
-    ctx.scale(s, s);
-    ctx.moveTo(0, 0);
-    ctx.bezierCurveTo(-10, -10, -15, 5, 0, 15);
-    ctx.bezierCurveTo(15, 5, 10, -10, 0, 0);
-    ctx.fill();
-
     ctx.restore();
   }
 }

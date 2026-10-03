@@ -313,33 +313,21 @@ export class AquariumCanvas {
     }
   }
 
+  public *getAllEntities(): IterableIterator<AquaticEntity> {
+    yield* this.crabs;
+    yield* this.shrimps;
+    yield* this.puffers;
+    yield* this.cuttlefishes;
+    yield* this.turtles;
+    yield* this.rays;
+    yield* this.seahorses;
+    yield* this.fishes;
+    yield* this.jellyfishes;
+  }
+
   private findEntityAt(x: number, y: number, tolerance: number = 0): AquaticEntity | null {
-    for (let i = this.crabs.length - 1; i >= 0; i--) {
-      if (this.crabs[i].isPointInside(x, y, tolerance)) return this.crabs[i];
-    }
-    for (let i = this.shrimps.length - 1; i >= 0; i--) {
-      if (this.shrimps[i].isPointInside(x, y, tolerance)) return this.shrimps[i];
-    }
-    for (let i = this.puffers.length - 1; i >= 0; i--) {
-      if (this.puffers[i].isPointInside(x, y, tolerance)) return this.puffers[i];
-    }
-    for (let i = this.cuttlefishes.length - 1; i >= 0; i--) {
-      if (this.cuttlefishes[i].isPointInside(x, y, tolerance)) return this.cuttlefishes[i];
-    }
-    for (let i = this.turtles.length - 1; i >= 0; i--) {
-      if (this.turtles[i].isPointInside(x, y, tolerance)) return this.turtles[i];
-    }
-    for (let i = this.rays.length - 1; i >= 0; i--) {
-      if (this.rays[i].isPointInside(x, y, tolerance)) return this.rays[i];
-    }
-    for (let i = this.seahorses.length - 1; i >= 0; i--) {
-      if (this.seahorses[i].isPointInside(x, y, tolerance)) return this.seahorses[i];
-    }
-    for (let i = this.fishes.length - 1; i >= 0; i--) {
-      if (this.fishes[i].isPointInside(x, y, tolerance)) return this.fishes[i];
-    }
-    for (let i = this.jellyfishes.length - 1; i >= 0; i--) {
-      if (this.jellyfishes[i].isPointInside(x, y, tolerance)) return this.jellyfishes[i];
+    for (const entity of this.getAllEntities()) {
+      if (entity.isPointInside(x, y, tolerance)) return entity;
     }
     return null;
   }
@@ -474,41 +462,34 @@ export class AquariumCanvas {
   }
 
   public removeEntity(entity: AquaticEntity): void {
-    if (entity instanceof Fish) {
-      const idx = this.fishes.indexOf(entity);
-      if (idx !== -1) this.fishes.splice(idx, 1);
-    } else if (entity instanceof Jellyfish) {
-      const idx = this.jellyfishes.indexOf(entity);
-      if (idx !== -1) this.jellyfishes.splice(idx, 1);
-    } else if (entity instanceof SeaTurtle) {
-      const idx = this.turtles.indexOf(entity);
-      if (idx !== -1) this.turtles.splice(idx, 1);
-    } else if (entity instanceof EagleRay) {
-      const idx = this.rays.indexOf(entity);
-      if (idx !== -1) this.rays.splice(idx, 1);
-    } else if (entity instanceof Seahorse) {
-      const idx = this.seahorses.indexOf(entity);
-      if (idx !== -1) this.seahorses.splice(idx, 1);
-    } else if (entity instanceof HermitCrab) {
-      const idx = this.crabs.indexOf(entity);
-      if (idx !== -1) this.crabs.splice(idx, 1);
-    } else if (entity instanceof Pufferfish) {
-      const idx = this.puffers.indexOf(entity);
-      if (idx !== -1) this.puffers.splice(idx, 1);
-    } else if (entity instanceof Cuttlefish) {
-      const idx = this.cuttlefishes.indexOf(entity);
-      if (idx !== -1) this.cuttlefishes.splice(idx, 1);
-    } else if (entity instanceof CoralShrimp) {
-      const idx = this.shrimps.indexOf(entity);
-      if (idx !== -1) this.shrimps.splice(idx, 1);
-    }
+    const removeFromArray = (arr: any[]) => {
+      const idx = arr.indexOf(entity);
+      if (idx !== -1) {
+        arr.splice(idx, 1);
+        return true;
+      }
+      return false;
+    };
+
+    const removed =
+      removeFromArray(this.fishes) ||
+      removeFromArray(this.jellyfishes) ||
+      removeFromArray(this.turtles) ||
+      removeFromArray(this.rays) ||
+      removeFromArray(this.seahorses) ||
+      removeFromArray(this.crabs) ||
+      removeFromArray(this.puffers) ||
+      removeFromArray(this.cuttlefishes) ||
+      removeFromArray(this.shrimps);
 
     if (this.selectedEntity === entity) {
       this.selectedEntity = null;
       this.onSelectEntity?.(null);
     }
 
-    this.onStatsChange?.({ fps: this.fps, fishCount: this.getTotalCreatureCount() });
+    if (removed) {
+      this.onStatsChange?.({ fps: this.fps, fishCount: this.getTotalCreatureCount() });
+    }
   }
 
   public setLightingMode(mode: LightingMode): void {
@@ -562,36 +543,21 @@ export class AquariumCanvas {
       fish.update(delta, this.width, this.height);
     }
 
-    for (const jelly of this.jellyfishes) {
-      jelly.update(delta, this.width, this.height, this.foodManager.foods);
-    }
-
-    for (const turtle of this.turtles) {
-      turtle.update(delta, this.width, this.height, this.foodManager.foods);
-    }
-
-    for (const ray of this.rays) {
-      ray.update(delta, this.width, this.height, this.foodManager.foods);
-    }
-
-    for (const seahorse of this.seahorses) {
-      seahorse.update(delta, this.width, this.height, this.foodManager.foods);
-    }
-
-    for (const puffer of this.puffers) {
-      puffer.update(delta, this.width, this.height, this.foodManager.foods);
-    }
-
-    for (const cuttle of this.cuttlefishes) {
-      cuttle.update(delta, this.width, this.height, this.foodManager.foods);
-    }
-
-    for (const crab of this.crabs) {
-      crab.update(delta, this.width, this.height, this.foodManager.foods);
-    }
-
-    for (const shrimp of this.shrimps) {
-      shrimp.update(delta, this.width, this.height, this.foodManager.foods);
+    // Update companion marine life
+    const companions = [
+      this.jellyfishes,
+      this.turtles,
+      this.rays,
+      this.seahorses,
+      this.puffers,
+      this.cuttlefishes,
+      this.crabs,
+      this.shrimps
+    ];
+    for (const group of companions) {
+      for (const entity of group) {
+        entity.update(delta, this.width, this.height, this.foodManager.foods);
+      }
     }
   }
 
@@ -632,15 +598,12 @@ export class AquariumCanvas {
     // 6. Sand Bed & Decorative Dunes
     this.decorRenderer.drawSandBed(ctx, w, h, theme.sandColor, theme.sandDarkColor);
 
-    // 7. Soft Ground Shadows on Sand Bed for all Swimming Life
-    for (const fish of this.fishes) fish.drawShadow(ctx, h);
-    for (const turtle of this.turtles) turtle.drawShadow(ctx, h);
-    for (const ray of this.rays) ray.drawShadow(ctx, h);
-    for (const seahorse of this.seahorses) seahorse.drawShadow(ctx, h);
-    for (const puffer of this.puffers) puffer.drawShadow(ctx, h);
-    for (const cuttle of this.cuttlefishes) cuttle.drawShadow(ctx, h);
-    for (const crab of this.crabs) crab.drawShadow(ctx, h);
-    for (const shrimp of this.shrimps) shrimp.drawShadow(ctx, h);
+    // 7. Soft Ground Shadows on Sand Bed for all Swimming & Bottom Life
+    for (const entity of this.getAllEntities()) {
+      if (!(entity instanceof Jellyfish)) {
+        entity.drawShadow(ctx, h);
+      }
+    }
 
     // 8. Bottom Scavengers on sand
     for (const crab of this.crabs) crab.draw(ctx, this.selectedEntity === crab);

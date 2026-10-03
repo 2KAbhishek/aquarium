@@ -1,6 +1,14 @@
 import { Vector2D } from '../physics/Vector2D.ts';
 import { FishSpeciesDefinition, FishMood, FoodPellet } from '../types.ts';
 import { soundManager } from '../audio/SoundManager.ts';
+import {
+  drawFloatingHeart,
+  drawSelectionReticle,
+  isPointInRadius,
+  seekAndEatFood,
+  update3DTurning,
+  drawCreatureShadow
+} from './EntityUtils.ts';
 
 export class Pufferfish {
   public id: string;
@@ -48,29 +56,18 @@ export class Pufferfish {
     this.finPhase += delta * (this.isPuffed ? 18.0 : 10.0);
 
     // Food seeking & eating (when not puffed)
-    if (foods && foods.length > 0 && !this.isPuffed) {
-      let closestFood: FoodPellet | null = null;
-      let minDist = 130 * this.scale;
-      for (const food of foods) {
-        if (!food.eaten) {
-          const d = Math.hypot(food.x - this.pos.x, food.y - this.pos.y);
-          if (d < minDist) {
-            minDist = d;
-            closestFood = food;
-          }
-        }
-      }
-
-      if (closestFood) {
-        const dx = closestFood.x - this.pos.x;
-        const dy = closestFood.y - this.pos.y;
-        this.vel.x += Math.sign(dx) * 0.045 * delta * 60;
-        this.vel.y += Math.sign(dy) * 0.035 * delta * 60;
-        if (minDist < 24 * this.scale) {
-          closestFood.eaten = true;
-          this.eatFood();
-        }
-      }
+    if (!this.isPuffed) {
+      seekAndEatFood(
+        this.pos,
+        this.vel,
+        foods,
+        130 * this.scale,
+        24 * this.scale,
+        delta,
+        0.045,
+        0.035,
+        () => this.eatFood()
+      );
     }
 
     // Inflation / Deflation physics
@@ -129,15 +126,9 @@ export class Pufferfish {
     if (this.vel.x > 0.2) this.targetFacing = 1;
     else if (this.vel.x < -0.2) this.targetFacing = -1;
 
-    const turnSpeed = 4.0;
-    if (this.turnScaleX !== this.targetFacing) {
-      if (this.turnScaleX < this.targetFacing) {
-        this.turnScaleX = Math.min(this.targetFacing, this.turnScaleX + delta * turnSpeed);
-      } else {
-        this.turnScaleX = Math.max(this.targetFacing, this.turnScaleX - delta * turnSpeed);
-      }
-    }
-    this.facing = this.turnScaleX >= 0 ? 1 : -1;
+    const turning = update3DTurning(this.turnScaleX, this.targetFacing, delta, 4.0);
+    this.turnScaleX = turning.turnScaleX;
+    this.facing = turning.facing;
 
     if (this.heartTimer > 0) this.heartTimer -= delta;
   }
@@ -152,8 +143,8 @@ export class Pufferfish {
   }
 
   public isPointInside(x: number, y: number, tolerance: number = 0): boolean {
-    const currentR = (30 + this.puffAmount * 18) * this.scale + tolerance;
-    return Math.hypot(x - this.pos.x, y - this.pos.y) <= currentR;
+    const currentR = (30 + this.puffAmount * 18) * this.scale;
+    return isPointInRadius(x, y, this.pos.x, this.pos.y, currentR, tolerance);
   }
 
   public eatFood(): void {
@@ -164,27 +155,8 @@ export class Pufferfish {
   }
 
   public drawShadow(ctx: CanvasRenderingContext2D, tankHeight: number): void {
-    const sandFloor = tankHeight - 45;
-    const distToFloor = sandFloor - this.pos.y;
-    if (distToFloor < 0) return;
-
-    const heightFactor = Math.max(0.1, 1 - distToFloor / (tankHeight * 0.85));
-    const shadowAlpha = 0.38 * heightFactor;
     const baseW = (32 + this.puffAmount * 16) * this.scale;
-    const shadowW = baseW * (0.6 + heightFactor * 0.4);
-    const shadowH = shadowW * 0.36;
-
-    ctx.save();
-    ctx.translate(this.pos.x, sandFloor + 10);
-    const grad = ctx.createRadialGradient(0, 0, 1, 0, 0, shadowW);
-    grad.addColorStop(0, `rgba(15, 25, 35, ${shadowAlpha})`);
-    grad.addColorStop(0.5, `rgba(15, 25, 35, ${shadowAlpha * 0.45})`);
-    grad.addColorStop(1, 'rgba(15, 25, 35, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, shadowW, shadowH, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    drawCreatureShadow(ctx, this.pos.x, this.pos.y, baseW, tankHeight, 0.36, 10);
   }
 
   public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false): void {
@@ -316,17 +288,12 @@ export class Pufferfish {
 
     // Selection ring
     if (isSelected) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(0, 0, bodyW + 12, 0, Math.PI * 2);
-      ctx.strokeStyle = '#00f0ff';
-      ctx.lineWidth = 2.0;
-      ctx.lineDashOffset = -performance.now() * 0.012;
-      ctx.setLineDash([7, 5]);
-      ctx.shadowColor = '#00f0ff';
-      ctx.shadowBlur = 8;
-      ctx.stroke();
-      ctx.restore();
+      drawSelectionReticle(ctx, 0, 0, bodyW + 12);
+    }
+
+    // Floating heart
+    if (this.heartTimer > 0) {
+      drawFloatingHeart(ctx, 0, -bodyH - 12, this.heartTimer, this.scale);
     }
 
     ctx.restore();
