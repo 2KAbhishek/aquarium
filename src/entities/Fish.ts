@@ -263,15 +263,19 @@ export class Fish {
 
     // Shadow size and opacity depends on height above sand
     const heightFactor = Math.max(0.1, 1 - distToFloor / (tankHeight * 0.85));
-    const shadowAlpha = 0.35 * heightFactor;
-    const shadowW = (this.species.baseLength * this.scale) * (0.5 + heightFactor * 0.5);
+    const shadowAlpha = 0.4 * heightFactor;
+    const shadowW = (this.species.baseLength * this.scale) * (0.45 + heightFactor * 0.45);
     const shadowH = shadowW * 0.28;
 
     ctx.save();
+    ctx.translate(this.pos.x, sandFloor + 10);
+    const grad = ctx.createRadialGradient(0, 0, 1, 0, 0, shadowW);
+    grad.addColorStop(0, `rgba(12, 22, 34, ${shadowAlpha})`);
+    grad.addColorStop(0.5, `rgba(12, 22, 34, ${shadowAlpha * 0.45})`);
+    grad.addColorStop(1, 'rgba(12, 22, 34, 0)');
+    ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.ellipse(this.pos.x, sandFloor + 10, shadowW, shadowH, 0, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(15, 25, 35, ${shadowAlpha})`;
-    ctx.filter = `blur(${Math.max(2, Math.round((1 - heightFactor) * 8))}px)`;
+    ctx.ellipse(0, 0, shadowW, shadowH, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -293,13 +297,11 @@ export class Fish {
     const scaleFactorX = Math.abs(this.turnScaleX) < 0.08 ? 0.08 : this.turnScaleX;
     ctx.scale(scaleFactorX, 1);
 
-    // Depth layer styling
+    // Fast hardware-accelerated depth layer styling (no CPU filters)
     if (this.depthLayer === 0) {
       ctx.globalAlpha = 0.65;
-      ctx.filter = 'blur(0.8px) brightness(0.82)';
     } else if (this.depthLayer === 2) {
       ctx.globalAlpha = 1.0;
-      ctx.filter = 'drop-shadow(0 4px 12px rgba(0,0,0,0.38))';
     } else {
       ctx.globalAlpha = 0.96;
     }

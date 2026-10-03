@@ -102,10 +102,14 @@ export class EagleRay {
     const shadowH = shadowW * 0.32;
 
     ctx.save();
+    ctx.translate(this.pos.x, sandFloor + 10);
+    const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, shadowW);
+    grad.addColorStop(0, `rgba(8, 16, 28, ${shadowAlpha})`);
+    grad.addColorStop(0.5, `rgba(8, 16, 28, ${shadowAlpha * 0.45})`);
+    grad.addColorStop(1, 'rgba(8, 16, 28, 0)');
+    ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.ellipse(this.pos.x, sandFloor + 10, shadowW, shadowH, 0, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(8, 16, 28, ${shadowAlpha})`;
-    ctx.filter = `blur(${Math.max(2, Math.round((1 - heightFactor) * 10))}px)`;
+    ctx.ellipse(0, 0, shadowW, shadowH, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }

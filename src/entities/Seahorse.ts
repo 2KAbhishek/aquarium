@@ -100,10 +100,14 @@ export class Seahorse {
     const shadowH = shadowW * 0.4;
 
     ctx.save();
+    ctx.translate(this.pos.x, sandFloor + 12);
+    const grad = ctx.createRadialGradient(0, 0, 1, 0, 0, shadowW);
+    grad.addColorStop(0, `rgba(15, 25, 35, ${shadowAlpha})`);
+    grad.addColorStop(0.5, `rgba(15, 25, 35, ${shadowAlpha * 0.45})`);
+    grad.addColorStop(1, 'rgba(15, 25, 35, 0)');
+    ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.ellipse(this.pos.x, sandFloor + 12, shadowW, shadowH, 0, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(15, 25, 35, ${shadowAlpha})`;
-    ctx.filter = `blur(${Math.max(2, Math.round((1 - heightFactor) * 8))}px)`;
+    ctx.ellipse(0, 0, shadowW, shadowH, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }

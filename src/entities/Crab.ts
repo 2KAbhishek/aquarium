@@ -117,10 +117,15 @@ export class HermitCrab {
 
   public drawShadow(ctx: CanvasRenderingContext2D, _tankHeight: number): void {
     ctx.save();
+    ctx.translate(this.pos.x, this.pos.y + 6);
+    const shadowW = 26 * this.scale;
+    const grad = ctx.createRadialGradient(0, 0, 1, 0, 0, shadowW);
+    grad.addColorStop(0, 'rgba(10, 20, 30, 0.45)');
+    grad.addColorStop(0.5, 'rgba(10, 20, 30, 0.2)');
+    grad.addColorStop(1, 'rgba(10, 20, 30, 0)');
+    ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.ellipse(this.pos.x, this.pos.y + 6, 26 * this.scale, 7 * this.scale, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(10, 20, 30, 0.4)';
-    ctx.filter = 'blur(3px)';
+    ctx.ellipse(0, 0, shadowW, 7 * this.scale, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
