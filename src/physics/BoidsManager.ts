@@ -97,7 +97,7 @@ export class BoidsManager {
     }
 
     // 7. Natural wandering noise
-    const wander = this.calculateWander(fish, delta);
+    const wander = this.calculateWander(fish, delta, tankWidth);
     steer.add(wander);
 
     // Apply accumulated steering force
@@ -106,20 +106,38 @@ export class BoidsManager {
 
   private static steerBoundaries(fish: Fish, w: number, h: number): Vector2D {
     const steer = new Vector2D(0, 0);
-    const padX = 75;
+    // Dynamic boundary padding based on species size so larger fish/sharks turn earlier
+    const halfLen = (fish.species.baseLength * fish.scale) * 0.6;
+    const padX = Math.max(90, halfLen + 35);
     const padTop = 75;
-    const padBottom = 90;
+    const padBottom = 95;
 
-    if (fish.pos.x < padX) {
-      steer.x = Math.pow((padX - fish.pos.x) / padX, 2) * 3.0;
-    } else if (fish.pos.x > w - padX) {
-      steer.x = -Math.pow((fish.pos.x - (w - padX)) / padX, 2) * 3.0;
+    // Lookahead anticipation based on velocity
+    const lookAheadX = fish.pos.x + fish.vel.x * 12;
+    const lookAheadY = fish.pos.y + fish.vel.y * 12;
+
+    // Left wall avoidance with smooth tangential deflection
+    if (lookAheadX < padX) {
+      const penetration = Math.max(0, (padX - lookAheadX) / padX);
+      steer.x += (penetration * penetration + penetration) * 2.2;
+      // Deflect vertically along wall instead of dead-stopping
+      const vertBias = fish.pos.y < h * 0.5 ? 0.7 : -0.7;
+      steer.y += (fish.vel.y !== 0 ? Math.sign(fish.vel.y) * 0.6 : vertBias) * penetration;
+    } else if (lookAheadX > w - padX) {
+      const penetration = Math.max(0, (lookAheadX - (w - padX)) / padX);
+      steer.x -= (penetration * penetration + penetration) * 2.2;
+      const vertBias = fish.pos.y < h * 0.5 ? 0.7 : -0.7;
+      steer.y += (fish.vel.y !== 0 ? Math.sign(fish.vel.y) * 0.6 : vertBias) * penetration;
     }
 
-    if (fish.pos.y < padTop) {
-      steer.y = Math.pow((padTop - fish.pos.y) / padTop, 2) * 3.0;
-    } else if (fish.pos.y > h - padBottom) {
-      steer.y = -Math.pow((fish.pos.y - (h - padBottom)) / padBottom, 2) * 3.0;
+    // Top surface avoidance (soft descent)
+    if (lookAheadY < padTop) {
+      const penetration = Math.max(0, (padTop - lookAheadY) / padTop);
+      steer.y += (penetration * penetration + penetration) * 2.0;
+    } else if (lookAheadY > h - padBottom) {
+      // Bottom sand avoidance (soft ascent)
+      const penetration = Math.max(0, (lookAheadY - (h - padBottom)) / padBottom);
+      steer.y -= (penetration * penetration + penetration) * 2.0;
     }
 
     return steer;
@@ -221,12 +239,18 @@ export class BoidsManager {
     return desired.normalize().mult(2.2);
   }
 
-  private static calculateWander(fish: Fish, _delta: number): Vector2D {
-    fish.wanderAngle += (Math.random() - 0.5) * 0.4;
-    const wanderR = 24;
-    const wanderD = 55;
+  private static calculateWander(fish: Fish, _delta: number, w: number): Vector2D {
+    fish.wanderAngle += (Math.random() - 0.5) * 0.28;
+    const wanderR = 20;
+    const wanderD = 50;
     const circleCenter = fish.vel.clone().normalize().mult(wanderD);
     const displacement = Vector2D.fromAngle(fish.wanderAngle, wanderR);
-    return circleCenter.add(displacement).normalize().mult(0.55);
+    const force = circleCenter.add(displacement).normalize().mult(0.48);
+
+    // Suppress wander into walls if already near boundary
+    if (fish.pos.x < 110 && force.x < 0) force.x *= 0.1;
+    if (fish.pos.x > w - 110 && force.x > 0) force.x *= 0.1;
+
+    return force;
   }
 }

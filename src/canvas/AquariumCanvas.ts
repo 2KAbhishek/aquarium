@@ -512,7 +512,7 @@ export class AquariumCanvas {
         delta,
         this.decorRenderer.anemones
       );
-      fish.update(delta);
+      fish.update(delta, this.width, this.height);
     }
 
     for (const jelly of this.jellyfishes) {

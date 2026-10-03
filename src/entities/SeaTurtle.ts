@@ -66,21 +66,42 @@ export class SeaTurtle {
       if (this.pos.y > h - 140) this.vel.y -= 0.08;
     }
 
-    // Boundaries
-    const pad = 90;
+    // Boundaries & Guidance
+    const pad = 110 * this.scale;
     if (this.pos.x < pad) {
       this.targetFacing = 1;
-      this.vel.x += 0.2;
+      this.vel.x += 0.25;
     } else if (this.pos.x > w - pad) {
       this.targetFacing = -1;
-      this.vel.x -= 0.2;
+      this.vel.x -= 0.25;
     }
 
     this.pos.add(this.vel);
 
-    // Facing & 3D Turning
-    if (this.vel.x > 0.1) this.targetFacing = 1;
-    else if (this.vel.x < -0.1) this.targetFacing = -1;
+    // Hard boundary clamping & deflection
+    const minX = 65 * this.scale;
+    const maxX = w - minX;
+    if (this.pos.x < minX) {
+      this.pos.x = minX;
+      this.vel.x = Math.max(0.3, Math.abs(this.vel.x) * 0.6);
+      this.targetFacing = 1;
+    } else if (this.pos.x > maxX) {
+      this.pos.x = maxX;
+      this.vel.x = -Math.max(0.3, Math.abs(this.vel.x) * 0.6);
+      this.targetFacing = -1;
+    }
+
+    if (this.pos.y < 70) {
+      this.pos.y = 70;
+      this.vel.y = Math.abs(this.vel.y) * 0.5 + 0.1;
+    } else if (this.pos.y > h - 110) {
+      this.pos.y = h - 110;
+      this.vel.y = -Math.abs(this.vel.y) * 0.5 - 0.1;
+    }
+
+    // Facing & 3D Turning with hysteresis (prevents jitter)
+    if (this.vel.x > 0.25) this.targetFacing = 1;
+    else if (this.vel.x < -0.25) this.targetFacing = -1;
 
     const turnSpeed = 4.0;
     if (this.turnScaleX !== this.targetFacing) {

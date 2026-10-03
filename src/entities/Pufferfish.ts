@@ -62,13 +62,13 @@ export class Pufferfish {
     this.vel.mult(0.98);
 
     // Water boundaries
-    const pad = 80;
+    const pad = 90 * this.scale;
     if (this.pos.x < pad) {
       this.targetFacing = 1;
-      this.vel.x += 0.15;
+      this.vel.x += 0.2;
     } else if (this.pos.x > w - pad) {
       this.targetFacing = -1;
-      this.vel.x -= 0.15;
+      this.vel.x -= 0.2;
     }
 
     if (this.pos.y < 100) this.vel.y += 0.08;
@@ -76,8 +76,29 @@ export class Pufferfish {
 
     this.pos.add(this.vel);
 
-    if (this.vel.x > 0.12) this.targetFacing = 1;
-    else if (this.vel.x < -0.12) this.targetFacing = -1;
+    // Hard boundary clamping & deflection
+    const minX = 45 * this.scale;
+    const maxX = w - minX;
+    if (this.pos.x < minX) {
+      this.pos.x = minX;
+      this.vel.x = Math.max(0.25, Math.abs(this.vel.x) * 0.6);
+      this.targetFacing = 1;
+    } else if (this.pos.x > maxX) {
+      this.pos.x = maxX;
+      this.vel.x = -Math.max(0.25, Math.abs(this.vel.x) * 0.6);
+      this.targetFacing = -1;
+    }
+
+    if (this.pos.y < 75) {
+      this.pos.y = 75;
+      this.vel.y = Math.abs(this.vel.y) * 0.5 + 0.1;
+    } else if (this.pos.y > h - 90) {
+      this.pos.y = h - 90;
+      this.vel.y = -Math.abs(this.vel.y) * 0.5 - 0.1;
+    }
+
+    if (this.vel.x > 0.2) this.targetFacing = 1;
+    else if (this.vel.x < -0.2) this.targetFacing = -1;
 
     const turnSpeed = 4.0;
     if (this.turnScaleX !== this.targetFacing) {

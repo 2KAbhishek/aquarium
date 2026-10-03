@@ -50,19 +50,40 @@ export class Seahorse {
     if (this.pos.y < h * 0.45) this.vel.y += 0.05;
     if (this.pos.y > h - 85) this.vel.y -= 0.06;
 
-    const pad = 80;
+    const pad = 80 * this.scale;
     if (this.pos.x < pad) {
       this.targetFacing = 1;
-      this.vel.x += 0.15;
+      this.vel.x += 0.18;
     } else if (this.pos.x > w - pad) {
       this.targetFacing = -1;
-      this.vel.x -= 0.15;
+      this.vel.x -= 0.18;
     }
 
     this.pos.add(this.vel);
 
-    if (this.vel.x > 0.05) this.targetFacing = 1;
-    else if (this.vel.x < -0.05) this.targetFacing = -1;
+    // Hard boundary clamping & deflection
+    const minX = 35 * this.scale;
+    const maxX = w - minX;
+    if (this.pos.x < minX) {
+      this.pos.x = minX;
+      this.vel.x = Math.max(0.2, Math.abs(this.vel.x) * 0.6);
+      this.targetFacing = 1;
+    } else if (this.pos.x > maxX) {
+      this.pos.x = maxX;
+      this.vel.x = -Math.max(0.2, Math.abs(this.vel.x) * 0.6);
+      this.targetFacing = -1;
+    }
+
+    if (this.pos.y < 90) {
+      this.pos.y = 90;
+      this.vel.y = Math.abs(this.vel.y) * 0.5 + 0.1;
+    } else if (this.pos.y > h - 75) {
+      this.pos.y = h - 75;
+      this.vel.y = -Math.abs(this.vel.y) * 0.5 - 0.1;
+    }
+
+    if (this.vel.x > 0.15) this.targetFacing = 1;
+    else if (this.vel.x < -0.15) this.targetFacing = -1;
 
     const turnSpeed = 4.0;
     if (this.turnScaleX !== this.targetFacing) {

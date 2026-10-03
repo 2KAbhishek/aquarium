@@ -49,19 +49,41 @@ export class EagleRay {
     if (this.pos.y < 110) this.vel.y += 0.08;
     if (this.pos.y > h - 130) this.vel.y -= 0.08;
 
-    const pad = 100;
+    const pad = 120 * this.scale;
     if (this.pos.x < pad) {
       this.targetFacing = 1;
-      this.vel.x += 0.25;
+      this.vel.x += 0.28;
     } else if (this.pos.x > w - pad) {
       this.targetFacing = -1;
-      this.vel.x -= 0.25;
+      this.vel.x -= 0.28;
     }
 
     this.pos.add(this.vel);
 
-    if (this.vel.x > 0.1) this.targetFacing = 1;
-    else if (this.vel.x < -0.1) this.targetFacing = -1;
+    // Hard boundary clamping & deflection
+    const minX = 70 * this.scale;
+    const maxX = w - minX;
+    if (this.pos.x < minX) {
+      this.pos.x = minX;
+      this.vel.x = Math.max(0.35, Math.abs(this.vel.x) * 0.6);
+      this.targetFacing = 1;
+    } else if (this.pos.x > maxX) {
+      this.pos.x = maxX;
+      this.vel.x = -Math.max(0.35, Math.abs(this.vel.x) * 0.6);
+      this.targetFacing = -1;
+    }
+
+    if (this.pos.y < 75) {
+      this.pos.y = 75;
+      this.vel.y = Math.abs(this.vel.y) * 0.5 + 0.1;
+    } else if (this.pos.y > h - 110) {
+      this.pos.y = h - 110;
+      this.vel.y = -Math.abs(this.vel.y) * 0.5 - 0.1;
+    }
+
+    // Facing & 3D Turning with hysteresis
+    if (this.vel.x > 0.25) this.targetFacing = 1;
+    else if (this.vel.x < -0.25) this.targetFacing = -1;
 
     const turnSpeed = 4.5;
     if (this.turnScaleX !== this.targetFacing) {

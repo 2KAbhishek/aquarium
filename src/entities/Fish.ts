@@ -138,7 +138,7 @@ export class Fish {
     this.acc.add(force);
   }
 
-  public update(delta: number): void {
+  public update(delta: number, w?: number, h?: number): void {
     this.age += delta;
     this.hunger = Math.max(0, this.hunger - delta * 0.28);
 
@@ -181,6 +181,33 @@ export class Fish {
 
     this.pos.add(this.vel);
     this.acc.set(0, 0);
+
+    // Hard boundary clamping & smooth wall deflection (prevents shaking or poking outside viewport)
+    if (w && h) {
+      const halfLen = (this.species.baseLength * this.scale) * 0.42;
+      const minX = Math.max(35, halfLen + 10);
+      const maxX = w - minX;
+      const minY = 65;
+      const maxY = h - 75;
+
+      if (this.pos.x < minX) {
+        this.pos.x = minX;
+        if (this.vel.x < 0) this.vel.x = Math.max(0.4, Math.abs(this.vel.x) * 0.65);
+        this.targetFacing = 1;
+      } else if (this.pos.x > maxX) {
+        this.pos.x = maxX;
+        if (this.vel.x > 0) this.vel.x = -Math.max(0.4, Math.abs(this.vel.x) * 0.65);
+        this.targetFacing = -1;
+      }
+
+      if (this.pos.y < minY) {
+        this.pos.y = minY;
+        if (this.vel.y < 0) this.vel.y = Math.abs(this.vel.y) * 0.5 + 0.15;
+      } else if (this.pos.y > maxY) {
+        this.pos.y = maxY;
+        if (this.vel.y > 0) this.vel.y = -Math.abs(this.vel.y) * 0.5 - 0.15;
+      }
+    }
 
     // 1. Upright Facing Direction with Hysteresis (prevents rapid twitching when swimming up/down)
     if (this.vel.x > 0.35) {
