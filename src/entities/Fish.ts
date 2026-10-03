@@ -555,37 +555,52 @@ export class Fish {
       const notchY = -dTrailing.width * 0.5 - 5;
 
       // 1. First Falcate Dorsal Fin
-      ctx.beginPath();
-      ctx.moveTo(dStart.pos.x, -dStart.width * 0.48);
-      // Swept leading edge
-      ctx.quadraticCurveTo(apexX + 10, apexY + dorsalHeight * 0.35, apexX, apexY);
-      // Recurved trailing edge
-      ctx.quadraticCurveTo(apexX - 8, apexY + dorsalHeight * 0.65, notchX, notchY);
-      // Free rear tip back to body
-      ctx.lineTo(dEnd.pos.x, -dEnd.width * 0.45);
-      ctx.closePath();
+      const drawFirstDorsalPath = () => {
+        ctx.beginPath();
+        ctx.moveTo(dStart.pos.x, -dStart.width * 0.48);
+        ctx.quadraticCurveTo(apexX + 10, apexY + dorsalHeight * 0.35, apexX, apexY);
+        ctx.quadraticCurveTo(apexX - 8, apexY + dorsalHeight * 0.65, notchX, notchY);
+        ctx.lineTo(dEnd.pos.x, -dEnd.width * 0.45);
+        ctx.closePath();
+      };
 
+      // Fill base fin body
+      drawFirstDorsalPath();
       ctx.fillStyle = this.species.primaryColor;
       ctx.globalAlpha = 0.95;
       ctx.fill();
 
-      // Black tip strictly clipped to the apex of the fin (no levitation)
+      // Black tip & white margin clipped cleanly to the fin silhouette
+      const tipCutY = apexY + dorsalHeight * 0.24;
+      const whiteCutY = apexY + dorsalHeight * 0.28;
+
       ctx.save();
+      drawFirstDorsalPath();
       ctx.clip();
 
       // White accent boundary band
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.rect(apexX - 30, apexY + dorsalHeight * 0.24, 60, 4);
+      ctx.moveTo(apexX - 35, whiteCutY);
+      ctx.lineTo(apexX + 35, whiteCutY);
+      ctx.lineTo(apexX + 35, tipCutY);
+      ctx.lineTo(apexX - 35, tipCutY);
+      ctx.closePath();
       ctx.fill();
 
-      // Jet black tip
+      // Jet black tip apex
       ctx.fillStyle = '#111111';
       ctx.beginPath();
-      ctx.rect(apexX - 30, apexY - 6, 60, dorsalHeight * 0.26);
+      ctx.moveTo(apexX - 35, tipCutY);
+      ctx.lineTo(apexX + 35, tipCutY);
+      ctx.lineTo(apexX + 35, apexY - 12);
+      ctx.lineTo(apexX - 35, apexY - 12);
+      ctx.closePath();
       ctx.fill();
       ctx.restore();
 
+      // Stroke fin silhouette (clean contour, no rectangle artifact!)
+      drawFirstDorsalPath();
       ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
       ctx.lineWidth = 1.0;
       ctx.stroke();
@@ -595,21 +610,36 @@ export class Fish {
         const d2Base = joints[7];
         const d2ApexX = joints[7].pos.x - 3;
         const d2ApexY = -d2Base.width * 0.5 - dorsalHeight * 0.32;
-        ctx.beginPath();
-        ctx.moveTo(d2Base.pos.x + 4, -d2Base.width * 0.48);
-        ctx.lineTo(d2ApexX, d2ApexY);
-        ctx.lineTo(joints[8].pos.x, -joints[8].width * 0.45);
-        ctx.closePath();
+
+        const drawSecondDorsalPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(d2Base.pos.x + 4, -d2Base.width * 0.48);
+          ctx.lineTo(d2ApexX, d2ApexY);
+          ctx.lineTo(joints[8].pos.x, -joints[8].width * 0.45);
+          ctx.closePath();
+        };
+
+        drawSecondDorsalPath();
         ctx.fillStyle = this.species.primaryColor;
         ctx.fill();
 
         ctx.save();
+        drawSecondDorsalPath();
         ctx.clip();
         ctx.fillStyle = '#111111';
         ctx.beginPath();
-        ctx.rect(d2ApexX - 10, d2ApexY - 2, 20, dorsalHeight * 0.12);
+        ctx.moveTo(d2ApexX - 15, d2ApexY + dorsalHeight * 0.12);
+        ctx.lineTo(d2ApexX + 15, d2ApexY + dorsalHeight * 0.12);
+        ctx.lineTo(d2ApexX + 15, d2ApexY - 6);
+        ctx.lineTo(d2ApexX - 15, d2ApexY - 6);
+        ctx.closePath();
         ctx.fill();
         ctx.restore();
+
+        drawSecondDorsalPath();
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)';
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
       }
 
       // 3. Shark Anal Fin
