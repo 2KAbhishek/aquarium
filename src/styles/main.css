@@ -267,39 +267,45 @@ button, .btn, .icon-btn, .mode-pill, .dock-item, .species-card {
   gap: 10px;
 }
 
-/* BOTTOM DOCK */
+/* SIDE DOCK / TOOLBAR */
+.side-dock,
 .bottom-dock {
   position: absolute;
-  bottom: max(20px, env(safe-area-inset-bottom, 20px));
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 8px 12px;
+  top: 50%;
+  left: max(18px, env(safe-area-inset-left, 18px));
+  transform: translateY(-50%);
+  padding: 10px 8px;
   border-radius: var(--border-radius-lg);
   z-index: 10;
   transition: opacity var(--transition-normal), transform var(--transition-normal);
 }
 
+.side-dock.zen-hidden,
 .bottom-dock.zen-hidden {
   opacity: 0;
-  transform: translate(-50%, 24px);
+  transform: translate(-30px, -50%);
   pointer-events: none;
 }
 
 .dock-actions {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .dock-item {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 3px;
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--border-radius-md);
-  padding: 8px 16px;
+  width: 58px;
+  height: 52px;
+  padding: 6px 4px;
   color: var(--color-text-muted);
   cursor: pointer;
   transition: all var(--transition-fast);
@@ -310,15 +316,16 @@ button, .btn, .icon-btn, .mode-pill, .dock-item, .species-card {
 }
 
 .dock-label {
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.02em;
+  text-align: center;
 }
 
 .dock-item:hover {
   background: rgba(255, 255, 255, 0.08);
   color: var(--color-text);
-  transform: translateY(-2px);
+  transform: translateX(3px);
 }
 
 .dock-item.active {
@@ -328,10 +335,10 @@ button, .btn, .icon-btn, .mode-pill, .dock-item, .species-card {
 }
 
 .dock-divider {
-  width: 1px;
-  height: 32px;
+  width: 32px;
+  height: 1px;
   background: var(--color-glass-border);
-  margin: 0 4px;
+  margin: 3px 0;
 }
 
 .dock-item-highlight {
@@ -738,51 +745,65 @@ input[type="range"] {
     font-size: 0.78rem;
   }
 
-  /* Bottom Dock */
+  /* Side Dock on Mobile */
+  .side-dock,
   .bottom-dock {
-    width: calc(100% - 16px);
-    max-width: 480px;
-    bottom: max(10px, env(safe-area-inset-bottom, 10px));
-    padding: 6px 8px;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
+    top: 50%;
+    left: max(8px, env(safe-area-inset-left, 8px));
+    bottom: auto;
+    transform: translateY(-50%);
+    width: auto;
+    max-width: none;
+    padding: 6px 4px;
+    border-radius: var(--border-radius-md);
+    overflow: visible;
   }
 
-  .bottom-dock::-webkit-scrollbar {
-    display: none;
+  .side-dock.zen-hidden,
+  .bottom-dock.zen-hidden {
+    transform: translate(-30px, -50%);
+    opacity: 0;
+    pointer-events: none;
   }
 
   .dock-actions {
-    width: 100%;
-    justify-content: space-around;
+    flex-direction: column;
+    width: auto;
     gap: 4px;
   }
 
   .dock-item {
-    padding: 6px 8px;
-    min-width: 46px;
-    min-height: 48px;
+    padding: 4px 2px;
+    width: 48px;
+    height: 46px;
+    min-width: 44px;
+    min-height: 44px;
   }
 
   .dock-icon {
-    font-size: 1.25rem;
+    font-size: 1.2rem;
   }
 
   .dock-label {
-    font-size: 0.66rem;
+    font-size: 0.62rem;
     white-space: nowrap;
+  }
+
+  .dock-divider {
+    width: 26px;
+    height: 1px;
+    margin: 1px 0;
   }
 
   /* Fish Inspector: Bottom Sheet on Mobile */
   .fish-inspector {
     position: fixed;
     top: auto;
-    bottom: calc(72px + env(safe-area-inset-bottom, 10px));
+    bottom: max(12px, env(safe-area-inset-bottom, 12px));
     left: 50%;
     right: auto;
     transform: translateX(-50%);
-    width: calc(100% - 20px);
+    width: calc(100% - 24px);
     max-width: 440px;
     z-index: 45;
     transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
@@ -979,13 +1000,16 @@ input[type="range"] {
   }
 
   .dock-item {
-    padding: 6px 5px;
+    width: 44px;
+    height: 44px;
     min-width: 42px;
+    padding: 3px 2px;
   }
 
   .dock-divider {
-    height: 22px;
-    margin: 0 1px;
+    width: 22px;
+    height: 1px;
+    margin: 1px 0;
   }
 }
 
@@ -996,18 +1020,44 @@ input[type="range"] {
     padding: 4px 10px;
   }
 
+  .side-dock,
   .bottom-dock {
-    bottom: 6px;
-    padding: 4px 8px;
+    top: 50%;
+    left: max(6px, env(safe-area-inset-left, 6px));
+    bottom: auto;
+    transform: translateY(-50%);
+    padding: 4px 2px;
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .side-dock::-webkit-scrollbar,
+  .bottom-dock::-webkit-scrollbar {
+    display: none;
+  }
+
+  .dock-actions {
+    gap: 3px;
   }
 
   .dock-item {
-    min-height: 40px;
-    padding: 4px 8px;
+    width: 40px;
+    height: 36px;
+    min-height: 34px;
+    padding: 2px;
+  }
+
+  .dock-icon {
+    font-size: 1.05rem;
+  }
+
+  .dock-label {
+    font-size: 0.55rem;
   }
 
   .fish-inspector {
-    bottom: 56px;
+    bottom: 8px;
     max-width: 380px;
   }
 

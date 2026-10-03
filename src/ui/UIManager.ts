@@ -10,7 +10,7 @@ export class UIManager {
   private addFishModal: AddFishModal;
 
   private topBar!: HTMLElement;
-  private bottomDock!: HTMLElement;
+  private sideDock!: HTMLElement;
   private zenNotice!: HTMLElement;
 
   private isZenMode: boolean = false;
@@ -22,7 +22,7 @@ export class UIManager {
     this.addFishModal = new AddFishModal(aquarium);
 
     this.createHeader();
-    this.createBottomDock();
+    this.createSideDock();
     this.createZenNotice();
 
     // Hook up aquarium callbacks
@@ -109,10 +109,10 @@ export class UIManager {
     });
   }
 
-  private createBottomDock(): void {
-    this.bottomDock = document.createElement('nav');
-    this.bottomDock.className = 'bottom-dock glass-panel';
-    this.bottomDock.innerHTML = `
+  private createSideDock(): void {
+    this.sideDock = document.createElement('nav');
+    this.sideDock.className = 'side-dock glass-panel';
+    this.sideDock.innerHTML = `
       <div class="dock-actions">
         <button class="dock-item active" data-tool="feed" title="Feed Fishes: Click or drag to drop food">
           <span class="dock-icon">🍲</span>
@@ -148,10 +148,10 @@ export class UIManager {
       </div>
     `;
 
-    document.body.appendChild(this.bottomDock);
+    document.body.appendChild(this.sideDock);
 
     // Tool switcher
-    const toolItems = this.bottomDock.querySelectorAll<HTMLElement>('.dock-item[data-tool]');
+    const toolItems = this.sideDock.querySelectorAll<HTMLElement>('.dock-item[data-tool]');
     toolItems.forEach((item) => {
       item.addEventListener('click', () => {
         toolItems.forEach((t) => t.classList.remove('active'));
@@ -162,8 +162,8 @@ export class UIManager {
     });
 
     // Bubbles toggle
-    const bubbleBtn = this.bottomDock.querySelector('#toggleAirstoneBtn');
-    const bubbleLabel = this.bottomDock.querySelector('#airstoneLabel');
+    const bubbleBtn = this.sideDock.querySelector('#toggleAirstoneBtn');
+    const bubbleLabel = this.sideDock.querySelector('#airstoneLabel');
     const densities = [
       { full: 'Bubbles: Off', short: 'Off', val: 0 },
       { full: 'Bubbles: Low', short: 'Low', val: 0.5 },
@@ -181,7 +181,7 @@ export class UIManager {
     });
 
     // Add fish button
-    this.bottomDock.querySelector('#openAddFishBtn')?.addEventListener('click', () => {
+    this.sideDock.querySelector('#openAddFishBtn')?.addEventListener('click', () => {
       soundManager.init();
       this.addFishModal.open();
     });
@@ -206,14 +206,14 @@ export class UIManager {
     const resetZenHide = () => {
       if (!this.isZenMode) return;
       this.topBar.classList.remove('zen-hidden');
-      this.bottomDock.classList.remove('zen-hidden');
+      this.sideDock.classList.remove('zen-hidden');
       this.zenNotice.classList.remove('hidden');
 
       clearTimeout(this.zenHideTimeout);
       this.zenHideTimeout = window.setTimeout(() => {
         if (this.isZenMode) {
           this.topBar.classList.add('zen-hidden');
-          this.bottomDock.classList.add('zen-hidden');
+          this.sideDock.classList.add('zen-hidden');
           this.zenNotice.classList.add('hidden');
         }
       }, 3500);
@@ -227,7 +227,7 @@ export class UIManager {
     this.isZenMode = explicitState !== undefined ? explicitState : !this.isZenMode;
     if (this.isZenMode) {
       this.topBar.classList.add('zen-hidden');
-      this.bottomDock.classList.add('zen-hidden');
+      this.sideDock.classList.add('zen-hidden');
       this.zenNotice.classList.remove('hidden');
       clearTimeout(this.zenHideTimeout);
       this.zenHideTimeout = window.setTimeout(() => {
@@ -235,7 +235,7 @@ export class UIManager {
       }, 3000);
     } else {
       this.topBar.classList.remove('zen-hidden');
-      this.bottomDock.classList.remove('zen-hidden');
+      this.sideDock.classList.remove('zen-hidden');
       this.zenNotice.classList.add('hidden');
       clearTimeout(this.zenHideTimeout);
     }
