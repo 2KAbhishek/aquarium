@@ -12,6 +12,9 @@ import { SeaTurtle } from '../entities/SeaTurtle.ts';
 import { EagleRay } from '../entities/EagleRay.ts';
 import { Seahorse } from '../entities/Seahorse.ts';
 import { HermitCrab } from '../entities/Crab.ts';
+import { Pufferfish } from '../entities/Pufferfish.ts';
+import { Cuttlefish } from '../entities/Cuttlefish.ts';
+import { CoralShrimp } from '../entities/Shrimp.ts';
 import { FoodManager } from '../entities/Food.ts';
 import { BubbleManager } from '../entities/Bubble.ts';
 import { RippleManager } from '../canvas/RippleManager.ts';
@@ -21,7 +24,16 @@ import { GodRaysRenderer } from '../canvas/GodRaysRenderer.ts';
 import { SPECIES_CATALOG } from '../species/SpeciesRegistry.ts';
 import { soundManager } from '../audio/SoundManager.ts';
 
-export type AquaticEntity = Fish | Jellyfish | SeaTurtle | EagleRay | Seahorse | HermitCrab;
+export type AquaticEntity =
+  | Fish
+  | Jellyfish
+  | SeaTurtle
+  | EagleRay
+  | Seahorse
+  | HermitCrab
+  | Pufferfish
+  | Cuttlefish
+  | CoralShrimp;
 
 export const THEMES: Record<LightingMode, TankThemeConfig> = {
   day: {
@@ -80,6 +92,9 @@ export class AquariumCanvas {
   public rays: EagleRay[] = [];
   public seahorses: Seahorse[] = [];
   public crabs: HermitCrab[] = [];
+  public puffers: Pufferfish[] = [];
+  public cuttlefishes: Cuttlefish[] = [];
+  public shrimps: CoralShrimp[] = [];
 
   public selectedEntity: AquaticEntity | null = null;
 
@@ -185,7 +200,6 @@ export class AquariumCanvas {
       this.isMouseDown = false;
     });
 
-    // Touch events
     this.canvas.addEventListener('touchstart', (e) => {
       if (e.touches.length > 0) {
         this.isMouseDown = true;
@@ -221,6 +235,11 @@ export class AquariumCanvas {
       this.selectedEntity = clicked;
       this.onSelectEntity?.(this.selectedEntity);
       soundManager.playFishDart();
+
+      // Tap on puffer inflates it!
+      if (clicked instanceof Pufferfish) {
+        clicked.startle();
+      }
       return;
     }
 
@@ -230,19 +249,35 @@ export class AquariumCanvas {
       this.lastMouseFeedTime = performance.now();
     } else if (this.toolMode === 'tap') {
       this.rippleManager.addRipple(pos.x, pos.y, 220, true);
+
+      // Startle nearby pufferfish into round balloon!
+      for (const p of this.puffers) {
+        if (Math.hypot(p.pos.x - pos.x, p.pos.y - pos.y) < 220) {
+          p.startle();
+        }
+      }
     } else if (this.toolMode === 'hand') {
       this.rippleManager.addRipple(pos.x, pos.y, 60, false);
       if (clicked) {
         clicked.hunger = Math.min(100, clicked.hunger + 10);
         clicked.mood = 'happy';
+        if (clicked instanceof Pufferfish) clicked.startle();
       }
     }
   }
 
   private findEntityAt(x: number, y: number): AquaticEntity | null {
-    // Check in reverse drawing order (front to back)
     for (let i = this.crabs.length - 1; i >= 0; i--) {
       if (this.crabs[i].isPointInside(x, y)) return this.crabs[i];
+    }
+    for (let i = this.shrimps.length - 1; i >= 0; i--) {
+      if (this.shrimps[i].isPointInside(x, y)) return this.shrimps[i];
+    }
+    for (let i = this.puffers.length - 1; i >= 0; i--) {
+      if (this.puffers[i].isPointInside(x, y)) return this.puffers[i];
+    }
+    for (let i = this.cuttlefishes.length - 1; i >= 0; i--) {
+      if (this.cuttlefishes[i].isPointInside(x, y)) return this.cuttlefishes[i];
     }
     for (let i = this.turtles.length - 1; i >= 0; i--) {
       if (this.turtles[i].isPointInside(x, y)) return this.turtles[i];
@@ -269,17 +304,21 @@ export class AquariumCanvas {
     this.rays = [];
     this.seahorses = [];
     this.crabs = [];
+    this.puffers = [];
+    this.cuttlefishes = [];
+    this.shrimps = [];
 
-    // Starter community
     const initialFish: FishSpeciesId[] = [
       'clownfish', 'clownfish',
       'blue-tang', 'yellow-tang',
-      'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra',
+      'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra',
       'royal-gramma',
       'queen-angelfish',
+      'moorish-idol',
       'betta',
       'discus',
       'mandarin',
+      'lionfish',
       'reef-shark'
     ];
 
@@ -287,15 +326,15 @@ export class AquariumCanvas {
       this.addEntity(sId);
     }
 
-    // Add unique marine creatures
-    this.addEntity('moon-jellyfish');
+    // Special marine companions
+    this.addEntity('pufferfish');
+    this.addEntity('cuttlefish');
     this.addEntity('moon-jellyfish');
     this.addEntity('sea-turtle');
     this.addEntity('spotted-eagle-ray');
     this.addEntity('seahorse');
-    this.addEntity('seahorse');
     this.addEntity('hermit-crab');
-    this.addEntity('hermit-crab');
+    this.addEntity('coral-shrimp');
   }
 
   public getTotalCreatureCount(): number {
@@ -305,7 +344,10 @@ export class AquariumCanvas {
       this.turtles.length +
       this.rays.length +
       this.seahorses.length +
-      this.crabs.length
+      this.crabs.length +
+      this.puffers.length +
+      this.cuttlefishes.length +
+      this.shrimps.length
     );
   }
 
@@ -317,6 +359,24 @@ export class AquariumCanvas {
     let entity: AquaticEntity;
 
     switch (spec.category) {
+      case 'puffer': {
+        const puffer = new Pufferfish(spec, x, y, options);
+        this.puffers.push(puffer);
+        entity = puffer;
+        break;
+      }
+      case 'cuttlefish': {
+        const cuttle = new Cuttlefish(spec, x, y, options);
+        this.cuttlefishes.push(cuttle);
+        entity = cuttle;
+        break;
+      }
+      case 'shrimp': {
+        const shrimp = new CoralShrimp(spec, x, this.height - 48, options);
+        this.shrimps.push(shrimp);
+        entity = shrimp;
+        break;
+      }
       case 'turtle': {
         const turtle = new SeaTurtle(spec, x, y, options);
         this.turtles.push(turtle);
@@ -385,6 +445,15 @@ export class AquariumCanvas {
     } else if (entity instanceof HermitCrab) {
       const idx = this.crabs.indexOf(entity);
       if (idx !== -1) this.crabs.splice(idx, 1);
+    } else if (entity instanceof Pufferfish) {
+      const idx = this.puffers.indexOf(entity);
+      if (idx !== -1) this.puffers.splice(idx, 1);
+    } else if (entity instanceof Cuttlefish) {
+      const idx = this.cuttlefishes.indexOf(entity);
+      if (idx !== -1) this.cuttlefishes.splice(idx, 1);
+    } else if (entity instanceof CoralShrimp) {
+      const idx = this.shrimps.indexOf(entity);
+      if (idx !== -1) this.shrimps.splice(idx, 1);
     }
 
     if (this.selectedEntity === entity) {
@@ -429,7 +498,7 @@ export class AquariumCanvas {
     this.bubbleManager.update(delta, this.width, this.height, this.bubbleDensity);
     this.rippleManager.update(delta);
 
-    // Update Fishes with Boids physics
+    // Update Fishes with refined boids physics
     for (const fish of this.fishes) {
       BoidsManager.updateFishForces(
         fish,
@@ -446,29 +515,36 @@ export class AquariumCanvas {
       fish.update(delta);
     }
 
-    // Update Jellyfishes
     for (const jelly of this.jellyfishes) {
       jelly.update(delta, this.width, this.height);
     }
 
-    // Update Sea Turtles
     for (const turtle of this.turtles) {
       turtle.update(delta, this.width, this.height);
     }
 
-    // Update Eagle Rays
     for (const ray of this.rays) {
       ray.update(delta, this.width, this.height);
     }
 
-    // Update Seahorses
     for (const seahorse of this.seahorses) {
       seahorse.update(delta, this.width, this.height);
     }
 
-    // Update Crabs
+    for (const puffer of this.puffers) {
+      puffer.update(delta, this.width, this.height);
+    }
+
+    for (const cuttle of this.cuttlefishes) {
+      cuttle.update(delta, this.width, this.height);
+    }
+
     for (const crab of this.crabs) {
       crab.update(delta, this.width, this.height, this.foodManager.foods);
+    }
+
+    for (const shrimp of this.shrimps) {
+      shrimp.update(delta, this.width, this.height, this.foodManager.foods);
     }
   }
 
@@ -509,47 +585,34 @@ export class AquariumCanvas {
     // 6. Sand Bed & Decorative Dunes
     this.decorRenderer.drawSandBed(ctx, w, h, theme.sandColor, theme.sandDarkColor);
 
-    // 7. Soft Ground Shadows on Sand Bed for all Swimming Life!
-    for (const fish of this.fishes) {
-      fish.drawShadow(ctx, h);
-    }
-    for (const turtle of this.turtles) {
-      turtle.drawShadow(ctx, h);
-    }
-    for (const ray of this.rays) {
-      ray.drawShadow(ctx, h);
-    }
-    for (const seahorse of this.seahorses) {
-      seahorse.drawShadow(ctx, h);
-    }
-    for (const crab of this.crabs) {
-      crab.drawShadow(ctx, h);
-    }
+    // 7. Soft Ground Shadows on Sand Bed for all Swimming Life
+    for (const fish of this.fishes) fish.drawShadow(ctx, h);
+    for (const turtle of this.turtles) turtle.drawShadow(ctx, h);
+    for (const ray of this.rays) ray.drawShadow(ctx, h);
+    for (const seahorse of this.seahorses) seahorse.drawShadow(ctx, h);
+    for (const puffer of this.puffers) puffer.drawShadow(ctx, h);
+    for (const cuttle of this.cuttlefishes) cuttle.drawShadow(ctx, h);
+    for (const crab of this.crabs) crab.drawShadow(ctx, h);
+    for (const shrimp of this.shrimps) shrimp.drawShadow(ctx, h);
 
-    // 8. Bottom Crabs scuttling on sand
-    for (const crab of this.crabs) {
-      crab.draw(ctx, this.selectedEntity === crab);
-    }
+    // 8. Bottom Scavengers on sand
+    for (const crab of this.crabs) crab.draw(ctx, this.selectedEntity === crab);
+    for (const shrimp of this.shrimps) shrimp.draw(ctx, this.selectedEntity === shrimp);
 
     // 9. Ambient Bubbles & Floating Plankton
     this.bubbleManager.draw(ctx, isBio);
 
-    // 10. Sinking Food Pellets / Flakes
+    // 10. Sinking Food Pellets / Flakes & Nibble Crumbs
     this.foodManager.draw(ctx);
 
     // 11. Midground Creatures & Fish (Depth 1)
-    for (const jelly of this.jellyfishes) {
-      jelly.draw(ctx, this.selectedEntity === jelly, isBio);
-    }
-    for (const ray of this.rays) {
-      ray.draw(ctx, this.selectedEntity === ray);
-    }
-    for (const turtle of this.turtles) {
-      turtle.draw(ctx, this.selectedEntity === turtle);
-    }
-    for (const seahorse of this.seahorses) {
-      seahorse.draw(ctx, this.selectedEntity === seahorse);
-    }
+    for (const jelly of this.jellyfishes) jelly.draw(ctx, this.selectedEntity === jelly, isBio);
+    for (const ray of this.rays) ray.draw(ctx, this.selectedEntity === ray);
+    for (const turtle of this.turtles) turtle.draw(ctx, this.selectedEntity === turtle);
+    for (const seahorse of this.seahorses) seahorse.draw(ctx, this.selectedEntity === seahorse);
+    for (const puffer of this.puffers) puffer.draw(ctx, this.selectedEntity === puffer);
+    for (const cuttle of this.cuttlefishes) cuttle.draw(ctx, this.selectedEntity === cuttle);
+
     for (const fish of this.fishes) {
       if (fish.depthLayer === 1) {
         fish.draw(ctx, this.selectedEntity === fish, isBio);
@@ -563,7 +626,7 @@ export class AquariumCanvas {
       }
     }
 
-    // 13. Foreground Plants (swaying in front of sand and creatures)
+    // 13. Foreground Plants & Living Sea Anemones
     this.decorRenderer.drawForegroundPlants(ctx, this.totalTime, fishPoints);
 
     // 14. Water Surface Waves
@@ -572,7 +635,7 @@ export class AquariumCanvas {
     // 15. Glass Tap & Splash Ripples
     this.rippleManager.draw(ctx);
 
-    // 16. Subtle Glass Rim Vignette
+    // 16. Glass Rim Vignette
     this.drawGlassVignette(ctx, w, h);
   }
 
