@@ -17,7 +17,12 @@ export type FishSpeciesId =
   | 'reef-shark'
   | 'spotted-eagle-ray'
   | 'seahorse'
-  | 'hermit-crab';
+  | 'hermit-crab'
+  | 'moorish-idol'
+  | 'pufferfish'
+  | 'lionfish'
+  | 'cuttlefish'
+  | 'coral-shrimp';
 
 export type BodyShape =
   | 'torpedo'
@@ -30,9 +35,22 @@ export type BodyShape =
   | 'ray'
   | 'shark'
   | 'seahorse'
-  | 'crab';
+  | 'crab'
+  | 'puffer'
+  | 'cuttlefish'
+  | 'shrimp'
+  | 'spiny';
 
-export type FinType = 'rounded' | 'forked' | 'flowing' | 'triangular' | 'veil' | 'flipper' | 'heterocercal';
+export type FinType =
+  | 'rounded'
+  | 'forked'
+  | 'flowing'
+  | 'triangular'
+  | 'veil'
+  | 'flipper'
+  | 'heterocercal'
+  | 'spiny'
+  | 'feathered';
 
 export type PatternType =
   | 'none'
@@ -45,9 +63,24 @@ export type PatternType =
   | 'mandarin-swirls'
   | 'turtle-scutes'
   | 'ray-spots'
-  | 'shark-blacktip';
+  | 'shark-blacktip'
+  | 'moorish-bands'
+  | 'puffer-dots'
+  | 'lionfish-stripes'
+  | 'cuttlefish-ripples'
+  | 'shrimp-candy';
 
-export type CreatureCategory = 'fish' | 'jellyfish' | 'turtle' | 'ray' | 'shark' | 'seahorse' | 'crab';
+export type CreatureCategory =
+  | 'fish'
+  | 'jellyfish'
+  | 'turtle'
+  | 'ray'
+  | 'shark'
+  | 'seahorse'
+  | 'crab'
+  | 'cuttlefish'
+  | 'shrimp'
+  | 'puffer';
 
 export type PreferredDepth = 'top' | 'middle' | 'bottom' | 'all' | 'sand';
 
@@ -97,6 +130,17 @@ export interface FoodPellet {
   eaten: boolean;
   type: 'flake' | 'pellet';
   wobblePhase: number;
+}
+
+export interface FoodCrumbParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  color: string;
+  alpha: number;
+  life: number;
 }
 
 export interface BubbleParticle {
