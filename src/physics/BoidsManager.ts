@@ -100,6 +100,15 @@ export class BoidsManager {
     const wander = this.calculateWander(fish, delta, tankWidth);
     steer.add(wander);
 
+    // Suppress conflicting forces that would push fish back into the wall while in the boundary buffer
+    const halfLen = (fish.species.baseLength * fish.scale) * 0.6;
+    const boundaryBuffer = Math.max(90, halfLen + 35);
+    if (fish.pos.x < boundaryBuffer && steer.x < 0) {
+      steer.x *= 0.15;
+    } else if (fish.pos.x > tankWidth - boundaryBuffer && steer.x > 0) {
+      steer.x *= 0.15;
+    }
+
     // Apply accumulated steering force
     fish.applyForce(steer);
   }
@@ -128,6 +137,15 @@ export class BoidsManager {
       steer.x -= (penetration * penetration + penetration) * 2.2;
       const vertBias = fish.pos.y < h * 0.5 ? 0.7 : -0.7;
       steer.y += (fish.vel.y !== 0 ? Math.sign(fish.vel.y) * 0.6 : vertBias) * penetration;
+    }
+
+    // Continuous proximity buffer so force doesn't abruptly vanish the instant vel.x turns positive
+    if (fish.pos.x < padX) {
+      const prox = (padX - fish.pos.x) / padX;
+      steer.x += (prox * prox + prox) * 1.5;
+    } else if (fish.pos.x > w - padX) {
+      const prox = (fish.pos.x - (w - padX)) / padX;
+      steer.x -= (prox * prox + prox) * 1.5;
     }
 
     // Top surface avoidance (soft descent)

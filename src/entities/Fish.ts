@@ -23,6 +23,7 @@ export class Fish {
   public spine: FishSpine;
   public scale: number = 1.0;
   public depthLayer: number = 1; // 0: back, 1: mid, 2: front
+  public turnLockTimer: number = 0; // Commits to active 3D turns (eliminates direction flipping)
 
   // Biological & personality states
   public hunger: number = 85;
@@ -154,6 +155,9 @@ export class Fish {
     if (this.mouthOpen > 0) {
       this.mouthOpen = Math.max(0, this.mouthOpen - delta * 4);
     }
+    if (this.turnLockTimer > 0) {
+      this.turnLockTimer -= delta;
+    }
 
     // Burst-and-Coast (Kick-and-Glide) cycle
     this.kickCycleTimer += delta;
@@ -192,12 +196,14 @@ export class Fish {
 
       if (this.pos.x < minX) {
         this.pos.x = minX;
-        if (this.vel.x < 0) this.vel.x = Math.max(0.4, Math.abs(this.vel.x) * 0.65);
+        if (this.vel.x < 0) this.vel.x = Math.max(0.45, Math.abs(this.vel.x) * 0.65);
         this.targetFacing = 1;
+        this.turnLockTimer = 0.75; // Lock turn away from left wall
       } else if (this.pos.x > maxX) {
         this.pos.x = maxX;
-        if (this.vel.x > 0) this.vel.x = -Math.max(0.4, Math.abs(this.vel.x) * 0.65);
+        if (this.vel.x > 0) this.vel.x = -Math.max(0.45, Math.abs(this.vel.x) * 0.65);
         this.targetFacing = -1;
+        this.turnLockTimer = 0.75; // Lock turn away from right wall
       }
 
       if (this.pos.y < minY) {
@@ -209,11 +215,15 @@ export class Fish {
       }
     }
 
-    // 1. Upright Facing Direction with Hysteresis (prevents rapid twitching when swimming up/down)
-    if (this.vel.x > 0.35) {
-      this.targetFacing = 1;
-    } else if (this.vel.x < -0.35) {
-      this.targetFacing = -1;
+    // 1. Upright Facing Direction with Hysteresis & Turn Commitment (stops mid-turn direction flipping)
+    if (this.turnLockTimer <= 0) {
+      if (this.vel.x > 0.35 && this.targetFacing !== 1) {
+        this.targetFacing = 1;
+        this.turnLockTimer = 0.55;
+      } else if (this.vel.x < -0.35 && this.targetFacing !== -1) {
+        this.targetFacing = -1;
+        this.turnLockTimer = 0.55;
+      }
     }
 
     // Smooth 3D turning transition

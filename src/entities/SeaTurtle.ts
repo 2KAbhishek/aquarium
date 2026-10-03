@@ -25,6 +25,7 @@ export class SeaTurtle {
   public breathTimer: number = 15 + Math.random() * 20; // Time until surfacing
 
   public heartTimer: number = 0;
+  public turnLockTimer: number = 0;
 
   constructor(
     species: FishSpeciesDefinition,
@@ -81,6 +82,8 @@ export class SeaTurtle {
 
     this.pos.add(this.vel);
 
+    if (this.turnLockTimer > 0) this.turnLockTimer -= delta;
+
     // Hard boundary clamping & deflection
     const minX = 65 * this.scale;
     const maxX = w - minX;
@@ -88,10 +91,12 @@ export class SeaTurtle {
       this.pos.x = minX;
       this.vel.x = Math.max(0.3, Math.abs(this.vel.x) * 0.6);
       this.targetFacing = 1;
+      this.turnLockTimer = 1.0;
     } else if (this.pos.x > maxX) {
       this.pos.x = maxX;
       this.vel.x = -Math.max(0.3, Math.abs(this.vel.x) * 0.6);
       this.targetFacing = -1;
+      this.turnLockTimer = 1.0;
     }
 
     if (this.pos.y < 70) {
@@ -102,9 +107,16 @@ export class SeaTurtle {
       this.vel.y = -Math.abs(this.vel.y) * 0.5 - 0.1;
     }
 
-    // Facing & 3D Turning with hysteresis (prevents jitter)
-    if (this.vel.x > 0.25) this.targetFacing = 1;
-    else if (this.vel.x < -0.25) this.targetFacing = -1;
+    // Facing & 3D Turning with hysteresis & turn commitment (prevents direction jitter)
+    if (this.turnLockTimer <= 0) {
+      if (this.vel.x > 0.25 && this.targetFacing !== 1) {
+        this.targetFacing = 1;
+        this.turnLockTimer = 0.8;
+      } else if (this.vel.x < -0.25 && this.targetFacing !== -1) {
+        this.targetFacing = -1;
+        this.turnLockTimer = 0.8;
+      }
+    }
 
     const turnSpeed = 4.0;
     if (this.turnScaleX !== this.targetFacing) {
