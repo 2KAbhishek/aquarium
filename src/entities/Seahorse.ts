@@ -146,30 +146,44 @@ export class Seahorse {
     ctx.moveTo(-6, -4);
     ctx.quadraticCurveTo(-14 + flutterWave, 0, -6, 8);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(255, 224, 130, 0.7)';
+    ctx.fillStyle = 'rgba(255, 224, 130, 0.75)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+
+    // 2. Translucent Fluttering Neck Pectoral Fin (Ear Fin)
+    const pecFlutter = Math.sin(this.finFlutter * 1.3) * 3;
+    ctx.beginPath();
+    ctx.moveTo(-2, -18);
+    ctx.quadraticCurveTo(-7 + pecFlutter, -22, -4, -14);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255, 240, 180, 0.7)';
     ctx.fill();
 
-    // 2. Upright Body & Curled Prehensile Tail
+    // 3. Upright Body & Curled Prehensile Tail
     ctx.beginPath();
-    // Coronet (Crown on head)
-    ctx.moveTo(0, -28);
-    ctx.lineTo(2, -32);
-    ctx.lineTo(4, -28);
+    // Multi-Point Coronet Crown
+    ctx.moveTo(-2, -26);
+    ctx.lineTo(-1, -31);
+    ctx.lineTo(1, -27);
+    ctx.lineTo(3, -33);
+    ctx.lineTo(5, -28);
     // Tubular Snout
-    ctx.lineTo(12, -26);
-    ctx.lineTo(14, -22);
-    ctx.lineTo(6, -22);
+    ctx.lineTo(13, -25);
+    ctx.lineTo(15, -22);
+    ctx.lineTo(6, -21);
     // Puffed Chest
-    ctx.quadraticCurveTo(10, -10, 8, 2);
+    ctx.quadraticCurveTo(11, -9, 8, 3);
     // Tapering to Tail
     ctx.quadraticCurveTo(4, 14, 0, 20);
     // Spiral Curl Tail
     const curl = Math.sin(this.tailCurlPhase) * 2;
     ctx.bezierCurveTo(-6, 26, -10 + curl, 28, -6, 32);
     ctx.bezierCurveTo(-2, 34, 2, 30, -2, 26);
-    // Back Ridge up to Head
+    // Back Ridge with subtle dorsal tubercles
     ctx.quadraticCurveTo(-6, 12, -6, -2);
-    ctx.quadraticCurveTo(-8, -16, 0, -28);
+    ctx.quadraticCurveTo(-8, -16, -2, -26);
     ctx.closePath();
 
     const seahorseGrad = ctx.createLinearGradient(0, -32, 0, 32);
@@ -183,14 +197,20 @@ export class Seahorse {
     ctx.lineWidth = 1.0;
     ctx.stroke();
 
-    // Segmented ring ridges along body
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    // Segmented ring ridges along body with armor tubercles
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
     ctx.lineWidth = 1;
     for (let y = -14; y <= 16; y += 5) {
       ctx.beginPath();
       ctx.moveTo(-4, y);
       ctx.lineTo(6, y);
       ctx.stroke();
+
+      // Ridge tubercles
+      ctx.beginPath();
+      ctx.arc(-5, y, 1.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffe082';
+      ctx.fill();
     }
 
     // Eye

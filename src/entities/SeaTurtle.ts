@@ -201,25 +201,54 @@ export class SeaTurtle {
     // 4. Carapace Shell (Domed Oval with Scute Plates)
     ctx.beginPath();
     ctx.ellipse(0, 0, 42, 26, 0, 0, Math.PI * 2);
-    const shellGrad = ctx.createRadialGradient(-6, -6, 4, 0, 0, 36);
-    shellGrad.addColorStop(0, '#558b2f');
-    shellGrad.addColorStop(0.65, '#33691e');
-    shellGrad.addColorStop(1, '#1b5e20');
+    const shellGrad = ctx.createRadialGradient(-6, -6, 4, 0, 0, 42);
+    shellGrad.addColorStop(0, '#689f38');
+    shellGrad.addColorStop(0.45, '#33691e');
+    shellGrad.addColorStop(0.85, '#1b5e20');
+    shellGrad.addColorStop(1, '#0d3311');
     ctx.fillStyle = shellGrad;
     ctx.fill();
 
     // Carapace Rim Border
-    ctx.strokeStyle = '#dce775';
+    ctx.strokeStyle = '#cddc39';
     ctx.lineWidth = 2.0;
     ctx.stroke();
 
-    // Hexagonal Scute Patterns
-    ctx.strokeStyle = 'rgba(220, 240, 150, 0.45)';
-    ctx.lineWidth = 1.4;
-    for (let s = -2; s <= 2; s++) {
+    // Central Vertebral Scutes & Costal Ribs
+    const scuteCenters = [-24, -12, 0, 12, 24];
+    for (const cx of scuteCenters) {
+      ctx.save();
+      ctx.translate(cx, 0);
       ctx.beginPath();
-      ctx.arc(s * 14, 0, 9, 0, Math.PI * 2);
+      for (let a = 0; a < 6; a++) {
+        const ang = (a * Math.PI) / 3;
+        const r = 7.5;
+        const px = Math.cos(ang) * r;
+        const py = Math.sin(ang) * (r * 0.75);
+        if (a === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = 'rgba(230, 255, 160, 0.55)';
+      ctx.lineWidth = 1.3;
       ctx.stroke();
+
+      // Subtle radiating sunburst streak in scute center
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 235, 120, 0.45)';
+      ctx.fill();
+      ctx.restore();
+
+      // Lateral Costal Scute ribs radiating outward
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(cx, side * 5.5);
+        ctx.quadraticCurveTo(cx - 3, side * 15, cx - 6, side * 24);
+        ctx.strokeStyle = 'rgba(220, 245, 150, 0.35)';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+      }
     }
 
     // 5. Textured Head & Neck
@@ -230,6 +259,14 @@ export class SeaTurtle {
     ctx.quadraticCurveTo(42, 16, 32, 10);
     ctx.closePath();
     ctx.fillStyle = '#2e7d32';
+    ctx.fill();
+
+    // Cranial scales on head
+    ctx.fillStyle = 'rgba(205, 220, 57, 0.5)';
+    ctx.beginPath();
+    ctx.arc(42, 4, 1.8, 0, Math.PI * 2);
+    ctx.arc(47, 0, 1.5, 0, Math.PI * 2);
+    ctx.arc(38, 9, 1.6, 0, Math.PI * 2);
     ctx.fill();
 
     // Eye
@@ -255,6 +292,21 @@ export class SeaTurtle {
     ctx.strokeStyle = '#dce775';
     ctx.lineWidth = 1.2;
     ctx.stroke();
+
+    // Mottled reptilian scales on paddling foreflipper
+    ctx.fillStyle = 'rgba(205, 220, 57, 0.45)';
+    const flipperScales = [
+      { x: 10, y: 18, r: 2.2 },
+      { x: 16, y: 30, r: 2.0 },
+      { x: 20, y: 42, r: 1.8 },
+      { x: 6, y: 36, r: 1.6 },
+      { x: 4, y: 22, r: 2.0 },
+    ];
+    for (const sc of flipperScales) {
+      ctx.beginPath();
+      ctx.arc(sc.x, sc.y, sc.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
 
     // 7. Front Rear Flipper

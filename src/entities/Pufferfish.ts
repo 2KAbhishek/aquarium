@@ -169,7 +169,7 @@ export class Pufferfish {
     const bodyW = 34 + p * 16;
     const bodyH = 20 + p * 30;
 
-    // 1. Fluttering Tiny Tail
+    // 1. Fluttering Tiny Tail & Posterior Finlets
     ctx.save();
     ctx.translate(-bodyW * 0.85, 0);
     const tailWiggle = Math.sin(this.finPhase) * 0.35;
@@ -180,6 +180,26 @@ export class Pufferfish {
     ctx.quadraticCurveTo(-14, 0, -18, 4);
     ctx.quadraticCurveTo(-12, 8, 0, 0);
     ctx.fillStyle = '#ffcc80';
+    ctx.fill();
+    ctx.restore();
+
+    // Small posterior dorsal and anal fins
+    const finWave = Math.sin(this.finPhase * 1.4) * 0.3;
+    ctx.save();
+    ctx.translate(-bodyW * 0.65, -bodyH * 0.65);
+    ctx.rotate(-0.35 + finWave);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 8, 5, -0.4, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 204, 128, 0.8)';
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(-bodyW * 0.65, bodyH * 0.65);
+    ctx.rotate(0.35 - finWave);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 8, 5, 0.4, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 204, 128, 0.8)';
     ctx.fill();
     ctx.restore();
 
@@ -197,20 +217,26 @@ export class Pufferfish {
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    // 3. Spines (Erect when puffed!)
-    if (p > 0.05) {
-      ctx.strokeStyle = '#3e2723';
-      ctx.lineWidth = 1.8;
-      const spineCount = 18;
-      for (let s = 0; s < spineCount; s++) {
-        const angle = (s / spineCount) * Math.PI * 2;
-        const sx = Math.cos(angle) * bodyW;
-        const sy = Math.sin(angle) * bodyH;
-        const spineLen = p * 10;
+    // 3. Spines (Flat when resting, erect radiating needles when puffed!)
+    ctx.strokeStyle = '#3e2723';
+    ctx.lineWidth = 1.8;
+    const spineCount = 20;
+    for (let s = 0; s < spineCount; s++) {
+      const angle = (s / spineCount) * Math.PI * 2;
+      const sx = Math.cos(angle) * bodyW;
+      const sy = Math.sin(angle) * bodyH;
+      const spineLen = Math.max(3, p * 12);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + Math.cos(angle) * spineLen, sy + Math.sin(angle) * spineLen);
+      ctx.stroke();
+
+      // Sharp white tip on erect spines
+      if (p > 0.2) {
         ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.lineTo(sx + Math.cos(angle) * spineLen, sy + Math.sin(angle) * spineLen);
-        ctx.stroke();
+        ctx.arc(sx + Math.cos(angle) * spineLen, sy + Math.sin(angle) * spineLen, 0.9, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
       }
     }
 
