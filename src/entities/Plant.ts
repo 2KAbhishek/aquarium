@@ -3,8 +3,19 @@ import { Vector2D } from '../physics/Vector2D.ts';
 export type FoliageType = 'vallisneria' | 'amazon-sword' | 'red-rotala' | 'kelp' | 'soft-coral';
 
 /**
+ * Fluid wake emitter emitted by any swimming creature moving near vegetation.
+ */
+export interface WakeEmitter {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+}
+
+/**
  * Natural aquatic plant cluster rendered with organic tapering quadratic paths
- * (no rigid stick stems or per-leaf gradient overhead).
+ * and smooth spring-damper wake physics so fish glide through foliage without snapping.
  */
 export class PlantStalk {
   public rootX: number;
@@ -19,7 +30,12 @@ export class PlantStalk {
   public swayAmplitude: number;
   public leafWidth: number;
   public layer: 'background' | 'foreground';
-  private bladeOffsets: { dx: number; hMul: number; wMul: number; curve: number; phase: number }[] = [];
+  private bladeOffsets: { dx: number; hMul: number; wMul: number; curve: number; phase: number; lag: number }[] = [];
+
+  // Smooth spring-damper fluid wake state (eliminates sudden snapping!)
+  private wakeOffset: number = 0;
+  private wakeVel: number = 0;
+  private wakeImpactY: number = 0.5; // normalized height (0 root -> 1 tip) where fish passed
 
   constructor(
     rootX: number,
@@ -35,7 +51,7 @@ export class PlantStalk {
     this.layer = layer;
     this.variety = variety;
     this.waveOffset = Math.random() * Math.PI * 2;
-    this.swayAmplitude = variety === 'amazon-sword' ? 11 + Math.random() * 7 : 18 + Math.random() * 18;
+    this.swayAmplitude = variety === 'amazon-sword' ? 10 + Math.random() * 6 : 16 + Math.random() * 16;
     this.leafWidth = 10 + Math.random() * 6;
 
     const isBg = layer === 'background';
@@ -69,10 +85,9 @@ export class PlantStalk {
         break;
     }
 
-    // Pre-generate organic sub-blades so each plant reads as a lush natural clump
     const count =
       variety === 'vallisneria'
-        ? 4 + Math.floor(Math.random() * 3)
+        ? 5 + Math.floor(Math.random() * 3)
         : variety === 'amazon-sword'
           ? 6 + Math.floor(Math.random() * 3)
           : variety === 'red-rotala'
@@ -88,35 +103,88 @@ export class PlantStalk {
         hMul: 0.62 + Math.random() * 0.45,
         wMul: 0.72 + Math.random() * 0.5,
         curve: spread,
-        phase: Math.random() * Math.PI * 2
+        phase: Math.random() * Math.PI * 2,
+        lag: 0.72 + Math.random() * 0.55
       });
+    }
+  }
+
+  /**
+   * Advances the damped underwater spring driven by smooth velocity-coupled creature wakes.
+   */
+  public updateWake(delta: number, wakes: WakeEmitter[]): void {
+    const dt = Math.min(0.05, Math.max(0.001, delta));
+    let targetImpulse = 0;
+    let weightedY = 0;
+    let totalW = 0;
+
+    const maxStiffness = this.variety === 'soft-coral' ? 13.0 : this.variety === 'amazon-sword' ? 10.5 : 6.8;
+    const damping = this.variety === 'soft-coral' ? 5.6 : this.variety === 'amazon-sword' ? 4.8 : 3.4;
+
+    for (let i = 0; i < wakes.length; i++) {
+      const w = wakes[i];
+      const dy = this.rootY - w.y;
+      if (dy < -20 || dy > this.height + 36) continue;
+
+      const reach = Math.max(66, w.radius + 36);
+      const dx = this.rootX - w.x;
+      if (Math.abs(dx) > reach) continue;
+
+      // Smooth Gaussian spatial falloff (C∞ continuous — zero snapping at boundaries!)
+      const u = dx / reach;
+      const gauss = Math.exp(-u * u * 3.1);
+      const hFrac = Math.max(0.1, Math.min(1, dy / Math.max(1, this.height)));
+      const verticalWeight = Math.sin(hFrac * Math.PI * 0.85) * 0.8 + 0.25;
+
+      // 1. Slipstream drag along fish's actual swim direction (smoothly parts in velocity direction!)
+      const dragForce = w.vx * 22.0 * gauss * verticalWeight;
+
+      // 2. Smooth zero-crossing bow wave push (equals 0 cleanly at dx=0, never jumps sign!)
+      const bowForce = u * 18.0 * gauss * verticalWeight;
+
+      const mag = (w.radius / 34);
+      targetImpulse += (dragForce + bowForce) * Math.min(1.6, Math.max(0.45, mag));
+
+      const wAmt = gauss * (Math.abs(w.vx) + 0.6);
+      weightedY += hFrac * wAmt;
+      totalW += wAmt;
+    }
+
+    if (totalW > 0.01) {
+      const targetY = weightedY / totalW;
+      this.wakeImpactY += (targetY - this.wakeImpactY) * Math.min(1, dt * 4.0);
+    }
+
+    // Clamp max fluid impulse for calm, natural maximum bend
+    targetImpulse = Math.max(-42, Math.min(42, targetImpulse));
+
+    // Critically-damped spring integration
+    const springForce = -maxStiffness * this.wakeOffset;
+    const dampForce = -damping * this.wakeVel;
+    this.wakeVel += (springForce + dampForce + targetImpulse * 2.4) * dt;
+    this.wakeOffset += this.wakeVel * dt;
+
+    // Gentle safety clamp without hard discontinuity
+    if (this.wakeOffset > 38) {
+      this.wakeOffset = 38;
+      this.wakeVel *= 0.4;
+    } else if (this.wakeOffset < -38) {
+      this.wakeOffset = -38;
+      this.wakeVel *= 0.4;
     }
   }
 
   public draw(
     ctx: CanvasRenderingContext2D,
     time: number,
-    nearbyPoints: Vector2D[] = [],
+    _nearbyPoints: Vector2D[] = [],
     currentStrength: number = 0.85,
     isBio: boolean = false
   ): void {
     ctx.save();
     const t = time * (0.55 + currentStrength * 0.45);
     const swayScale = 0.55 + currentStrength * 0.55;
-
-    // Gentle fish wake deflection near plant center
-    let fishPushX = 0;
-    for (let i = 0; i < nearbyPoints.length; i++) {
-      const pt = nearbyPoints[i];
-      const dy = this.rootY - pt.y;
-      if (dy > 0 && dy < this.height + 20) {
-        const dx = this.rootX - pt.x;
-        if (Math.abs(dx) < 58) {
-          const factor = 1 - Math.abs(dx) / 58;
-          fishPushX += (dx >= 0 ? 1 : -1) * factor * 14;
-        }
-      }
-    }
+    const fishPushX = this.wakeOffset;
 
     if (this.layer === 'background') {
       ctx.globalAlpha = isBio ? 0.55 : 0.66;
@@ -463,6 +531,8 @@ export class SeaAnemone {
   public scale: number;
   public tentacleCount: number = 24;
   private specs: { spread: number; baseX: number; len: number; phase: number; hueOffset: number }[] = [];
+  private wakeOffset: number = 0;
+  private wakeVel: number = 0;
 
   constructor(rootX: number, rootY: number, scale: number = 1.0) {
     this.rootX = rootX;
@@ -480,6 +550,25 @@ export class SeaAnemone {
     }
   }
 
+  public updateWake(delta: number, wakes: WakeEmitter[]): void {
+    const dt = Math.min(0.05, Math.max(0.001, delta));
+    let impulse = 0;
+    const reach = 58 * this.scale;
+    for (let i = 0; i < wakes.length; i++) {
+      const w = wakes[i];
+      const dx = this.rootX - w.x;
+      const dy = this.rootY - 26 * this.scale - w.y;
+      if (Math.abs(dx) > reach || Math.abs(dy) > 52 * this.scale) continue;
+      const u = dx / reach;
+      const gauss = Math.exp(-u * u * 3.0);
+      impulse += (w.vx * 16.0 + u * 10.0) * gauss;
+    }
+    impulse = Math.max(-24, Math.min(24, impulse));
+    this.wakeVel += (-9.5 * this.wakeOffset - 4.4 * this.wakeVel + impulse * 2.2) * dt;
+    this.wakeOffset += this.wakeVel * dt;
+    this.wakeOffset = Math.max(-18, Math.min(18, this.wakeOffset));
+  }
+
   public draw(
     ctx: CanvasRenderingContext2D,
     time: number,
@@ -491,7 +580,7 @@ export class SeaAnemone {
     ctx.scale(this.scale, this.scale);
 
     const t = time * (0.9 + currentStrength * 0.45);
-    const drift = currentStrength * 4.5;
+    const drift = currentStrength * 4.5 + this.wakeOffset;
 
     // Soft rounded foot/column nestled into rock crevice
     ctx.beginPath();
@@ -503,10 +592,10 @@ export class SeaAnemone {
     ctx.fillStyle = isBio ? '#2b3e52' : '#5e3f3c';
     ctx.fill();
 
-    // Soft tapered tentacles with warm coral-cream tips (no garish cyan dots)
+    // Soft tapered tentacles with warm coral-cream tips
     for (let i = 0; i < this.specs.length; i++) {
       const s = this.specs[i];
-      const sway1 = Math.sin(t * 1.6 + s.phase) * (5 + currentStrength * 2.5) + drift * 0.5;
+      const sway1 = Math.sin(t * 1.6 + s.phase) * (5 + currentStrength * 2.5) + drift * 0.48;
       const sway2 = Math.cos(t * 1.2 + s.phase) * (7 + currentStrength * 3.0) + drift;
 
       const x0 = s.baseX;

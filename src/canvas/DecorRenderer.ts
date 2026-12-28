@@ -1,4 +1,4 @@
-import { PlantStalk, SeaAnemone, FoliageType } from '../entities/Plant.ts';
+import { PlantStalk, SeaAnemone, FoliageType, WakeEmitter } from '../entities/Plant.ts';
 import { Vector2D } from '../physics/Vector2D.ts';
 import { AquascapeStyle, TankThemeConfig } from '../types.ts';
 
@@ -703,6 +703,18 @@ export class DecorRenderer {
     ctx.stroke();
 
     ctx.restore();
+  }
+
+  public updateFlora(delta: number, wakes: WakeEmitter[]): void {
+    for (let i = 0; i < this.backgroundPlants.length; i++) {
+      this.backgroundPlants[i].updateWake(delta, wakes);
+    }
+    for (let i = 0; i < this.foregroundPlants.length; i++) {
+      this.foregroundPlants[i].updateWake(delta, wakes);
+    }
+    for (let i = 0; i < this.anemones.length; i++) {
+      this.anemones[i].updateWake(delta, wakes);
+    }
   }
 
   public drawBackgroundPlants(

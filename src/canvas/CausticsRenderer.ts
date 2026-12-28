@@ -134,7 +134,7 @@ export class CausticsRenderer {
       const fade = Math.pow(Math.max(0, 1 - (y - surfaceY) / bandH), 1.4);
       ctx.globalAlpha = alpha * 0.16 * fade;
       for (let x = ox1; x < width; x += stepX1) {
-        ctx.drawImage(tile, x, y, stepX1, stepY1);
+        ctx.drawImage(tile, x, y, stepX1 + 1, stepY1 + 1);
       }
     }
 
@@ -142,9 +142,9 @@ export class CausticsRenderer {
     const stepX2 = 278;
     const stepY2 = 128;
     const ox2 = (((-t * 10.5) % stepX2) + stepX2) % stepX2 - stepX2;
-    ctx.globalAlpha = alpha * 0.09;
+    ctx.globalAlpha = alpha * 0.08;
     for (let x = ox2; x < width; x += stepX2) {
-      ctx.drawImage(tile, x, surfaceY - 12 + Math.cos(t * 0.52) * 10, stepX2, stepY2);
+      ctx.drawImage(tile, x, surfaceY - 12 + Math.cos(t * 0.52) * 10, stepX2 + 1, stepY2 + 1);
     }
 
     ctx.restore();
