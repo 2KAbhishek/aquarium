@@ -1,4 +1,12 @@
-export type LightingMode = 'day' | 'sunset' | 'twilight' | 'bioluminescent';
+export type LightingMode =
+  | 'planted'
+  | 'reef'
+  | 'sunset'
+  | 'moonlight'
+  | 'deep'
+  | 'bioluminescent';
+
+export type AquascapeStyle = 'river' | 'reef' | 'zen';
 
 export type ToolMode = 'feed' | 'tap' | 'inspect' | 'hand';
 
@@ -153,6 +161,7 @@ export interface BubbleParticle {
   wobblePhase: number;
   alpha: number;
   popped: boolean;
+  layer: number; // 0 back, 1 front
 }
 
 export interface WaterRipple {
@@ -173,15 +182,86 @@ export interface AmbientFloatingParticle {
   size: number;
   alpha: number;
   hue: number;
+  depth: number; // 0.3 to 1.0
+  twinklePhase: number;
 }
 
 export interface TankThemeConfig {
+  id: LightingMode;
   name: string;
-  bgGradient: [string, string, string];
-  ambientLight: string;
+  subtitle: string;
+  bgGradient: [string, string, string, string]; // surface -> upper-mid -> lower-mid -> bottom
+  surfaceGlow: string;
+  surfaceAirTop: string;
+  surfaceAirBottom: string;
+  surfaceLine: string;
+  rayColor: [number, number, number];
+  causticColor: [number, number, number];
   causticAlpha: number;
   godRayAlpha: number;
-  sandColor: string;
+  hazeColor: [number, number, number];
+  hazeAlpha: number;
+  sandTopColor: string;
+  sandMidColor: string;
   sandDarkColor: string;
+  sandBackColor: string;
+  rockLight: string;
+  rockMid: string;
+  rockDark: string;
+  woodLight: string;
+  woodDark: string;
+  mossLight: string;
+  mossDark: string;
   glowStrength: number;
+  accentHex: string;
 }
+
+export interface AquariumSettings {
+  lightingMode: LightingMode;
+  aquascape: AquascapeStyle;
+  autoDayNight: boolean;
+  brightness: number; // 0.6 to 1.35
+  godRayIntensity: number; // 0 to 1.5
+  causticIntensity: number; // 0 to 1.5
+  waterClarity: number; // 0 (murky/atmospheric) to 1 (crystal clear)
+  surfaceRipples: number; // 0 to 1.8
+  currentStrength: number; // 0 to 2.0
+  bubbleDensity: number; // 0 to 2.0
+  particleDensity: number; // 0 to 2.0
+  plantDensity: number; // 0.3 to 1.6
+  creatureScale: number; // 0.65 to 1.35
+  swimPace: number; // 0.4 to 1.8
+  showGlassFrame: boolean;
+  showReflections: boolean;
+  showShadows: boolean;
+  showHudStats: boolean;
+  autoHideUI: boolean;
+  ambientVolume: number; // 0 to 1
+  sfxEnabled: boolean;
+  presetStock: 'balanced' | 'reef' | 'planted' | 'serene';
+}
+
+export const DEFAULT_SETTINGS: AquariumSettings = {
+  lightingMode: 'planted',
+  aquascape: 'river',
+  autoDayNight: false,
+  brightness: 1.0,
+  godRayIntensity: 0.9,
+  causticIntensity: 0.95,
+  waterClarity: 0.72,
+  surfaceRipples: 1.0,
+  currentStrength: 0.85,
+  bubbleDensity: 0.8,
+  particleDensity: 0.85,
+  plantDensity: 1.0,
+  creatureScale: 1.0,
+  swimPace: 0.82,
+  showGlassFrame: true,
+  showReflections: true,
+  showShadows: true,
+  showHudStats: false,
+  autoHideUI: true,
+  ambientVolume: 0.42,
+  sfxEnabled: true,
+  presetStock: 'balanced'
+};

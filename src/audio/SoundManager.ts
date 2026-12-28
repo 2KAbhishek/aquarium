@@ -3,7 +3,8 @@ export class SoundManager {
   private ambientGain: GainNode | null = null;
   private masterGain: GainNode | null = null;
   private isMuted: boolean = false;
-  private volume: number = 0.5;
+  private sfxEnabled: boolean = true;
+  private volume: number = 0.42;
   private isInitialized: boolean = false;
 
   constructor() {
@@ -100,7 +101,7 @@ export class SoundManager {
    */
   public playWaterDrop(): void {
     this.ensureContext();
-    if (!this.ctx || !this.masterGain || this.isMuted) return;
+    if (!this.ctx || !this.masterGain || this.isMuted || !this.sfxEnabled) return;
 
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -126,7 +127,7 @@ export class SoundManager {
    */
   public playEat(): void {
     this.ensureContext();
-    if (!this.ctx || !this.masterGain || this.isMuted) return;
+    if (!this.ctx || !this.masterGain || this.isMuted || !this.sfxEnabled) return;
 
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -152,7 +153,7 @@ export class SoundManager {
    */
   public playGlassTap(): void {
     this.ensureContext();
-    if (!this.ctx || !this.masterGain || this.isMuted) return;
+    if (!this.ctx || !this.masterGain || this.isMuted || !this.sfxEnabled) return;
 
     const now = this.ctx.currentTime;
 
@@ -187,7 +188,7 @@ export class SoundManager {
    */
   public playBubblePop(): void {
     this.ensureContext();
-    if (!this.ctx || !this.masterGain || this.isMuted) return;
+    if (!this.ctx || !this.masterGain || this.isMuted || !this.sfxEnabled) return;
 
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -213,7 +214,7 @@ export class SoundManager {
    */
   public playFishDart(): void {
     this.ensureContext();
-    if (!this.ctx || !this.masterGain || this.isMuted) return;
+    if (!this.ctx || !this.masterGain || this.isMuted || !this.sfxEnabled) return;
 
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -252,6 +253,22 @@ export class SoundManager {
       this.masterGain.gain.setValueAtTime(this.isMuted ? 0 : this.volume, this.ctx.currentTime);
     }
     return this.isMuted;
+  }
+
+  public setSfxEnabled(enabled: boolean): void {
+    this.sfxEnabled = enabled;
+  }
+
+  public getSfxEnabled(): boolean {
+    return this.sfxEnabled;
+  }
+
+  public setMuted(muted: boolean): void {
+    this.isMuted = muted;
+    localStorage.setItem('aquarium_muted', this.isMuted.toString());
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setValueAtTime(this.isMuted ? 0 : this.volume, this.ctx.currentTime);
+    }
   }
 
   public getIsMuted(): boolean {
