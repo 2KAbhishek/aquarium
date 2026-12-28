@@ -28,6 +28,10 @@ export class DecorRenderer {
   private cachedKey = '';
   private width = 0;
   private height = 0;
+  private sandSlope = 14;
+  private sandValleyAmp = 18;
+  private sandPhase1 = 0.5;
+  private sandPhase2 = 0.0;
 
   // Deterministic pseudo-random helper for consistent natural layouts
   private makeRand(seed: number): () => number {
@@ -52,10 +56,12 @@ export class DecorRenderer {
     const t = Math.max(0, Math.min(1, x / width));
     const baseDepth = Math.max(58, Math.min(96, height * 0.105));
     const sandBase = height - baseDepth;
-    // Gentle asymmetric Nature-Aquarium slope: slightly higher on sides, serene open valley in center
-    const valley = Math.sin(t * Math.PI) * 18;
-    const dune = Math.sin(t * Math.PI * 3.1 + 0.5) * 7 + Math.cos(t * Math.PI * 6.2) * 2.5;
-    return sandBase - (1 - t) * 14 + valley + dune;
+    // Gentle asymmetric Nature-Aquarium slope randomized per layoutSeed
+    const valley = Math.sin(t * Math.PI) * this.sandValleyAmp;
+    const dune =
+      Math.sin(t * Math.PI * 3.1 + this.sandPhase1) * 7 +
+      Math.cos(t * Math.PI * 6.2 + this.sandPhase2) * 2.5;
+    return sandBase - (1 - t) * this.sandSlope + valley + dune;
   }
 
   /**
@@ -64,7 +70,7 @@ export class DecorRenderer {
   private getBackSandY(x: number, height: number = this.height, width: number = this.width): number {
     const t = Math.max(0, Math.min(1, x / Math.max(1, width)));
     const front = this.getSandY(x, height, width);
-    return front - 26 - Math.sin(t * Math.PI * 2.4 + 1.1) * 10;
+    return front - 26 - Math.sin(t * Math.PI * 2.4 + 1.1 + this.sandPhase2) * 10;
   }
 
   public getSurfaceY(height: number): number {
@@ -92,6 +98,10 @@ export class DecorRenderer {
     this.backgroundRockCanvas.height = Math.max(1, Math.floor(height));
 
     const rand = this.makeRand(layoutSeed);
+    this.sandSlope = (rand() - 0.5) * 32;
+    this.sandValleyAmp = 10 + rand() * 18;
+    this.sandPhase1 = rand() * Math.PI * 2;
+    this.sandPhase2 = rand() * Math.PI * 2;
 
     this.renderBackSilhouette(theme, style, rand);
     this.renderSubstrateAndHardscape(theme, style, rand);
@@ -104,28 +114,28 @@ export class DecorRenderer {
     const h = this.height;
     ctx.clearRect(0, 0, w, h);
 
-    // Distant hazy aquascape ridge / far reef silhouette (creates real tank front-to-back depth!)
+    // Distant hazy aquascape ridge / far reef silhouette (randomized per tank init!)
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(0, h);
     const steps = 28;
     const baseY = h * (style === 'zen' ? 0.80 : style === 'reef' ? 0.72 : 0.75);
+    const m1 = 0.14 + rand() * 0.16;
+    const m2 = 0.68 + rand() * 0.18;
+    const m3 = 0.42 + rand() * 0.18;
+    const h1 = (style === 'zen' ? 68 : style === 'reef' ? 115 : 92) + rand() * 65;
+    const h2 = (style === 'zen' ? 46 : style === 'reef' ? 95 : 68) + rand() * 60;
+    const h3 = style === 'reef' ? 30 + rand() * 48 : rand() * 28;
+    const ridgePhase = rand() * Math.PI * 2;
 
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       const x = t * w;
-      let mound = 0;
-      if (style === 'river') {
-        mound = Math.exp(-Math.pow((t - 0.18) / 0.19, 2)) * 125 + Math.exp(-Math.pow((t - 0.82) / 0.16, 2)) * 78;
-      } else if (style === 'reef') {
-        mound =
-          Math.exp(-Math.pow((t - 0.22) / 0.22, 2)) * 150 +
-          Math.exp(-Math.pow((t - 0.76) / 0.20, 2)) * 135 +
-          Math.exp(-Math.pow((t - 0.5) / 0.12, 2)) * 45;
-      } else {
-        mound = Math.exp(-Math.pow((t - 0.30) / 0.16, 2)) * 88 + Math.exp(-Math.pow((t - 0.72) / 0.14, 2)) * 52;
-      }
-      const jag = Math.sin(i * 1.9 + rand() * 0.2) * 8 + Math.cos(i * 3.7) * 4;
+      const mound =
+        Math.exp(-Math.pow((t - m1) / 0.19, 2)) * h1 +
+        Math.exp(-Math.pow((t - m2) / 0.18, 2)) * h2 +
+        Math.exp(-Math.pow((t - m3) / 0.14, 2)) * h3;
+      const jag = Math.sin(i * 1.9 + ridgePhase) * 8 + Math.cos(i * 3.7 - ridgePhase) * 4;
       ctx.lineTo(x, baseY - mound + jag);
     }
     ctx.lineTo(w, h);
@@ -138,15 +148,16 @@ export class DecorRenderer {
     ctx.fillStyle = farGrad;
     ctx.fill();
 
-    // Very soft far reef / wood shadow layer behind main hardscape
+    // Soft far reef mound layer behind main hardscape
     if (style === 'reef') {
       ctx.fillStyle = `rgba(${Math.max(0, hr - 22)}, ${Math.max(0, hg - 24)}, ${Math.max(0, hb - 18)}, 0.35)`;
-      const mounds = [0.16, 0.28, 0.72, 0.85];
-      for (const mr of mounds) {
+      const count = 3 + Math.floor(rand() * 3);
+      for (let i = 0; i < count; i++) {
+        const mr = rand() < 0.5 ? 0.1 + rand() * 0.28 : 0.62 + rand() * 0.28;
         const mx = w * mr;
-        const my = baseY - 25 - rand() * 55;
+        const my = baseY - 22 - rand() * 62;
         ctx.beginPath();
-        ctx.ellipse(mx, my, 48 + rand() * 40, 26 + rand() * 20, 0, 0, Math.PI * 2);
+        ctx.ellipse(mx, my, 42 + rand() * 44, 24 + rand() * 22, 0, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -167,6 +178,7 @@ export class DecorRenderer {
     for (let x = 0; x <= w; x += 20) {
       ctx.lineTo(x, this.getBackSandY(x, h, w));
     }
+    ctx.lineTo(w, this.getBackSandY(w, h, w));
     ctx.lineTo(w, h);
     ctx.closePath();
     const backGrad = ctx.createLinearGradient(0, h - 140, 0, h);
@@ -176,35 +188,46 @@ export class DecorRenderer {
     ctx.fill();
     ctx.restore();
 
-    // 2. Hardscape formations (sculpted asymmetrically following Nature Aquarium rule of thirds)
+    // 2. Hardscape formations (sculpted asymmetrically & randomized per tank init)
     const rocks: RockDef[] = [];
+    const jitter = (base: number, amt: number) => base + (rand() - 0.5) * amt;
+    const rSeed = () => Math.floor(rand() * 9999) + 1;
+    const leftAnchor = 0.12 + rand() * 0.14;
+    const rightAnchor = 0.72 + rand() * 0.16;
+
     if (style === 'river') {
-      this.airstoneXRatios = [0.19, 0.81];
+      this.airstoneXRatios = rand() < 0.35
+        ? [jitter(leftAnchor + 0.04, 0.06)]
+        : [jitter(leftAnchor + 0.03, 0.06), jitter(rightAnchor - 0.02, 0.06)];
       rocks.push(
-        { x: w * 0.14, y: this.getBackSandY(w * 0.14, h, w) + 22, w: 120, h: 92, tilt: -0.14, seed: 11, isBack: true },
-        { x: w * 0.24, y: this.getSandY(w * 0.24, h, w) + 12, w: 86, h: 64, tilt: 0.22, seed: 23, isBack: false },
-        { x: w * 0.08, y: this.getSandY(w * 0.08, h, w) + 18, w: 72, h: 48, tilt: -0.08, seed: 37, isBack: false },
-        { x: w * 0.81, y: this.getBackSandY(w * 0.81, h, w) + 24, w: 108, h: 78, tilt: 0.18, seed: 47, isBack: true },
-        { x: w * 0.72, y: this.getSandY(w * 0.72, h, w) + 14, w: 68, h: 46, tilt: -0.2, seed: 53, isBack: false },
-        { x: w * 0.90, y: this.getSandY(w * 0.90, h, w) + 18, w: 82, h: 52, tilt: 0.12, seed: 61, isBack: false }
+        { x: w * leftAnchor, y: this.getBackSandY(w * leftAnchor, h, w) + 22, w: 100 + rand() * 44, h: 74 + rand() * 34, tilt: jitter(0, 0.36), seed: rSeed(), isBack: true },
+        { x: w * (leftAnchor + 0.09), y: this.getSandY(w * (leftAnchor + 0.09), h, w) + 12, w: 72 + rand() * 34, h: 52 + rand() * 24, tilt: jitter(0, 0.42), seed: rSeed(), isBack: false },
+        { x: w * Math.max(0.05, leftAnchor - 0.08), y: this.getSandY(w * Math.max(0.05, leftAnchor - 0.08), h, w) + 18, w: 58 + rand() * 30, h: 40 + rand() * 20, tilt: jitter(0, 0.32), seed: rSeed(), isBack: false },
+        { x: w * rightAnchor, y: this.getBackSandY(w * rightAnchor, h, w) + 24, w: 92 + rand() * 44, h: 66 + rand() * 32, tilt: jitter(0, 0.36), seed: rSeed(), isBack: true },
+        { x: w * (rightAnchor - 0.08), y: this.getSandY(w * (rightAnchor - 0.08), h, w) + 14, w: 58 + rand() * 28, h: 40 + rand() * 20, tilt: jitter(0, 0.42), seed: rSeed(), isBack: false },
+        { x: w * Math.min(0.95, rightAnchor + 0.09), y: this.getSandY(w * Math.min(0.95, rightAnchor + 0.09), h, w) + 18, w: 68 + rand() * 32, h: 44 + rand() * 20, tilt: jitter(0, 0.32), seed: rSeed(), isBack: false }
       );
     } else if (style === 'reef') {
-      this.airstoneXRatios = [0.22, 0.76];
+      this.airstoneXRatios = [jitter(leftAnchor + 0.04, 0.06), jitter(rightAnchor - 0.03, 0.06)];
       rocks.push(
-        { x: w * 0.17, y: this.getBackSandY(w * 0.17, h, w) + 18, w: 155, h: 125, tilt: -0.1, seed: 101, isBack: true },
-        { x: w * 0.28, y: this.getSandY(w * 0.28, h, w) + 10, w: 105, h: 78, tilt: 0.15, seed: 109, isBack: false },
-        { x: w * 0.08, y: this.getSandY(w * 0.08, h, w) + 14, w: 96, h: 68, tilt: -0.16, seed: 113, isBack: false },
-        { x: w * 0.79, y: this.getBackSandY(w * 0.79, h, w) + 16, w: 145, h: 115, tilt: 0.12, seed: 127, isBack: true },
-        { x: w * 0.69, y: this.getSandY(w * 0.69, h, w) + 14, w: 90, h: 62, tilt: -0.18, seed: 131, isBack: false },
-        { x: w * 0.91, y: this.getSandY(w * 0.91, h, w) + 16, w: 100, h: 66, tilt: 0.1, seed: 139, isBack: false }
+        { x: w * leftAnchor, y: this.getBackSandY(w * leftAnchor, h, w) + 18, w: 132 + rand() * 48, h: 100 + rand() * 42, tilt: jitter(0, 0.3), seed: rSeed(), isBack: true },
+        { x: w * (leftAnchor + 0.11), y: this.getSandY(w * (leftAnchor + 0.11), h, w) + 10, w: 88 + rand() * 36, h: 62 + rand() * 28, tilt: jitter(0, 0.34), seed: rSeed(), isBack: false },
+        { x: w * Math.max(0.05, leftAnchor - 0.09), y: this.getSandY(w * Math.max(0.05, leftAnchor - 0.09), h, w) + 14, w: 78 + rand() * 34, h: 56 + rand() * 26, tilt: jitter(0, 0.36), seed: rSeed(), isBack: false },
+        { x: w * rightAnchor, y: this.getBackSandY(w * rightAnchor, h, w) + 16, w: 124 + rand() * 48, h: 94 + rand() * 42, tilt: jitter(0, 0.3), seed: rSeed(), isBack: true },
+        { x: w * (rightAnchor - 0.10), y: this.getSandY(w * (rightAnchor - 0.10), h, w) + 14, w: 78 + rand() * 30, h: 52 + rand() * 24, tilt: jitter(0, 0.38), seed: rSeed(), isBack: false },
+        { x: w * Math.min(0.95, rightAnchor + 0.11), y: this.getSandY(w * Math.min(0.95, rightAnchor + 0.11), h, w) + 16, w: 84 + rand() * 32, h: 54 + rand() * 24, tilt: jitter(0, 0.32), seed: rSeed(), isBack: false }
       );
     } else {
-      // Minimal Zen Iwagumi stone triad
-      this.airstoneXRatios = [0.28];
+      // Minimal Zen Iwagumi stone triad with randomized dominant side
+      const flip = rand() < 0.5;
+      const mainX = flip ? 0.64 + rand() * 0.14 : 0.22 + rand() * 0.14;
+      const sideX = flip ? mainX - 0.10 : mainX + 0.10;
+      const accentX = flip ? 0.18 + rand() * 0.14 : 0.68 + rand() * 0.14;
+      this.airstoneXRatios = [mainX];
       rocks.push(
-        { x: w * 0.28, y: this.getBackSandY(w * 0.28, h, w) + 28, w: 128, h: 128, tilt: -0.22, seed: 211, isBack: true },
-        { x: w * 0.37, y: this.getSandY(w * 0.37, h, w) + 12, w: 68, h: 52, tilt: 0.25, seed: 223, isBack: false },
-        { x: w * 0.72, y: this.getSandY(w * 0.72, h, w) + 16, w: 92, h: 62, tilt: 0.16, seed: 229, isBack: false }
+        { x: w * mainX, y: this.getBackSandY(w * mainX, h, w) + 28, w: 112 + rand() * 38, h: 108 + rand() * 38, tilt: (flip ? 1 : -1) * (0.14 + rand() * 0.18), seed: rSeed(), isBack: true },
+        { x: w * sideX, y: this.getSandY(w * sideX, h, w) + 12, w: 56 + rand() * 26, h: 42 + rand() * 20, tilt: jitter(0, 0.42), seed: rSeed(), isBack: false },
+        { x: w * accentX, y: this.getSandY(w * accentX, h, w) + 16, w: 78 + rand() * 30, h: 50 + rand() * 22, tilt: jitter(0, 0.34), seed: rSeed(), isBack: false }
       );
     }
 
@@ -213,18 +236,33 @@ export class DecorRenderer {
       if (r.isBack) this.drawSculptedRock(ctx, r, theme, style);
     }
 
-    // Branching mangrove driftwood in River style (iconic natural centerpiece!)
+    // Branching mangrove driftwood in River style (randomized positions & scales)
     if (style === 'river') {
-      this.drawMangroveDriftwood(ctx, w * 0.22, this.getSandY(w * 0.22, h, w) + 4, 1.0, theme);
-      this.drawMangroveDriftwood(ctx, w * 0.80, this.getSandY(w * 0.80, h, w) + 6, -0.72, theme);
+      const lx = w * (leftAnchor + 0.04);
+      const rx = w * (rightAnchor - 0.02);
+      this.drawMangroveDriftwood(ctx, lx, this.getSandY(lx, h, w) + 4, 0.78 + rand() * 0.36, theme);
+      if (rand() > 0.22) {
+        this.drawMangroveDriftwood(ctx, rx, this.getSandY(rx, h, w) + 6, -(0.6 + rand() * 0.32), theme);
+      }
     }
 
-    // Subtle coral plates in Reef style
+    // Randomized coral plates in Reef style
     if (style === 'reef') {
-      this.drawPlateCoral(ctx, w * 0.19, this.getBackSandY(w * 0.19, h, w) - 34, 72, '#9e6b6b', '#cf9c95');
-      this.drawPlateCoral(ctx, w * 0.27, this.getBackSandY(w * 0.27, h, w) - 18, 48, '#7a7554', '#b0a67c');
-      this.drawPlateCoral(ctx, w * 0.78, this.getBackSandY(w * 0.78, h, w) - 30, 68, '#6c7a8a', '#9eb0bf');
-      this.drawPlateCoral(ctx, w * 0.86, this.getBackSandY(w * 0.86, h, w) - 14, 44, '#996a5d', '#cc9988');
+      const coralPalettes: [string, string][] = [
+        ['#9e6b6b', '#cf9c95'],
+        ['#7a7554', '#b0a67c'],
+        ['#6c7a8a', '#9eb0bf'],
+        ['#996a5d', '#cc9988'],
+        ['#7c688c', '#b49cc7']
+      ];
+      const spots = [leftAnchor + 0.02, leftAnchor + 0.10, rightAnchor - 0.02, rightAnchor + 0.07];
+      for (const sr of spots) {
+        if (rand() < 0.18) continue;
+        const pal = coralPalettes[Math.floor(rand() * coralPalettes.length)];
+        const px = w * Math.max(0.06, Math.min(0.94, sr + (rand() - 0.5) * 0.05));
+        const py = this.getBackSandY(px, h, w) - (14 + rand() * 28);
+        this.drawPlateCoral(ctx, px, py, 42 + rand() * 38, pal[0], pal[1]);
+      }
     }
 
     // 3. Foreground Sloping Sand Bed
@@ -234,6 +272,7 @@ export class DecorRenderer {
     for (let x = 0; x <= w; x += 16) {
       ctx.lineTo(x, this.getSandY(x, h, w));
     }
+    ctx.lineTo(w, this.getSandY(w, h, w));
     ctx.lineTo(w, h);
     ctx.closePath();
 
@@ -259,6 +298,7 @@ export class DecorRenderer {
         if (x === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
+      ctx.lineTo(w, this.getSandY(w, h, w) + offset + Math.sin(w * 0.03 + row) * 2.5);
       ctx.stroke();
     }
 
@@ -285,6 +325,7 @@ export class DecorRenderer {
       if (x === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
+    ctx.lineTo(w, this.getSandY(w, h, w) + 0.5);
     ctx.stroke();
 
     // Subtle dark soil/aquasoil shadow at the very bottom glass lip
@@ -342,7 +383,11 @@ export class DecorRenderer {
 
       ctx.fillStyle = theme.rockMid;
       ctx.beginPath();
-      ctx.roundRect(ax - 13, ay - 5, 26, 9, 4);
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(ax - 13, ay - 5, 26, 9, 4);
+      } else {
+        ctx.rect(ax - 13, ay - 5, 26, 9);
+      }
       ctx.fill();
       ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
       ctx.fillRect(ax - 10, ay - 4, 20, 2);
@@ -573,70 +618,81 @@ export class DecorRenderer {
     this.foregroundPlants = [];
     this.anemones = [];
 
-    // Cluster flora asymmetrically leaving an open, serene swimming window in the middle!
-    const clusterPositions =
+    // Randomized flora clusters leaving an open, serene swimming window in the middle
+    const baseBg =
       style === 'zen'
-        ? [0.07, 0.14, 0.24, 0.78, 0.88]
+        ? [0.06, 0.14, 0.24, 0.78, 0.88]
         : [0.04, 0.09, 0.15, 0.21, 0.27, 0.33, 0.67, 0.73, 0.79, 0.86, 0.92, 0.96];
 
-    const targetBgCount = Math.max(2, Math.round(clusterPositions.length * plantDensity));
+    const targetBgCount = Math.max(2, Math.round(baseBg.length * plantDensity * (0.85 + rand() * 0.3)));
 
     for (let i = 0; i < targetBgCount; i++) {
-      const ratio = clusterPositions[i % clusterPositions.length] + (rand() - 0.5) * 0.04;
+      const slot = baseBg[Math.floor(rand() * baseBg.length)];
+      const ratio = slot + (rand() - 0.5) * 0.08;
       const x = Math.max(12, Math.min(width - 12, width * ratio));
       const rootY = this.getBackSandY(x, height, width) + 12;
 
       let variety: FoliageType = 'vallisneria';
       if (style === 'reef') {
-        variety = i % 2 === 0 ? 'soft-coral' : 'kelp';
+        variety = rand() < 0.55 ? 'soft-coral' : 'kelp';
       } else if (style === 'zen') {
-        variety = 'vallisneria';
+        variety = rand() < 0.82 ? 'vallisneria' : 'kelp';
       } else {
         const pick = rand();
         variety = pick < 0.42 ? 'vallisneria' : pick < 0.68 ? 'kelp' : pick < 0.86 ? 'red-rotala' : 'amazon-sword';
       }
 
       const maxH = height * (style === 'zen' ? 0.32 : 0.62);
-      const plantH = maxH * (0.45 + rand() * 0.55);
+      const plantH = maxH * (0.38 + rand() * 0.62);
       this.backgroundPlants.push(new PlantStalk(x, rootY, plantH, 'background', variety));
     }
 
-    // Lush foreground anchor rosettes nestled beside rocks
-    const fgRatios = style === 'zen' ? [0.19, 0.81] : [0.06, 0.14, 0.29, 0.71, 0.85, 0.93];
-    const targetFg = Math.max(1, Math.round(fgRatios.length * Math.min(1.25, plantDensity)));
+    // Randomized foreground anchor rosettes nestled beside rocks
+    const fgRatios = style === 'zen' ? [0.18, 0.82] : [0.06, 0.14, 0.28, 0.72, 0.85, 0.93];
+    const targetFg = Math.max(1, Math.round(fgRatios.length * Math.min(1.25, plantDensity) * (0.8 + rand() * 0.35)));
 
     for (let i = 0; i < targetFg; i++) {
-      const ratio = fgRatios[i % fgRatios.length] + (rand() - 0.5) * 0.03;
+      const slot = fgRatios[Math.floor(rand() * fgRatios.length)];
+      const ratio = slot + (rand() - 0.5) * 0.07;
       const x = Math.max(16, Math.min(width - 16, width * ratio));
       const rootY = this.getSandY(x, height, width) + 8;
       const variety: FoliageType =
         style === 'reef' ? 'soft-coral' : rand() > 0.32 ? 'amazon-sword' : 'vallisneria';
-      const plantH = Math.min(height * 0.36, 130 + rand() * 90);
+      const plantH = Math.min(height * 0.36, 110 + rand() * 110);
       this.foregroundPlants.push(new PlantStalk(x, rootY, plantH, 'foreground', variety));
     }
 
-    // Living Sea Anemones (prominent in reef, gentle accent in river)
+    // Living Sea Anemones (randomized placement & count)
     if (style !== 'zen') {
-      const a1x = width * 0.26;
-      const a2x = width * 0.73;
-      this.anemones.push(new SeaAnemone(a1x, this.getSandY(a1x, height, width) + 2, style === 'reef' ? 1.05 : 0.82));
-      if (style === 'reef') {
-        this.anemones.push(new SeaAnemone(a2x, this.getSandY(a2x, height, width) + 2, 0.95));
+      const a1x = width * (0.16 + rand() * 0.18);
+      const a2x = width * (0.66 + rand() * 0.18);
+      this.anemones.push(new SeaAnemone(a1x, this.getSandY(a1x, height, width) + 2, (style === 'reef' ? 0.92 : 0.72) + rand() * 0.26));
+      if (style === 'reef' || rand() < 0.4) {
+        this.anemones.push(new SeaAnemone(a2x, this.getSandY(a2x, height, width) + 2, 0.78 + rand() * 0.28));
       }
     }
   }
 
   public drawBackSilhouette(ctx: CanvasRenderingContext2D): void {
-    ctx.drawImage(this.backgroundRockCanvas, 0, 0);
+    if (this.backgroundRockCanvas.width > 1 && this.backgroundRockCanvas.height > 1) {
+      ctx.drawImage(this.backgroundRockCanvas, 0, 0, this.width, this.height);
+    }
   }
 
   public drawSandAndHardscape(ctx: CanvasRenderingContext2D): void {
-    ctx.drawImage(this.substrateCanvas, 0, 0);
+    if (this.substrateCanvas.width > 1 && this.substrateCanvas.height > 1) {
+      ctx.drawImage(this.substrateCanvas, 0, 0, this.width, this.height);
+    }
   }
 
   /**
    * Realistic rippling water surface with Snell's window glow and shimmering bright meniscus line.
    */
+  private cachedAirGrad: CanvasGradient | null = null;
+  private cachedAirKey = '';
+  private waveXs: number[] = [];
+  private waveTopYs: number[] = [];
+
   public drawWaterSurface(
     ctx: CanvasRenderingContext2D,
     width: number,
@@ -651,38 +707,54 @@ export class DecorRenderer {
     const t = time * (0.9 + currentStrength * 0.55);
     const step = 18;
 
+    // Precompute waterline wave points once (reused for air clip, Snell's glow, and meniscus)
+    let count = 0;
+    for (let x = 0; x < width; x += step) {
+      this.waveXs[count] = x;
+      this.waveTopYs[count] =
+        surfaceY +
+        Math.sin(t * 1.9 + x * 0.015) * waveAmp +
+        Math.cos(t * 1.2 - x * 0.028) * waveAmp * 0.55;
+      count++;
+    }
+    this.waveXs[count] = width;
+    this.waveTopYs[count] =
+      surfaceY +
+      Math.sin(t * 1.9 + width * 0.015) * waveAmp +
+      Math.cos(t * 1.2 - width * 0.028) * waveAmp * 0.55;
+    count++;
+
     ctx.save();
 
     // 1. Air space / tank canopy above the waterline
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(width, 0);
-    for (let x = width; x >= 0; x -= step) {
-      const wave =
-        Math.sin(t * 1.9 + x * 0.015) * waveAmp +
-        Math.cos(t * 1.2 - x * 0.028) * waveAmp * 0.55;
-      ctx.lineTo(x, surfaceY + wave);
+    for (let i = count - 1; i >= 0; i--) {
+      ctx.lineTo(this.waveXs[i], this.waveTopYs[i]);
     }
     ctx.closePath();
 
-    const airGrad = ctx.createLinearGradient(0, 0, 0, surfaceY + 8);
-    airGrad.addColorStop(0, theme.surfaceAirTop);
-    airGrad.addColorStop(1, theme.surfaceAirBottom);
-    ctx.fillStyle = airGrad;
+    const airKey = `${surfaceY}_${theme.id}`;
+    if (!this.cachedAirGrad || this.cachedAirKey !== airKey) {
+      const airGrad = ctx.createLinearGradient(0, 0, 0, surfaceY + 8);
+      airGrad.addColorStop(0, theme.surfaceAirTop);
+      airGrad.addColorStop(1, theme.surfaceAirBottom);
+      this.cachedAirGrad = airGrad;
+      this.cachedAirKey = airKey;
+    }
+    ctx.fillStyle = this.cachedAirGrad;
     ctx.fill();
 
     // 2. Undersurface bright Snell's window shimmer right beneath the waterline
     ctx.beginPath();
     ctx.moveTo(0, surfaceY + 2);
-    for (let x = 0; x <= width; x += step) {
-      const wave =
-        Math.sin(t * 1.9 + x * 0.015) * waveAmp +
-        Math.cos(t * 1.2 - x * 0.028) * waveAmp * 0.55;
-      ctx.lineTo(x, surfaceY + wave);
+    for (let i = 0; i < count; i++) {
+      ctx.lineTo(this.waveXs[i], this.waveTopYs[i]);
     }
-    for (let x = width; x >= 0; x -= step) {
-      const wave2 =
-        Math.sin(t * 1.4 + x * 0.022 + 1.2) * (waveAmp * 1.4 + 4);
+    for (let i = count - 1; i >= 0; i--) {
+      const x = this.waveXs[i];
+      const wave2 = Math.sin(t * 1.4 + x * 0.022 + 1.2) * (waveAmp * 1.4 + 4);
       ctx.lineTo(x, surfaceY + 12 + wave2);
     }
     ctx.closePath();
@@ -691,12 +763,9 @@ export class DecorRenderer {
 
     // 3. Crisp gleaming waterline meniscus ribbon
     ctx.beginPath();
-    for (let x = 0; x <= width; x += step) {
-      const wave =
-        Math.sin(t * 1.9 + x * 0.015) * waveAmp +
-        Math.cos(t * 1.2 - x * 0.028) * waveAmp * 0.55;
-      if (x === 0) ctx.moveTo(x, surfaceY + wave);
-      else ctx.lineTo(x, surfaceY + wave);
+    for (let i = 0; i < count; i++) {
+      if (i === 0) ctx.moveTo(this.waveXs[i], this.waveTopYs[i]);
+      else ctx.lineTo(this.waveXs[i], this.waveTopYs[i]);
     }
     ctx.strokeStyle = theme.surfaceLine;
     ctx.lineWidth = 1.8;

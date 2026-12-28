@@ -84,7 +84,7 @@ export class AquariumCanvas {
   public lightingMode: LightingMode;
   public currentTheme: TankThemeConfig;
   public toolMode: ToolMode = 'feed';
-  public layoutSeed: number = 42;
+  public layoutSeed: number = Math.floor(Math.random() * 999999) + 1;
 
   public mousePos: Vector2D | null = null;
   public isMouseDown: boolean = false;
@@ -97,11 +97,40 @@ export class AquariumCanvas {
   private fpsFrames: number = 0;
   private fpsLastTime: number = 0;
   private getSandYBound: (x: number) => number;
+  private rafId: number = 0;
+  private orientationTimer: number = 0;
+  private isDestroyed: boolean = false;
+  private unsubscribeSettings: () => void;
+  private onResizeBound: () => void;
+  private onOrientationChangeBound: () => void;
+  private onWindowMouseUpBound: () => void;
+
+  // Performance caches (rebuilt only on resize or theme change)
+  private cachedBgGrad: CanvasGradient | null = null;
+  private cachedBgKey: string = '';
+  private vignetteCanvas: HTMLCanvasElement | null = null;
+  private cachedVignetteKey: string = '';
+  private wakesBuffer: WakeEmitter[] = [];
 
   public onSelectEntity?: (entity: AquaticEntity | null) => void;
   public onStatsChange?: (stats: { fps: number; fishCount: number }) => void;
 
   constructor(container: HTMLElement) {
+    // Randomize the living aquarium scene on every fresh init while preserving audio/HUD prefs
+    const randomTheme = THEME_ORDER[Math.floor(Math.random() * THEME_ORDER.length)];
+    const scapes: AquariumSettings['aquascape'][] = ['river', 'reef', 'zen'];
+    const randomScape = scapes[Math.floor(Math.random() * scapes.length)];
+    const stocks: AquariumSettings['presetStock'][] = ['balanced', 'reef', 'planted', 'serene'];
+    const randomStock = stocks[Math.floor(Math.random() * stocks.length)];
+    const randomPlantDensity = Math.round((0.65 + Math.random() * 0.7) * 10) / 10;
+
+    settingsStore.replace({
+      lightingMode: randomTheme,
+      aquascape: randomScape,
+      presetStock: randomStock,
+      plantDensity: randomPlantDensity
+    });
+
     this.settings = { ...settingsStore.get() };
     this.lightingMode = this.settings.lightingMode;
     this.currentTheme = THEMES[this.lightingMode] || THEMES.planted;
@@ -125,7 +154,7 @@ export class AquariumCanvas {
     this.bubbleManager = new BubbleManager(this.width, this.height);
     this.bubbleManager.setAirstones(this.decorRenderer.airstoneXRatios);
 
-    settingsStore.subscribe((next, key) => {
+    this.unsubscribeSettings = settingsStore.subscribe((next, key) => {
       this.settings = { ...next };
       this.lightingMode = next.lightingMode;
       this.currentTheme = THEMES[this.lightingMode] || THEMES.planted;
@@ -146,15 +175,36 @@ export class AquariumCanvas {
       }
     });
 
-    window.addEventListener('resize', () => this.resize());
-    window.addEventListener('orientationchange', () => {
-      setTimeout(() => this.resize(), 150);
-    });
+    this.onResizeBound = () => this.resize();
+    this.onOrientationChangeBound = () => {
+      clearTimeout(this.orientationTimer);
+      this.orientationTimer = window.setTimeout(() => this.resize(), 150);
+    };
+    this.onWindowMouseUpBound = () => {
+      this.isMouseDown = false;
+    };
+
+    window.addEventListener('resize', this.onResizeBound);
+    window.addEventListener('orientationchange', this.onOrientationChangeBound);
     this.setupEventListeners();
     this.applyStockPreset(this.settings.presetStock);
 
     this.animate = this.animate.bind(this);
-    requestAnimationFrame(this.animate);
+    this.rafId = requestAnimationFrame(this.animate);
+  }
+
+  public destroy(): void {
+    this.isDestroyed = true;
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+    clearTimeout(this.orientationTimer);
+    this.unsubscribeSettings();
+    window.removeEventListener('resize', this.onResizeBound);
+    window.removeEventListener('orientationchange', this.onOrientationChangeBound);
+    window.removeEventListener('mouseup', this.onWindowMouseUpBound);
+    this.canvas.remove();
   }
 
   private rebuildDecor(): void {
@@ -179,7 +229,7 @@ export class AquariumCanvas {
 
     this.width = Math.max(1, rect.width);
     this.height = Math.max(1, rect.height);
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
     this.canvas.width = Math.floor(this.width * this.dpr);
     this.canvas.height = Math.floor(this.height * this.dpr);
@@ -251,9 +301,7 @@ export class AquariumCanvas {
       this.handlePointerDown(pos, false);
     });
 
-    window.addEventListener('mouseup', () => {
-      this.isMouseDown = false;
-    });
+    window.addEventListener('mouseup', this.onWindowMouseUpBound);
 
     this.canvas.addEventListener('touchstart', (e) => {
       if (e.touches.length > 0) {
@@ -321,7 +369,7 @@ export class AquariumCanvas {
       if (this.toolMode === 'hand') {
         clicked.hunger = Math.min(100, clicked.hunger + 10);
         clicked.mood = 'happy';
-        if ('heartTimer' in clicked) (clicked as any).heartTimer = 2.0;
+        clicked.heartTimer = 2.0;
         if (clicked instanceof Pufferfish) clicked.startle();
       }
       return;
@@ -392,107 +440,94 @@ export class AquariumCanvas {
   public applyStockPreset(preset: AquariumSettings['presetStock']): void {
     this.clearAllLife();
 
-    let list: FishSpeciesId[];
+    const randInt = (min: number, max: number) => min + Math.floor(Math.random() * (max - min + 1));
+    const pickShuffled = <T>(arr: readonly T[], count: number): T[] => {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy.slice(0, Math.min(count, copy.length));
+    };
+
+    const list: FishSpeciesId[] = [];
+    const addSchools = (pool: FishSpeciesId[], speciesCount: number, minSize: number, maxSize: number) => {
+      for (const id of pickShuffled(pool, speciesCount)) {
+        const n = randInt(minSize, maxSize);
+        for (let i = 0; i < n; i++) list.push(id);
+      }
+    };
+    const addSingles = (pool: FishSpeciesId[], count: number, maxPerSpecies = 1) => {
+      for (const id of pickShuffled(pool, count)) {
+        const n = maxPerSpecies > 1 ? randInt(1, maxPerSpecies) : 1;
+        for (let i = 0; i < n; i++) list.push(id);
+      }
+    };
+
     switch (preset) {
-      case 'planted':
-        list = [
-          'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra',
-          'cardinal-tetra', 'cardinal-tetra', 'cardinal-tetra', 'cardinal-tetra',
-          'rummy-nose-tetra', 'rummy-nose-tetra', 'rummy-nose-tetra', 'rummy-nose-tetra', 'rummy-nose-tetra',
-          'harlequin-rasbora', 'harlequin-rasbora', 'harlequin-rasbora', 'harlequin-rasbora',
-          'cherry-barb', 'cherry-barb', 'cherry-barb',
-          'discus', 'discus', 'discus',
-          'pearl-gourami', 'pearl-gourami',
-          'kohaku-koi', 'kohaku-koi',
-          'betta',
-          'coral-shrimp', 'coral-shrimp',
-          'hermit-crab'
+      case 'planted': {
+        const schools: FishSpeciesId[] = [
+          'neon-tetra', 'cardinal-tetra', 'rummy-nose-tetra', 'harlequin-rasbora', 'cherry-barb'
         ];
+        const features: FishSpeciesId[] = ['discus', 'pearl-gourami', 'kohaku-koi', 'betta'];
+        const bottom: FishSpeciesId[] = ['coral-shrimp', 'hermit-crab'];
+        addSchools(schools, randInt(1, 2), 4, 6);
+        addSingles(features, randInt(2, 4), 2);
+        addSingles(bottom, randInt(1, 2), 2);
         break;
-      case 'reef':
-        list = [
-          'clownfish', 'clownfish', 'clownfish',
-          'blue-tang', 'blue-tang',
-          'powder-blue-tang',
-          'yellow-tang', 'yellow-tang',
-          'queen-angelfish',
-          'emperor-angelfish',
-          'copperband-butterfly',
-          'bannerfish', 'bannerfish', 'bannerfish',
-          'lyretail-anthias', 'lyretail-anthias', 'lyretail-anthias', 'lyretail-anthias',
-          'foxface',
-          'harlequin-tuskfish',
-          'banggai-cardinal', 'banggai-cardinal', 'banggai-cardinal',
-          'firefish-goby',
-          'royal-gramma',
-          'mandarin',
-          'yellow-boxfish',
-          'pufferfish',
-          'sea-turtle',
-          'spotted-eagle-ray',
-          'reef-octopus',
-          'blue-ring-octopus',
-          'ribbon-eel',
-          'reef-squid', 'reef-squid',
-          'blue-sea-star',
-          'choc-chip-star',
-          'coral-shrimp',
-          'hermit-crab'
+      }
+      case 'reef': {
+        const schools: FishSpeciesId[] = ['bannerfish', 'lyretail-anthias', 'banggai-cardinal', 'clownfish'];
+        const swimmers: FishSpeciesId[] = [
+          'blue-tang', 'powder-blue-tang', 'yellow-tang', 'queen-angelfish', 'emperor-angelfish',
+          'copperband-butterfly', 'foxface', 'harlequin-tuskfish', 'firefish-goby', 'royal-gramma',
+          'mandarin', 'yellow-boxfish', 'pufferfish'
         ];
-        break;
-      case 'serene':
-        list = [
-          'rummy-nose-tetra', 'rummy-nose-tetra', 'rummy-nose-tetra', 'rummy-nose-tetra', 'rummy-nose-tetra',
-          'cardinal-tetra', 'cardinal-tetra', 'cardinal-tetra', 'cardinal-tetra',
-          'moon-jellyfish', 'moon-jellyfish',
-          'golden-jellyfish',
-          'sea-turtle',
-          'spotted-eagle-ray',
-          'seahorse', 'seahorse',
-          'kohaku-koi',
-          'blue-sea-star'
+        const specials: FishSpeciesId[] = [
+          'sea-turtle', 'spotted-eagle-ray', 'reef-octopus', 'blue-ring-octopus',
+          'ribbon-eel', 'moray-eel', 'reef-squid', 'cuttlefish'
         ];
+        const bottom: FishSpeciesId[] = ['blue-sea-star', 'choc-chip-star', 'coral-shrimp', 'hermit-crab'];
+        addSchools(schools, randInt(1, 2), 3, 4);
+        addSingles(swimmers, randInt(5, 8));
+        addSingles(specials, randInt(2, 4));
+        addSingles(bottom, randInt(2, 3));
         break;
+      }
+      case 'serene': {
+        const schools: FishSpeciesId[] = ['rummy-nose-tetra', 'cardinal-tetra', 'neon-tetra'];
+        const calm: FishSpeciesId[] = [
+          'moon-jellyfish', 'golden-jellyfish', 'sea-turtle', 'spotted-eagle-ray', 'seahorse', 'kohaku-koi'
+        ];
+        const bottom: FishSpeciesId[] = ['blue-sea-star', 'choc-chip-star'];
+        addSchools(schools, 1, 4, 6);
+        addSingles(calm, randInt(3, 5), 2);
+        addSingles(bottom, randInt(0, 1));
+        break;
+      }
       case 'balanced':
-      default:
-        list = [
-          'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra',
-          'rummy-nose-tetra', 'rummy-nose-tetra', 'rummy-nose-tetra', 'rummy-nose-tetra',
-          'harlequin-rasbora', 'harlequin-rasbora', 'harlequin-rasbora',
-          'lyretail-anthias', 'lyretail-anthias', 'lyretail-anthias',
-          'bannerfish', 'bannerfish',
-          'clownfish', 'clownfish',
-          'blue-tang',
-          'powder-blue-tang',
-          'yellow-tang',
-          'queen-angelfish',
-          'emperor-angelfish',
-          'copperband-butterfly',
-          'discus',
-          'moorish-idol',
-          'pearl-gourami',
-          'mandarin',
-          'firefish-goby',
-          'yellow-boxfish',
-          'betta',
-          'lionfish',
-          'reef-shark',
-          'sea-turtle',
-          'spotted-eagle-ray',
-          'moon-jellyfish',
-          'golden-jellyfish',
-          'reef-octopus',
-          'ribbon-eel',
-          'reef-squid', 'reef-squid',
-          'pufferfish',
-          'cuttlefish',
-          'seahorse',
-          'blue-sea-star',
-          'choc-chip-star',
-          'hermit-crab',
-          'coral-shrimp'
+      default: {
+        const schools: FishSpeciesId[] = [
+          'neon-tetra', 'cardinal-tetra', 'rummy-nose-tetra', 'harlequin-rasbora',
+          'lyretail-anthias', 'bannerfish', 'banggai-cardinal', 'cherry-barb'
         ];
+        const swimmers: FishSpeciesId[] = [
+          'clownfish', 'blue-tang', 'powder-blue-tang', 'yellow-tang', 'queen-angelfish',
+          'emperor-angelfish', 'copperband-butterfly', 'discus', 'moorish-idol',
+          'pearl-gourami', 'mandarin', 'firefish-goby', 'yellow-boxfish', 'betta',
+          'foxface', 'harlequin-tuskfish', 'royal-gramma', 'kohaku-koi', 'lionfish', 'pufferfish'
+        ];
+        const specials: FishSpeciesId[] = [
+          'reef-shark', 'sea-turtle', 'spotted-eagle-ray', 'moon-jellyfish', 'golden-jellyfish',
+          'reef-octopus', 'blue-ring-octopus', 'ribbon-eel', 'moray-eel', 'reef-squid', 'cuttlefish', 'seahorse'
+        ];
+        const bottom: FishSpeciesId[] = ['blue-sea-star', 'choc-chip-star', 'hermit-crab', 'coral-shrimp'];
+        addSchools(schools, randInt(1, 2), 3, 5);
+        addSingles(swimmers, randInt(5, 9));
+        addSingles(specials, randInt(2, 4));
+        addSingles(bottom, randInt(1, 3));
         break;
+      }
     }
 
     for (const id of list) {
@@ -639,8 +674,8 @@ export class AquariumCanvas {
   }
 
   public removeEntity(entity: AquaticEntity): void {
-    const removeFromArray = (arr: any[]) => {
-      const idx = arr.indexOf(entity);
+    const removeFromArray = <T extends AquaticEntity>(arr: T[]) => {
+      const idx = arr.indexOf(entity as T);
       if (idx !== -1) {
         arr.splice(idx, 1);
         return true;
@@ -678,6 +713,7 @@ export class AquariumCanvas {
   }
 
   private animate(timestamp: number): void {
+    if (this.isDestroyed) return;
     if (!this.lastTime) {
       this.lastTime = timestamp;
       this.fpsLastTime = timestamp;
@@ -709,7 +745,7 @@ export class AquariumCanvas {
     this.update(delta);
     this.render();
 
-    requestAnimationFrame(this.animate);
+    this.rafId = requestAnimationFrame(this.animate);
   }
 
   private update(delta: number): void {
@@ -773,18 +809,28 @@ export class AquariumCanvas {
     }
 
     // Collect smooth velocity-coupled wake emitters from ALL swimmers so vegetation sways organically!
-    const wakes: WakeEmitter[] = [];
-    for (const entity of this.getAllEntities()) {
-      if (entity instanceof HermitCrab || entity instanceof CoralShrimp || entity instanceof Starfish) continue;
-      wakes.push({
-        x: entity.pos.x,
-        y: entity.pos.y,
-        vx: entity.vel.x,
-        vy: entity.vel.y,
-        radius: Math.max(20, entity.species.baseLength * entity.scale * 0.55)
-      });
+    let wakeIdx = 0;
+    const pushWake = (entity: { pos: Vector2D; vel: Vector2D; species: { baseLength: number }; scale: number }) => {
+      const r = Math.max(20, entity.species.baseLength * entity.scale * 0.55);
+      if (wakeIdx < this.wakesBuffer.length) {
+        const w = this.wakesBuffer[wakeIdx];
+        w.x = entity.pos.x;
+        w.y = entity.pos.y;
+        w.vx = entity.vel.x;
+        w.vy = entity.vel.y;
+        w.radius = r;
+      } else {
+        this.wakesBuffer.push({ x: entity.pos.x, y: entity.pos.y, vx: entity.vel.x, vy: entity.vel.y, radius: r });
+      }
+      wakeIdx++;
+    };
+    for (let i = 0; i < this.fishes.length; i++) pushWake(this.fishes[i]);
+    for (let g = 0; g < companions.length; g++) {
+      const group = companions[g];
+      for (let i = 0; i < group.length; i++) pushWake(group[i]);
     }
-    this.decorRenderer.updateFlora(delta, wakes);
+    this.wakesBuffer.length = wakeIdx;
+    this.decorRenderer.updateFlora(delta, this.wakesBuffer);
   }
 
   private render(): void {
@@ -797,13 +843,18 @@ export class AquariumCanvas {
     const surfaceY = this.decorRenderer.getSurfaceY(h);
     const sandApproxTop = h - Math.max(72, h * 0.12);
 
-    // 1. Physically Accurate Top-Lit Water Depth Gradient
-    const bgGrad = ctx.createLinearGradient(0, surfaceY - 4, 0, h);
-    bgGrad.addColorStop(0, theme.bgGradient[0]);
-    bgGrad.addColorStop(0.28, theme.bgGradient[1]);
-    bgGrad.addColorStop(0.68, theme.bgGradient[2]);
-    bgGrad.addColorStop(1, theme.bgGradient[3]);
-    ctx.fillStyle = bgGrad;
+    // 1. Physically Accurate Top-Lit Water Depth Gradient (cached per resize/theme)
+    const bgKey = `${w}x${h}_${surfaceY}_${theme.id}`;
+    if (!this.cachedBgGrad || this.cachedBgKey !== bgKey) {
+      const bgGrad = ctx.createLinearGradient(0, surfaceY - 4, 0, h);
+      bgGrad.addColorStop(0, theme.bgGradient[0]);
+      bgGrad.addColorStop(0.28, theme.bgGradient[1]);
+      bgGrad.addColorStop(0.68, theme.bgGradient[2]);
+      bgGrad.addColorStop(1, theme.bgGradient[3]);
+      this.cachedBgGrad = bgGrad;
+      this.cachedBgKey = bgKey;
+    }
+    ctx.fillStyle = this.cachedBgGrad;
     ctx.fillRect(0, 0, w, h);
 
     // 2. Far Distant Aquascape Silhouette (instant 3D tank depth!)
@@ -876,8 +927,10 @@ export class AquariumCanvas {
           const sandY = this.decorRenderer.getSandY(entity.pos.x, h, w);
           if (entity instanceof Fish) {
             entity.drawShadow(ctx, h, sandY, s.creatureScale);
-          } else {
+          } else if (entity instanceof HermitCrab || entity instanceof CoralShrimp || entity instanceof Starfish) {
             entity.drawShadow(ctx, h);
+          } else {
+            entity.drawShadow(ctx, h, sandY);
           }
         }
       }
@@ -945,35 +998,48 @@ export class AquariumCanvas {
   }
 
   private drawGlassVignette(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-    ctx.save();
+    const key = `${Math.floor(w)}x${Math.floor(h)}`;
+    if (!this.vignetteCanvas || this.cachedVignetteKey !== key) {
+      const c = this.vignetteCanvas || document.createElement('canvas');
+      c.width = Math.max(1, Math.floor(w));
+      c.height = Math.max(1, Math.floor(h));
+      const vctx = c.getContext('2d');
+      if (vctx) {
+        const cw = c.width;
+        const ch = c.height;
+        vctx.clearRect(0, 0, cw, ch);
 
-    // Very soft edge depth vignette
-    const vig = ctx.createRadialGradient(w * 0.5, h * 0.45, Math.min(w, h) * 0.32, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
-    vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    vig.addColorStop(1, 'rgba(2, 8, 12, 0.36)');
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, w, h);
+        // Very soft edge depth vignette
+        const vig = vctx.createRadialGradient(cw * 0.5, ch * 0.45, Math.min(cw, ch) * 0.32, cw * 0.5, ch * 0.5, Math.max(cw, ch) * 0.72);
+        vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        vig.addColorStop(1, 'rgba(2, 8, 12, 0.36)');
+        vctx.fillStyle = vig;
+        vctx.fillRect(0, 0, cw, ch);
 
-    // Subtle glass refraction edge sheen on left & right panes
-    const sideL = ctx.createLinearGradient(0, 0, 26, 0);
-    sideL.addColorStop(0, 'rgba(210, 245, 240, 0.14)');
-    sideL.addColorStop(0.2, 'rgba(210, 245, 240, 0.05)');
-    sideL.addColorStop(1, 'rgba(210, 245, 240, 0)');
-    ctx.fillStyle = sideL;
-    ctx.fillRect(0, 0, 26, h);
+        // Subtle glass refraction edge sheen on left & right panes
+        const sideL = vctx.createLinearGradient(0, 0, 26, 0);
+        sideL.addColorStop(0, 'rgba(210, 245, 240, 0.14)');
+        sideL.addColorStop(0.2, 'rgba(210, 245, 240, 0.05)');
+        sideL.addColorStop(1, 'rgba(210, 245, 240, 0)');
+        vctx.fillStyle = sideL;
+        vctx.fillRect(0, 0, 26, ch);
 
-    const sideR = ctx.createLinearGradient(w, 0, w - 26, 0);
-    sideR.addColorStop(0, 'rgba(210, 245, 240, 0.14)');
-    sideR.addColorStop(0.2, 'rgba(210, 245, 240, 0.05)');
-    sideR.addColorStop(1, 'rgba(210, 245, 240, 0)');
-    ctx.fillStyle = sideR;
-    ctx.fillRect(w - 26, 0, 26, h);
+        const sideR = vctx.createLinearGradient(cw, 0, cw - 26, 0);
+        sideR.addColorStop(0, 'rgba(210, 245, 240, 0.14)');
+        sideR.addColorStop(0.2, 'rgba(210, 245, 240, 0.05)');
+        sideR.addColorStop(1, 'rgba(210, 245, 240, 0)');
+        vctx.fillStyle = sideR;
+        vctx.fillRect(cw - 26, 0, 26, ch);
 
-    // Minimalist hairline silicone tank border
-    ctx.strokeStyle = 'rgba(200, 235, 232, 0.12)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
+        // Minimalist hairline silicone tank border
+        vctx.strokeStyle = 'rgba(200, 235, 232, 0.12)';
+        vctx.lineWidth = 1;
+        vctx.strokeRect(0.5, 0.5, cw - 1, ch - 1);
+      }
+      this.vignetteCanvas = c;
+      this.cachedVignetteKey = key;
+    }
 
-    ctx.restore();
+    ctx.drawImage(this.vignetteCanvas, 0, 0, w, h);
   }
 }
