@@ -1,7 +1,11 @@
 import { Vector2D } from '../physics/Vector2D.ts';
 
-export type FoliageType = 'vallisneria' | 'amazon-sword' | 'red-rotala' | 'kelp';
+export type FoliageType = 'vallisneria' | 'amazon-sword' | 'red-rotala' | 'kelp' | 'soft-coral';
 
+/**
+ * Natural aquatic plant cluster rendered with organic tapering quadratic paths
+ * (no rigid stick stems or per-leaf gradient overhead).
+ */
 export class PlantStalk {
   public rootX: number;
   public rootY: number;
@@ -9,11 +13,13 @@ export class PlantStalk {
   public segmentCount: number;
   public variety: FoliageType;
   public primaryColor: string;
+  public midColor: string;
   public tipColor: string;
   public waveOffset: number;
   public swayAmplitude: number;
   public leafWidth: number;
   public layer: 'background' | 'foreground';
+  private bladeOffsets: { dx: number; hMul: number; wMul: number; curve: number; phase: number }[] = [];
 
   constructor(
     rootX: number,
@@ -25,326 +31,511 @@ export class PlantStalk {
     this.rootX = rootX;
     this.rootY = rootY;
     this.height = height;
-    this.segmentCount = 9;
+    this.segmentCount = variety === 'kelp' ? 10 : 8;
     this.layer = layer;
     this.variety = variety;
     this.waveOffset = Math.random() * Math.PI * 2;
-    this.swayAmplitude = 18 + Math.random() * 22;
-    this.leafWidth = 16 + Math.random() * 12;
+    this.swayAmplitude = variety === 'amazon-sword' ? 11 + Math.random() * 7 : 18 + Math.random() * 18;
+    this.leafWidth = 10 + Math.random() * 6;
 
+    const isBg = layer === 'background';
     switch (variety) {
       case 'red-rotala':
-        this.primaryColor = layer === 'background' ? '#880e4f' : '#ad1457';
-        this.tipColor = layer === 'background' ? '#c2185b' : '#ff4081';
+        this.primaryColor = isBg ? '#4f2c33' : '#6e353a';
+        this.midColor = isBg ? '#7a4146' : '#a8534d';
+        this.tipColor = isBg ? '#9d5b54' : '#c9785d';
         break;
       case 'amazon-sword':
-        this.primaryColor = layer === 'background' ? '#1b5e20' : '#2e7d32';
-        this.tipColor = layer === 'background' ? '#388e3c' : '#7cb342';
-        this.leafWidth = 24 + Math.random() * 10;
+        this.primaryColor = isBg ? '#183b2a' : '#214f34';
+        this.midColor = isBg ? '#265436' : '#347342';
+        this.tipColor = isBg ? '#3d7042' : '#589452';
+        this.leafWidth = 18 + Math.random() * 10;
         break;
       case 'kelp':
-        this.primaryColor = layer === 'background' ? '#33691e' : '#558b2f';
-        this.tipColor = layer === 'background' ? '#689f38' : '#9ccc65';
+        this.primaryColor = isBg ? '#1e3c2c' : '#2c5433';
+        this.midColor = isBg ? '#2d5738' : '#437340';
+        this.tipColor = isBg ? '#467346' : '#67944d';
+        break;
+      case 'soft-coral':
+        this.primaryColor = isBg ? '#5c4146' : '#7d5258';
+        this.midColor = isBg ? '#8a6263' : '#b57b78';
+        this.tipColor = isBg ? '#b38b83' : '#d6a596';
         break;
       case 'vallisneria':
       default:
-        this.primaryColor = layer === 'background' ? '#1b5e20' : '#2e7d32';
-        this.tipColor = layer === 'background' ? '#2e7d32' : '#66bb6a';
+        this.primaryColor = isBg ? '#17382f' : '#1f4f3c';
+        this.midColor = isBg ? '#265441' : '#357350';
+        this.tipColor = isBg ? '#3e7351' : '#5f9e66';
         break;
+    }
+
+    // Pre-generate organic sub-blades so each plant reads as a lush natural clump
+    const count =
+      variety === 'vallisneria'
+        ? 4 + Math.floor(Math.random() * 3)
+        : variety === 'amazon-sword'
+          ? 6 + Math.floor(Math.random() * 3)
+          : variety === 'red-rotala'
+            ? 3 + Math.floor(Math.random() * 2)
+            : variety === 'soft-coral'
+              ? 4 + Math.floor(Math.random() * 2)
+              : 2 + Math.floor(Math.random() * 2);
+
+    for (let i = 0; i < count; i++) {
+      const spread = (i / Math.max(1, count - 1) - 0.5) * (variety === 'amazon-sword' ? 1.55 : 0.72);
+      this.bladeOffsets.push({
+        dx: (Math.random() - 0.5) * (variety === 'amazon-sword' ? 14 : 18),
+        hMul: 0.62 + Math.random() * 0.45,
+        wMul: 0.72 + Math.random() * 0.5,
+        curve: spread,
+        phase: Math.random() * Math.PI * 2
+      });
     }
   }
 
   public draw(
     ctx: CanvasRenderingContext2D,
     time: number,
-    nearbyPoints: Vector2D[] = []
+    nearbyPoints: Vector2D[] = [],
+    currentStrength: number = 0.85,
+    isBio: boolean = false
   ): void {
     ctx.save();
+    const t = time * (0.55 + currentStrength * 0.45);
+    const swayScale = 0.55 + currentStrength * 0.55;
 
-    const points: { x: number; y: number }[] = [];
-    const segLen = this.height / this.segmentCount;
-    points.push({ x: this.rootX, y: this.rootY });
-
-    for (let i = 1; i <= this.segmentCount; i++) {
-      const progress = i / this.segmentCount;
-      const naturalSway =
-        Math.sin(time * 1.35 + this.waveOffset + progress * 2.4) *
-        Math.pow(progress, 1.45) *
-        this.swayAmplitude;
-
-      let currentX = this.rootX + naturalSway;
-      const currentY = this.rootY - i * segLen;
-
-      // Deflection from nearby swimming creatures
-      for (const pt of nearbyPoints) {
-        const d = Math.hypot(pt.x - currentX, pt.y - currentY);
-        if (d < 55) {
-          const push = (1 - d / 55) * 18;
-          currentX += (currentX > pt.x ? 1 : -1) * push;
+    // Gentle fish wake deflection near plant center
+    let fishPushX = 0;
+    for (let i = 0; i < nearbyPoints.length; i++) {
+      const pt = nearbyPoints[i];
+      const dy = this.rootY - pt.y;
+      if (dy > 0 && dy < this.height + 20) {
+        const dx = this.rootX - pt.x;
+        if (Math.abs(dx) < 58) {
+          const factor = 1 - Math.abs(dx) / 58;
+          fishPushX += (dx >= 0 ? 1 : -1) * factor * 14;
         }
       }
+    }
 
-      points.push({ x: currentX, y: currentY });
+    if (this.layer === 'background') {
+      ctx.globalAlpha = isBio ? 0.55 : 0.66;
+    } else {
+      ctx.globalAlpha = isBio ? 0.72 : 0.92;
     }
 
     if (this.variety === 'vallisneria') {
-      // Tall twisting ribbon grass
-      this.drawRibbonGrass(ctx, points);
+      this.drawRibbonCluster(ctx, t, swayScale, fishPushX);
     } else if (this.variety === 'amazon-sword') {
-      // Broad lanceolate leaves
-      this.drawAmazonSword(ctx, points, time);
+      this.drawSwordRosette(ctx, t, swayScale, fishPushX);
     } else if (this.variety === 'red-rotala') {
-      // Delicate branching red aquatic stem
-      this.drawRedRotala(ctx, points, time);
+      this.drawStemCluster(ctx, t, swayScale, fishPushX);
+    } else if (this.variety === 'soft-coral') {
+      this.drawSoftCoral(ctx, t, swayScale, fishPushX, isBio);
     } else {
-      // Kelp with float bladders
-      this.drawKelp(ctx, points, time);
+      this.drawKelpCluster(ctx, t, swayScale, fishPushX);
     }
 
     ctx.restore();
   }
 
-  private drawRibbonGrass(ctx: CanvasRenderingContext2D, points: { x: number; y: number }[]): void {
-    const last = points[points.length - 1];
-    ctx.beginPath();
-    ctx.moveTo(points[0].x, points[0].y);
+  /**
+   * Lush tapered Vallisneria ribbons — filled tapering blades instead of uniform stroked lines.
+   */
+  private drawRibbonCluster(
+    ctx: CanvasRenderingContext2D,
+    t: number,
+    swayScale: number,
+    fishPushX: number
+  ): void {
+    const baseW = this.layer === 'foreground' ? 6.5 : 4.6;
+    const baseDrift = 14 * swayScale; // gentle right current lean
 
-    for (let i = 1; i < points.length; i++) {
-      const xc = (points[i - 1].x + points[i].x) * 0.5;
-      const yc = (points[i - 1].y + points[i].y) * 0.5;
-      ctx.quadraticCurveTo(points[i - 1].x, points[i - 1].y, xc, yc);
-    }
-    ctx.lineTo(last.x, last.y);
+    for (let i = 0; i < this.bladeOffsets.length; i++) {
+      const b = this.bladeOffsets[i];
+      const h = this.height * b.hMul;
+      const w = baseW * b.wMul;
+      const rx = this.rootX + b.dx;
+      const ry = this.rootY;
 
-    const grad = ctx.createLinearGradient(this.rootX, this.rootY, last.x, last.y);
-    grad.addColorStop(0, this.primaryColor);
-    grad.addColorStop(0.7, this.tipColor);
-    grad.addColorStop(1, 'rgba(180, 240, 160, 0.7)');
+      const sway1 = Math.sin(t * 1.15 + this.waveOffset + b.phase) * this.swayAmplitude * 0.45 * swayScale + baseDrift * 0.45 + fishPushX * 0.4;
+      const sway2 = Math.sin(t * 1.15 + this.waveOffset + b.phase - 1.1) * this.swayAmplitude * 0.9 * swayScale + baseDrift + fishPushX;
 
-    ctx.strokeStyle = grad;
-    ctx.lineWidth = this.layer === 'foreground' ? 7.0 : 4.5;
-    ctx.lineCap = 'round';
-    ctx.stroke();
+      const mx = rx + b.curve * h * 0.25 + sway1;
+      const my = ry - h * 0.52;
+      const tx = rx + b.curve * h * 0.42 + sway2;
+      const ty = ry - h;
 
-    // Central vein
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-  }
-
-  private drawAmazonSword(ctx: CanvasRenderingContext2D, points: { x: number; y: number }[], time: number): void {
-    const last = points[points.length - 1];
-
-    // Main stalk
-    ctx.beginPath();
-    ctx.moveTo(points[0].x, points[0].y);
-    for (let i = 1; i < points.length; i++) {
-      const xc = (points[i - 1].x + points[i].x) * 0.5;
-      const yc = (points[i - 1].y + points[i].y) * 0.5;
-      ctx.quadraticCurveTo(points[i - 1].x, points[i - 1].y, xc, yc);
-    }
-    ctx.lineTo(last.x, last.y);
-    ctx.strokeStyle = this.primaryColor;
-    ctx.lineWidth = 4.0;
-    ctx.stroke();
-
-    // Broad translucent lanceolate leaves
-    for (let i = 2; i < points.length - 1; i += 2) {
-      const pt = points[i];
-      const side = (i % 4 === 0) ? 1 : -1;
-      const leafSway = Math.sin(time * 2 + i) * 6;
-      const w = this.leafWidth * 1.4;
-
+      // Filled tapered blade polygon
       ctx.beginPath();
-      ctx.moveTo(pt.x, pt.y);
-      ctx.quadraticCurveTo(
-        pt.x + side * (w * 0.8 + leafSway),
-        pt.y - 18,
-        pt.x + side * (w * 1.5 + leafSway),
-        pt.y - 6
-      );
-      ctx.quadraticCurveTo(
-        pt.x + side * (w * 0.7),
-        pt.y + 6,
-        pt.x,
-        pt.y
-      );
+      ctx.moveTo(rx - w * 0.5, ry);
+      ctx.quadraticCurveTo(mx - w * 0.42, my, tx, ty);
+      ctx.quadraticCurveTo(mx + w * 0.42, my, rx + w * 0.5, ry);
+      ctx.closePath();
 
-      const leafGrad = ctx.createLinearGradient(pt.x, pt.y, pt.x + side * w, pt.y - 10);
-      leafGrad.addColorStop(0, this.primaryColor);
-      leafGrad.addColorStop(1, this.tipColor);
-
-      ctx.fillStyle = leafGrad;
-      ctx.globalAlpha = this.layer === 'foreground' ? 0.88 : 0.65;
+      ctx.fillStyle = i % 2 === 0 ? this.midColor : this.primaryColor;
       ctx.fill();
 
-      // Leaf midrib
+      // Subtle translucent edge highlight catching top light
       ctx.beginPath();
-      ctx.moveTo(pt.x, pt.y);
-      ctx.quadraticCurveTo(
-        pt.x + side * (w * 0.7 + leafSway),
-        pt.y - 8,
-        pt.x + side * (w * 1.5 + leafSway),
-        pt.y - 6
-      );
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+      ctx.moveTo(rx - w * 0.15, ry - 4);
+      ctx.quadraticCurveTo(mx - w * 0.12, my, tx, ty + 2);
+      ctx.strokeStyle = this.tipColor;
+      ctx.globalAlpha *= 0.65;
       ctx.lineWidth = 1.0;
+      ctx.stroke();
+      ctx.globalAlpha /= 0.65;
+    }
+  }
+
+  /**
+   * Natural Amazon Sword / Cryptocoryne rosette: sculpted curved blades fanning from a single crown.
+   */
+  private drawSwordRosette(
+    ctx: CanvasRenderingContext2D,
+    t: number,
+    swayScale: number,
+    fishPushX: number
+  ): void {
+    for (let i = 0; i < this.bladeOffsets.length; i++) {
+      const b = this.bladeOffsets[i];
+      const len = this.height * 0.68 * b.hMul;
+      const maxW = this.leafWidth * b.wMul * 0.72;
+      const rx = this.rootX + b.dx * 0.4;
+      const ry = this.rootY;
+
+      const baseAngle = -Math.PI * 0.5 + b.curve * 0.78;
+      const sway = Math.sin(t * 1.1 + this.waveOffset + b.phase) * 0.08 * swayScale + (fishPushX * 0.008);
+      const ang = baseAngle + sway;
+
+      const nx = -Math.sin(ang);
+      const ny = Math.cos(ang);
+      const dx = Math.cos(ang);
+      const dy = Math.sin(ang);
+
+      const petiole = len * 0.22;
+      const midDist = len * 0.58;
+      const tipX = rx + dx * len + Math.sin(t * 1.3 + b.phase) * 4 * swayScale;
+      const tipY = ry + dy * len;
+
+      const pStartX = rx + dx * petiole;
+      const pStartY = ry + dy * petiole;
+      const leftCtrlX = rx + dx * midDist + nx * maxW;
+      const leftCtrlY = ry + dy * midDist + ny * maxW;
+      const rightCtrlX = rx + dx * midDist - nx * maxW;
+      const rightCtrlY = ry + dy * midDist - ny * maxW;
+
+      // Stem petiole
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(pStartX, pStartY);
+      ctx.strokeStyle = this.primaryColor;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      // Broad gracefully arching leaf blade
+      ctx.beginPath();
+      ctx.moveTo(pStartX, pStartY);
+      ctx.quadraticCurveTo(leftCtrlX, leftCtrlY, tipX, tipY);
+      ctx.quadraticCurveTo(rightCtrlX, rightCtrlY, pStartX, pStartY);
+      ctx.closePath();
+
+      ctx.fillStyle = i % 3 === 0 ? this.tipColor : i % 2 === 0 ? this.midColor : this.primaryColor;
+      ctx.fill();
+
+      // Delicate central midrib vein
+      ctx.beginPath();
+      ctx.moveTo(pStartX, pStartY);
+      ctx.quadraticCurveTo(rx + dx * midDist, ry + dy * midDist, tipX, tipY);
+      ctx.strokeStyle = 'rgba(220, 245, 200, 0.22)';
+      ctx.lineWidth = 0.9;
       ctx.stroke();
     }
   }
 
-  private drawRedRotala(ctx: CanvasRenderingContext2D, points: { x: number; y: number }[], time: number): void {
-    const last = points[points.length - 1];
+  /**
+   * Soft branching Rotala stems with natural alternating tapered leaves (muted warm olive-rose tips).
+   */
+  private drawStemCluster(
+    ctx: CanvasRenderingContext2D,
+    t: number,
+    swayScale: number,
+    fishPushX: number
+  ): void {
+    const baseDrift = 10 * swayScale;
+    for (let s = 0; s < this.bladeOffsets.length; s++) {
+      const b = this.bladeOffsets[s];
+      const h = this.height * b.hMul;
+      const rx = this.rootX + b.dx;
+      const ry = this.rootY;
 
-    ctx.beginPath();
-    ctx.moveTo(points[0].x, points[0].y);
-    for (let i = 1; i < points.length; i++) {
-      const xc = (points[i - 1].x + points[i].x) * 0.5;
-      const yc = (points[i - 1].y + points[i].y) * 0.5;
-      ctx.quadraticCurveTo(points[i - 1].x, points[i - 1].y, xc, yc);
+      const pts: { x: number; y: number }[] = [{ x: rx, y: ry }];
+      const segs = 7;
+      for (let i = 1; i <= segs; i++) {
+        const p = i / segs;
+        const sway =
+          Math.sin(t * 1.2 + this.waveOffset + b.phase + p * 1.9) * Math.pow(p, 1.35) * this.swayAmplitude * 0.7 * swayScale +
+          baseDrift * p +
+          fishPushX * p;
+        pts.push({
+          x: rx + b.curve * h * 0.22 * p + sway,
+          y: ry - h * p
+        });
+      }
+
+      // Thin organic stem
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(pts[i].x, pts[i].y);
+      }
+      ctx.strokeStyle = this.primaryColor;
+      ctx.lineWidth = this.layer === 'foreground' ? 2.2 : 1.5;
+      ctx.stroke();
+
+      // Layered pairs of soft lanceolate leaflets transitioning toward sunlit tip color
+      for (let i = 2; i < pts.length; i++) {
+        const pt = pts[i];
+        const p = i / segs;
+        const leafLen = (11 + (1 - p * 0.35) * 6) * (this.layer === 'foreground' ? 1 : 0.8);
+        const leafW = 3.2;
+        const flutter = Math.sin(t * 2.0 + i + b.phase) * 0.14;
+
+        ctx.fillStyle = p > 0.68 ? this.tipColor : p > 0.35 ? this.midColor : this.primaryColor;
+
+        for (const side of [-1, 1]) {
+          const ang = side * (0.85 - p * 0.22) - Math.PI * 0.5 + flutter;
+          const tipX = pt.x + Math.cos(ang) * leafLen;
+          const tipY = pt.y + Math.sin(ang) * leafLen;
+          const mx = (pt.x + tipX) * 0.5;
+          const my = (pt.y + tipY) * 0.5;
+          const nx = -Math.sin(ang) * leafW;
+          const ny = Math.cos(ang) * leafW;
+
+          ctx.beginPath();
+          ctx.moveTo(pt.x, pt.y);
+          ctx.quadraticCurveTo(mx + nx, my + ny, tipX, tipY);
+          ctx.quadraticCurveTo(mx - nx, my - ny, pt.x, pt.y);
+          ctx.fill();
+        }
+      }
     }
-    ctx.lineTo(last.x, last.y);
-    ctx.strokeStyle = this.primaryColor;
-    ctx.lineWidth = 3.2;
-    ctx.stroke();
+  }
 
-    // Small rounded red/pink opposite leaves
-    for (let i = 2; i < points.length; i++) {
-      const pt = points[i];
-      const leafWobble = Math.sin(time * 2.5 + i) * 3;
+  /**
+   * Graceful swaying kelp fronds with ruffled ribbon blades.
+   */
+  private drawKelpCluster(
+    ctx: CanvasRenderingContext2D,
+    t: number,
+    swayScale: number,
+    fishPushX: number
+  ): void {
+    const baseDrift = 16 * swayScale;
+    for (let s = 0; s < this.bladeOffsets.length; s++) {
+      const b = this.bladeOffsets[s];
+      const h = this.height * b.hMul;
+      const rx = this.rootX + b.dx;
+      const ry = this.rootY;
 
-      for (const side of [-1, 1]) {
+      const pts: { x: number; y: number }[] = [{ x: rx, y: ry }];
+      const segs = 8;
+      for (let i = 1; i <= segs; i++) {
+        const p = i / segs;
+        const sway =
+          Math.sin(t * 0.95 + this.waveOffset + b.phase + p * 2.2) * Math.pow(p, 1.3) * this.swayAmplitude * swayScale +
+          baseDrift * p +
+          fishPushX * p;
+        pts.push({
+          x: rx + b.curve * h * 0.16 * p + sway,
+          y: ry - h * p
+        });
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) {
+        const xc = (pts[i - 1].x + pts[i].x) * 0.5;
+        const yc = (pts[i - 1].y + pts[i].y) * 0.5;
+        ctx.quadraticCurveTo(pts[i - 1].x, pts[i - 1].y, xc, yc);
+      }
+      ctx.strokeStyle = this.primaryColor;
+      ctx.lineWidth = this.layer === 'foreground' ? 3.2 : 2.2;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      for (let i = 2; i < pts.length; i++) {
+        const pt = pts[i];
+        const side = i % 2 === 0 ? 1 : -1;
+        const p = i / segs;
+        const frondLen = (24 + (1 - p * 0.35) * 16) * (this.layer === 'foreground' ? 1 : 0.78);
+        const wave = Math.sin(t * 1.45 + i * 0.8 + b.phase) * 7 * swayScale;
+
         ctx.beginPath();
-        ctx.ellipse(
-          pt.x + side * 10,
-          pt.y - 2 + leafWobble,
-          7,
-          4,
-          side * 0.4,
-          0,
-          Math.PI * 2
+        ctx.moveTo(pt.x, pt.y);
+        ctx.quadraticCurveTo(
+          pt.x + side * frondLen * 0.55,
+          pt.y - 10 + wave * 0.5,
+          pt.x + side * frondLen,
+          pt.y - 3 + wave
         );
-        ctx.fillStyle = this.tipColor;
-        ctx.globalAlpha = 0.85;
+        ctx.quadraticCurveTo(
+          pt.x + side * frondLen * 0.45,
+          pt.y + 8 + wave * 0.4,
+          pt.x,
+          pt.y + 2
+        );
+        ctx.closePath();
+        ctx.fillStyle = p > 0.65 ? this.tipColor : this.midColor;
         ctx.fill();
       }
     }
   }
 
-  private drawKelp(ctx: CanvasRenderingContext2D, points: { x: number; y: number }[], time: number): void {
-    const last = points[points.length - 1];
+  /**
+   * Muted organic branching reef gorgonian / soft coral fans.
+   */
+  private drawSoftCoral(
+    ctx: CanvasRenderingContext2D,
+    t: number,
+    swayScale: number,
+    fishPushX: number,
+    isBio: boolean
+  ): void {
+    const h = this.height * 0.44;
+    const rx = this.rootX;
+    const ry = this.rootY;
+    const sway = Math.sin(t * 0.9 + this.waveOffset) * 5.5 * swayScale + fishPushX * 0.25;
 
-    ctx.beginPath();
-    ctx.moveTo(points[0].x, points[0].y);
-    for (let i = 1; i < points.length; i++) {
-      const xc = (points[i - 1].x + points[i].x) * 0.5;
-      const yc = (points[i - 1].y + points[i].y) * 0.5;
-      ctx.quadraticCurveTo(points[i - 1].x, points[i - 1].y, xc, yc);
-    }
-    ctx.lineTo(last.x, last.y);
-    ctx.strokeStyle = this.primaryColor;
-    ctx.lineWidth = 5.0;
-    ctx.stroke();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
 
-    // Kelp fronds with spherical air bulbs
-    for (let i = 2; i < points.length - 1; i += 2) {
-      const pt = points[i];
-      const side = (i % 4 === 0) ? 1 : -1;
-      const bulbX = pt.x + side * 8;
-      const bulbY = pt.y - 2;
+    for (let i = 0; i < this.bladeOffsets.length; i++) {
+      const b = this.bladeOffsets[i];
+      const bLen = h * b.hMul;
+      const spread = b.curve * 0.85;
+      const bend = Math.sin(i * 1.7 + this.waveOffset) * 14;
+      const midX = rx + Math.sin(spread) * bLen * 0.42 + bend + sway * 0.42;
+      const midY = ry - Math.cos(spread) * bLen * 0.48;
+      const tipX = rx + Math.sin(spread) * bLen * 0.82 - bend * 0.3 + sway;
+      const tipY = ry - Math.cos(spread) * bLen * 0.92;
 
-      // Air bulb (pneumatocyst)
+      // Tapered organic fleshy branch
+      const nx = Math.cos(spread) * (4.6 * b.wMul);
+      const ny = Math.sin(spread) * 1.4;
       ctx.beginPath();
-      ctx.arc(bulbX, bulbY, 4, 0, Math.PI * 2);
-      ctx.fillStyle = '#9ccc65';
+      ctx.moveTo(rx - nx, ry);
+      ctx.quadraticCurveTo(midX - nx * 0.58, midY - ny * 0.4, tipX, tipY);
+      ctx.quadraticCurveTo(midX + nx * 0.58, midY + ny * 0.4, rx + nx, ry);
+      ctx.closePath();
+      ctx.fillStyle = isBio ? '#4e9aa8' : i % 2 === 0 ? this.midColor : this.primaryColor;
       ctx.fill();
 
-      // Flowing ruffled blade
-      const bladeWave = Math.sin(time * 1.8 + i) * 8;
+      // Curved rounded side lobe
+      const forkAng = spread + (i % 2 === 0 ? 0.52 : -0.52);
+      const fLen = bLen * 0.42;
+      const fx = midX + Math.sin(forkAng) * fLen + sway * 0.45;
+      const fy = midY - Math.cos(forkAng) * fLen;
+      ctx.strokeStyle = isBio ? '#6fd4d4' : this.tipColor;
+      ctx.lineWidth = 4.0 * b.wMul;
       ctx.beginPath();
-      ctx.moveTo(bulbX, bulbY);
-      ctx.quadraticCurveTo(bulbX + side * 22, bulbY - 14 + bladeWave, bulbX + side * 38, bulbY - 8 + bladeWave);
-      ctx.quadraticCurveTo(bulbX + side * 20, bulbY + 8, bulbX, bulbY);
-      ctx.fillStyle = this.tipColor;
-      ctx.globalAlpha = 0.8;
+      ctx.moveTo(midX, midY);
+      ctx.quadraticCurveTo((midX + fx) * 0.5 + (i % 2 === 0 ? -5 : 5), (midY + fy) * 0.5 - 6, fx, fy);
+      ctx.stroke();
+
+      // Soft polyp cap dots
+      ctx.fillStyle = isBio ? 'rgba(145, 248, 240, 0.72)' : 'rgba(235, 204, 186, 0.58)';
+      ctx.beginPath();
+      ctx.arc(tipX, tipY, 2.4 * b.wMul, 0, Math.PI * 2);
+      ctx.arc(fx, fy, 2.2 * b.wMul, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 }
 
 /**
- * Living Sea Anemone with undulating tentacles
+ * Naturalistic Sea Anemone with soft tapered fleshy tentacles in harmonious reef hues.
  */
 export class SeaAnemone {
   public rootX: number;
   public rootY: number;
   public scale: number;
-  public tentacleCount: number = 22;
-  public phaseOffsets: number[] = [];
+  public tentacleCount: number = 24;
+  private specs: { spread: number; baseX: number; len: number; phase: number; hueOffset: number }[] = [];
 
   constructor(rootX: number, rootY: number, scale: number = 1.0) {
     this.rootX = rootX;
     this.rootY = rootY;
     this.scale = scale;
     for (let i = 0; i < this.tentacleCount; i++) {
-      this.phaseOffsets.push(Math.random() * Math.PI * 2);
+      const frac = i / (this.tentacleCount - 1) - 0.5;
+      this.specs.push({
+        spread: frac * 1.95 + (Math.random() - 0.5) * 0.14,
+        baseX: frac * 22,
+        len: 28 + (1 - Math.abs(frac) * 1.4) * 14 + Math.random() * 8,
+        phase: Math.random() * Math.PI * 2,
+        hueOffset: Math.random()
+      });
     }
   }
 
-  public draw(ctx: CanvasRenderingContext2D, time: number): void {
+  public draw(
+    ctx: CanvasRenderingContext2D,
+    time: number,
+    currentStrength: number = 0.85,
+    isBio: boolean = false
+  ): void {
     ctx.save();
     ctx.translate(this.rootX, this.rootY);
     ctx.scale(this.scale, this.scale);
 
-    // 1. Column Base
-    ctx.beginPath();
-    ctx.moveTo(-22, 0);
-    ctx.quadraticCurveTo(-14, -18, -10, -26);
-    ctx.lineTo(10, -26);
-    ctx.quadraticCurveTo(14, -18, 22, 0);
-    ctx.closePath();
+    const t = time * (0.9 + currentStrength * 0.45);
+    const drift = currentStrength * 4.5;
 
-    const baseGrad = ctx.createLinearGradient(0, 0, 0, -26);
-    baseGrad.addColorStop(0, '#ad1457');
-    baseGrad.addColorStop(0.7, '#e91e63');
-    baseGrad.addColorStop(1, '#ff4081');
-    ctx.fillStyle = baseGrad;
+    // Soft rounded foot/column nestled into rock crevice
+    ctx.beginPath();
+    ctx.moveTo(-20, 4);
+    ctx.quadraticCurveTo(-17, -14, -13, -18);
+    ctx.lineTo(13, -18);
+    ctx.quadraticCurveTo(17, -14, 20, 4);
+    ctx.closePath();
+    ctx.fillStyle = isBio ? '#2b3e52' : '#5e3f3c';
     ctx.fill();
 
-    // 2. Crown of Undulating Tentacles
-    for (let i = 0; i < this.tentacleCount; i++) {
-      const spread = ((i / (this.tentacleCount - 1)) - 0.5) * 1.8; // -0.9 to 0.9 rad
-      const baseOffset = ((i / (this.tentacleCount - 1)) - 0.5) * 20;
-      const tLen = 32 + (1 - Math.abs(spread)) * 14;
+    // Soft tapered tentacles with warm coral-cream tips (no garish cyan dots)
+    for (let i = 0; i < this.specs.length; i++) {
+      const s = this.specs[i];
+      const sway1 = Math.sin(t * 1.6 + s.phase) * (5 + currentStrength * 2.5) + drift * 0.5;
+      const sway2 = Math.cos(t * 1.2 + s.phase) * (7 + currentStrength * 3.0) + drift;
 
-      const wave1 = Math.sin(time * 2.2 + this.phaseOffsets[i]) * 8;
-      const wave2 = Math.cos(time * 1.6 + this.phaseOffsets[i]) * 6;
+      const x0 = s.baseX;
+      const y0 = -16;
+      const cx = x0 + Math.sin(s.spread) * s.len * 0.52 + sway1;
+      const cy = y0 - Math.cos(s.spread) * s.len * 0.55;
+      const x1 = x0 + Math.sin(s.spread) * s.len + sway2;
+      const y1 = y0 - Math.cos(s.spread) * s.len * 0.92;
 
-      const startX = baseOffset;
-      const startY = -25;
-      const ctrlX = startX + Math.sin(spread) * (tLen * 0.5) + wave1;
-      const ctrlY = startY - Math.cos(spread) * (tLen * 0.5);
-      const tipX = startX + Math.sin(spread) * tLen + wave2;
-      const tipY = startY - Math.cos(spread) * tLen;
+      const nx = Math.cos(s.spread) * 2.8;
+      const ny = Math.sin(s.spread) * 1.2;
 
       ctx.beginPath();
-      ctx.moveTo(startX, startY);
-      ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+      ctx.moveTo(x0 - nx, y0 - ny);
+      ctx.quadraticCurveTo(cx - nx * 0.45, cy - ny * 0.45, x1, y1);
+      ctx.quadraticCurveTo(cx + nx * 0.45, cy + ny * 0.45, x0 + nx, y0 + ny);
+      ctx.closePath();
 
-      const tentGrad = ctx.createLinearGradient(startX, startY, tipX, tipY);
-      tentGrad.addColorStop(0, '#e91e63');
-      tentGrad.addColorStop(0.6, '#ff4081');
-      tentGrad.addColorStop(1, '#ff80ab');
+      if (isBio) {
+        ctx.fillStyle = s.hueOffset > 0.5 ? 'rgba(95, 212, 198, 0.55)' : 'rgba(130, 175, 225, 0.48)';
+      } else {
+        ctx.fillStyle = s.hueOffset > 0.5 ? 'rgba(209, 134, 117, 0.85)' : 'rgba(222, 165, 140, 0.78)';
+      }
+      ctx.fill();
 
-      ctx.strokeStyle = tentGrad;
-      ctx.lineWidth = 3.0;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-
-      // Bulbous glowing tip
+      // Subtle pearly bulbous bubble-tip
       ctx.beginPath();
-      ctx.arc(tipX, tipY, 2.2, 0, Math.PI * 2);
-      ctx.fillStyle = '#00f5ff';
+      ctx.arc(x1, y1, 2.0, 0, Math.PI * 2);
+      ctx.fillStyle = isBio ? 'rgba(155, 250, 235, 0.78)' : 'rgba(248, 226, 205, 0.78)';
       ctx.fill();
     }
 
