@@ -2,8 +2,11 @@ import {
   LightingMode,
   ToolMode,
   TankThemeConfig,
-  FishSpeciesId
+  FishSpeciesId,
+  AquariumSettings
 } from '../types.ts';
+import { THEMES, THEME_ORDER } from '../config/Themes.ts';
+import { settingsStore } from '../config/SettingsStore.ts';
 import { Vector2D } from '../physics/Vector2D.ts';
 import { BoidsManager } from '../physics/BoidsManager.ts';
 import { Fish } from '../entities/Fish.ts';
@@ -24,6 +27,8 @@ import { GodRaysRenderer } from '../canvas/GodRaysRenderer.ts';
 import { SPECIES_CATALOG } from '../species/SpeciesRegistry.ts';
 import { soundManager } from '../audio/SoundManager.ts';
 
+export { THEMES };
+
 export type AquaticEntity =
   | Fish
   | Jellyfish
@@ -34,49 +39,6 @@ export type AquaticEntity =
   | Pufferfish
   | Cuttlefish
   | CoralShrimp;
-
-export const THEMES: Record<LightingMode, TankThemeConfig> = {
-  day: {
-    name: 'Tropical Noon',
-    bgGradient: ['#032b43', '#055a8c', '#0d82b9'],
-    ambientLight: 'rgba(255, 255, 255, 0.05)',
-    causticAlpha: 0.35,
-    godRayAlpha: 0.28,
-    sandColor: '#d7ccc8',
-    sandDarkColor: '#8d6e63',
-    glowStrength: 0
-  },
-  sunset: {
-    name: 'Sunset Glow',
-    bgGradient: ['#1c1032', '#4a154b', '#9c27b0'],
-    ambientLight: 'rgba(255, 140, 0, 0.08)',
-    causticAlpha: 0.22,
-    godRayAlpha: 0.24,
-    sandColor: '#ffcc80',
-    sandDarkColor: '#795548',
-    glowStrength: 0.2
-  },
-  twilight: {
-    name: 'Deep Twilight',
-    bgGradient: ['#020b1e', '#031b3b', '#063261'],
-    ambientLight: 'rgba(0, 50, 100, 0.05)',
-    causticAlpha: 0.12,
-    godRayAlpha: 0.10,
-    sandColor: '#90a4ae',
-    sandDarkColor: '#37474f',
-    glowStrength: 0.4
-  },
-  bioluminescent: {
-    name: 'Neon Bioluminescence',
-    bgGradient: ['#01050e', '#020b18', '#05162a'],
-    ambientLight: 'rgba(0, 245, 255, 0.03)',
-    causticAlpha: 0.08,
-    godRayAlpha: 0.06,
-    sandColor: '#263238',
-    sandDarkColor: '#10171d',
-    glowStrength: 1.0
-  }
-};
 
 export class AquariumCanvas {
   public canvas: HTMLCanvasElement;
@@ -105,10 +67,11 @@ export class AquariumCanvas {
   public causticsRenderer: CausticsRenderer;
   public godRaysRenderer: GodRaysRenderer;
 
-  public lightingMode: LightingMode = 'day';
-  public currentTheme: TankThemeConfig = THEMES.day;
+  public settings: AquariumSettings;
+  public lightingMode: LightingMode;
+  public currentTheme: TankThemeConfig;
   public toolMode: ToolMode = 'feed';
-  public bubbleDensity: number = 1.0;
+  public layoutSeed: number = 42;
 
   public mousePos: Vector2D | null = null;
   public isMouseDown: boolean = false;
@@ -116,37 +79,83 @@ export class AquariumCanvas {
 
   private lastTime: number = 0;
   private totalTime: number = 0;
+  private dayCycleTimer: number = 0;
   public fps: number = 60;
   private fpsFrames: number = 0;
   private fpsLastTime: number = 0;
+  private getSandYBound: (x: number) => number;
 
   public onSelectEntity?: (entity: AquaticEntity | null) => void;
   public onStatsChange?: (stats: { fps: number; fishCount: number }) => void;
 
   constructor(container: HTMLElement) {
+    this.settings = { ...settingsStore.get() };
+    this.lightingMode = this.settings.lightingMode;
+    this.currentTheme = THEMES[this.lightingMode] || THEMES.planted;
+
+    soundManager.setVolume(this.settings.ambientVolume);
+    soundManager.setSfxEnabled(this.settings.sfxEnabled);
+
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'aquarium-canvas';
     container.appendChild(this.canvas);
-    this.ctx = this.canvas.getContext('2d')!;
+    this.ctx = this.canvas.getContext('2d', { alpha: false })!;
 
     this.foodManager = new FoodManager();
     this.rippleManager = new RippleManager();
     this.decorRenderer = new DecorRenderer();
     this.causticsRenderer = new CausticsRenderer();
     this.godRaysRenderer = new GodRaysRenderer();
+    this.getSandYBound = (x: number) => this.decorRenderer.getSandY(x, this.height, this.width);
 
     this.resize();
     this.bubbleManager = new BubbleManager(this.width, this.height);
+    this.bubbleManager.setAirstones(this.decorRenderer.airstoneXRatios);
+
+    settingsStore.subscribe((next, key) => {
+      this.settings = { ...next };
+      this.lightingMode = next.lightingMode;
+      this.currentTheme = THEMES[this.lightingMode] || THEMES.planted;
+
+      if (key === 'ambientVolume') soundManager.setVolume(next.ambientVolume);
+      if (key === 'sfxEnabled') soundManager.setSfxEnabled(next.sfxEnabled);
+
+      if (
+        !key ||
+        key === 'lightingMode' ||
+        key === 'aquascape' ||
+        key === 'plantDensity'
+      ) {
+        this.rebuildDecor();
+      }
+      if (!key || key === 'presetStock') {
+        this.applyStockPreset(next.presetStock);
+      }
+    });
 
     window.addEventListener('resize', () => this.resize());
     window.addEventListener('orientationchange', () => {
       setTimeout(() => this.resize(), 150);
     });
     this.setupEventListeners();
-    this.populateInitialLife();
+    this.applyStockPreset(this.settings.presetStock);
 
     this.animate = this.animate.bind(this);
     requestAnimationFrame(this.animate);
+  }
+
+  private rebuildDecor(): void {
+    this.decorRenderer.configure(
+      this.width,
+      this.height,
+      this.currentTheme,
+      this.settings.aquascape,
+      this.settings.plantDensity,
+      this.layoutSeed
+    );
+    if (this.bubbleManager) {
+      this.bubbleManager.setAirstones(this.decorRenderer.airstoneXRatios);
+    }
   }
 
   public resize(): void {
@@ -155,19 +164,35 @@ export class AquariumCanvas {
       height: window.innerHeight
     };
 
-    this.width = rect.width;
-    this.height = rect.height;
+    this.width = Math.max(1, rect.width);
+    this.height = Math.max(1, rect.height);
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    this.canvas.width = this.width * this.dpr;
-    this.canvas.height = this.height * this.dpr;
+    this.canvas.width = Math.floor(this.width * this.dpr);
+    this.canvas.height = Math.floor(this.height * this.dpr);
     this.canvas.style.width = `${this.width}px`;
     this.canvas.style.height = `${this.height}px`;
 
-    this.ctx.resetTransform?.();
-    this.ctx.scale(this.dpr, this.dpr);
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.rebuildDecor();
+  }
 
-    this.decorRenderer.resize(this.width, this.height);
+  public randomizeTank(): void {
+    this.layoutSeed = Math.floor(Math.random() * 99999) + 1;
+    this.rebuildDecor();
+    this.applyStockPreset(this.settings.presetStock);
+    this.rippleManager.addRipple(this.width * 0.5, this.height * 0.3, 180, false);
+  }
+
+  public takeSnapshot(): void {
+    try {
+      const link = document.createElement('a');
+      link.download = `aquarium-${this.lightingMode}-${Date.now()}.png`;
+      link.href = this.canvas.toDataURL('image/png');
+      link.click();
+    } catch {
+      // Ignore snapshot errors
+    }
   }
 
   private setupEventListeners(): void {
@@ -179,20 +204,17 @@ export class AquariumCanvas {
     this.canvas.addEventListener('mousemove', (e) => {
       this.mousePos = getPos(e);
 
-      // Interactive hover cursor: change to pointer when hovering over any creature
-      const hovered = this.findEntityAt(this.mousePos.x, this.mousePos.y, 4);
+      const hovered = this.findEntityAt(this.mousePos.x, this.mousePos.y, 6);
       if (hovered) {
         this.canvas.style.cursor = 'pointer';
+      } else if (this.toolMode === 'feed') {
+        this.canvas.style.cursor = 'crosshair';
+      } else if (this.toolMode === 'hand') {
+        this.canvas.style.cursor = 'grab';
+      } else if (this.toolMode === 'tap') {
+        this.canvas.style.cursor = 'cell';
       } else {
-        if (this.toolMode === 'feed') {
-          this.canvas.style.cursor = 'crosshair';
-        } else if (this.toolMode === 'hand') {
-          this.canvas.style.cursor = 'grab';
-        } else if (this.toolMode === 'tap') {
-          this.canvas.style.cursor = 'cell';
-        } else {
-          this.canvas.style.cursor = 'default';
-        }
+        this.canvas.style.cursor = 'default';
       }
 
       if (this.isMouseDown && this.toolMode === 'feed') {
@@ -264,28 +286,25 @@ export class AquariumCanvas {
   }
 
   private handlePointerDown(pos: Vector2D, isTouch: boolean = false): void {
-    const hitTolerance = isTouch ? 18 : 4;
+    const hitTolerance = isTouch ? 18 : 6;
     const clicked = this.findEntityAt(pos.x, pos.y, hitTolerance);
 
-    // If an entity was already selected and user clicked elsewhere on empty water, close inspector:
     if (this.selectedEntity && !clicked) {
       this.selectedEntity = null;
       this.onSelectEntity?.(null);
     } else if (clicked && clicked !== this.selectedEntity) {
-      // User clicked on a creature (or switched to a different creature):
       this.selectedEntity = clicked;
       this.onSelectEntity?.(this.selectedEntity);
       soundManager.playFishDart();
-      this.rippleManager.addRipple(pos.x, pos.y, 65, false);
+      this.rippleManager.addRipple(pos.x, pos.y, 60, false);
 
       if (clicked instanceof Pufferfish && this.toolMode === 'hand') {
         clicked.startle();
       }
       return;
     } else if (clicked && clicked === this.selectedEntity) {
-      // User clicked on the currently selected creature again:
       soundManager.playFishDart();
-      this.rippleManager.addRipple(pos.x, pos.y, 65, false);
+      this.rippleManager.addRipple(pos.x, pos.y, 60, false);
       if (this.toolMode === 'hand') {
         clicked.hunger = Math.min(100, clicked.hunger + 10);
         clicked.mood = 'happy';
@@ -297,19 +316,17 @@ export class AquariumCanvas {
 
     if (this.toolMode === 'feed') {
       this.foodManager.dropFood(pos.x, pos.y, 4);
-      this.rippleManager.addRipple(pos.x, pos.y, 80, false);
+      this.rippleManager.addRipple(pos.x, pos.y, 70, false);
       this.lastMouseFeedTime = performance.now();
     } else if (this.toolMode === 'tap') {
-      this.rippleManager.addRipple(pos.x, pos.y, 220, true);
-
-      // Startle nearby pufferfish into round balloon!
+      this.rippleManager.addRipple(pos.x, pos.y, 210, true);
       for (const p of this.puffers) {
         if (Math.hypot(p.pos.x - pos.x, p.pos.y - pos.y) < 220) {
           p.startle();
         }
       }
     } else if (this.toolMode === 'hand') {
-      this.rippleManager.addRipple(pos.x, pos.y, 60, false);
+      this.rippleManager.addRipple(pos.x, pos.y, 55, false);
     }
   }
 
@@ -326,13 +343,18 @@ export class AquariumCanvas {
   }
 
   private findEntityAt(x: number, y: number, tolerance: number = 0): AquaticEntity | null {
+    const s = this.settings.creatureScale;
     for (const entity of this.getAllEntities()) {
-      if (entity.isPointInside(x, y, tolerance)) return entity;
+      if (entity instanceof Fish) {
+        if (entity.isPointInside(x, y, tolerance, s)) return entity;
+      } else if (entity.isPointInside(x, y, tolerance)) {
+        return entity;
+      }
     }
     return null;
   }
 
-  public populateInitialLife(): void {
+  public clearAllLife(): void {
     this.fishes = [];
     this.jellyfishes = [];
     this.turtles = [];
@@ -342,34 +364,81 @@ export class AquariumCanvas {
     this.puffers = [];
     this.cuttlefishes = [];
     this.shrimps = [];
+    this.selectedEntity = null;
+    this.onSelectEntity?.(null);
+  }
 
-    const initialFish: FishSpeciesId[] = [
-      'clownfish', 'clownfish',
-      'blue-tang', 'yellow-tang',
-      'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra',
-      'royal-gramma',
-      'queen-angelfish',
-      'moorish-idol',
-      'betta',
-      'discus',
-      'mandarin',
-      'lionfish',
-      'reef-shark'
-    ];
+  public applyStockPreset(preset: AquariumSettings['presetStock']): void {
+    this.clearAllLife();
 
-    for (const sId of initialFish) {
-      this.addEntity(sId);
+    let list: FishSpeciesId[];
+    switch (preset) {
+      case 'planted':
+        list = [
+          'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra',
+          'discus', 'discus', 'discus',
+          'betta',
+          'coral-shrimp', 'coral-shrimp',
+          'hermit-crab'
+        ];
+        break;
+      case 'reef':
+        list = [
+          'clownfish', 'clownfish', 'clownfish',
+          'blue-tang', 'blue-tang',
+          'yellow-tang', 'yellow-tang',
+          'queen-angelfish',
+          'moorish-idol',
+          'royal-gramma',
+          'mandarin',
+          'pufferfish',
+          'sea-turtle',
+          'spotted-eagle-ray',
+          'coral-shrimp',
+          'hermit-crab'
+        ];
+        break;
+      case 'serene':
+        list = [
+          'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra',
+          'moon-jellyfish', 'moon-jellyfish',
+          'sea-turtle',
+          'spotted-eagle-ray',
+          'seahorse'
+        ];
+        break;
+      case 'balanced':
+      default:
+        list = [
+          'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra', 'neon-tetra',
+          'clownfish', 'clownfish',
+          'blue-tang',
+          'yellow-tang',
+          'queen-angelfish',
+          'discus',
+          'moorish-idol',
+          'mandarin',
+          'betta',
+          'reef-shark',
+          'sea-turtle',
+          'spotted-eagle-ray',
+          'moon-jellyfish',
+          'pufferfish',
+          'seahorse',
+          'hermit-crab',
+          'coral-shrimp'
+        ];
+        break;
     }
 
-    // Special marine companions
-    this.addEntity('pufferfish');
-    this.addEntity('cuttlefish');
-    this.addEntity('moon-jellyfish');
-    this.addEntity('sea-turtle');
-    this.addEntity('spotted-eagle-ray');
-    this.addEntity('seahorse');
-    this.addEntity('hermit-crab');
-    this.addEntity('coral-shrimp');
+    for (const id of list) {
+      this.addEntity(id);
+    }
+    this.onStatsChange?.({ fps: this.fps, fishCount: this.getTotalCreatureCount() });
+  }
+
+  public populateInitialLife(): void {
+    this.applyStockPreset(this.settings.presetStock);
   }
 
   public getTotalCreatureCount(): number {
@@ -388,8 +457,12 @@ export class AquariumCanvas {
 
   public addEntity(speciesId: FishSpeciesId, options?: { name?: string; scale?: number }): AquaticEntity {
     const spec = SPECIES_CATALOG[speciesId];
-    const x = 120 + Math.random() * (this.width - 240);
-    const y = 130 + Math.random() * (this.height - 260);
+    const surfaceY = this.decorRenderer.getSurfaceY(this.height);
+    const padX = Math.max(90, this.width * 0.12);
+    const x = padX + Math.random() * Math.max(60, this.width - padX * 2);
+    const yMin = surfaceY + 70;
+    const yMax = Math.max(yMin + 60, this.height - Math.max(120, this.height * 0.2));
+    const y = yMin + Math.random() * (yMax - yMin);
 
     let entity: AquaticEntity;
 
@@ -407,7 +480,8 @@ export class AquariumCanvas {
         break;
       }
       case 'shrimp': {
-        const shrimp = new CoralShrimp(spec, x, this.height - 48, options);
+        const sx = this.width * (0.28 + Math.random() * 0.44);
+        const shrimp = new CoralShrimp(spec, sx, this.decorRenderer.getSandY(sx, this.height, this.width), options);
         this.shrimps.push(shrimp);
         entity = shrimp;
         break;
@@ -431,7 +505,8 @@ export class AquariumCanvas {
         break;
       }
       case 'crab': {
-        const crab = new HermitCrab(spec, x, this.height - 48, options);
+        const cx = this.width * (0.3 + Math.random() * 0.42);
+        const crab = new HermitCrab(spec, cx, this.decorRenderer.getSandY(cx, this.height, this.width), options);
         this.crabs.push(crab);
         entity = crab;
         break;
@@ -445,7 +520,17 @@ export class AquariumCanvas {
       case 'shark':
       case 'fish':
       default: {
-        const depth = Math.random() < 0.25 ? 0 : Math.random() < 0.7 ? 1 : 2;
+        // Assign natural depth stratification
+        const depth =
+          speciesId === 'neon-tetra'
+            ? (Math.random() < 0.35 ? 0 : 1)
+            : speciesId === 'reef-shark'
+              ? 0
+              : Math.random() < 0.25
+                ? 0
+                : Math.random() < 0.68
+                  ? 1
+                  : 2;
         const fish = new Fish(spec, x, y, {
           name: options?.name,
           scale: options?.scale,
@@ -493,8 +578,7 @@ export class AquariumCanvas {
   }
 
   public setLightingMode(mode: LightingMode): void {
-    this.lightingMode = mode;
-    this.currentTheme = THEMES[mode];
+    settingsStore.update('lightingMode', mode);
   }
 
   private animate(timestamp: number): void {
@@ -506,6 +590,17 @@ export class AquariumCanvas {
     const delta = Math.min((timestamp - this.lastTime) / 1000, 0.05);
     this.lastTime = timestamp;
     this.totalTime += delta;
+
+    // Auto day/night cycle every ~28 seconds when enabled
+    if (this.settings.autoDayNight) {
+      this.dayCycleTimer += delta;
+      if (this.dayCycleTimer >= 28) {
+        this.dayCycleTimer = 0;
+        const idx = THEME_ORDER.indexOf(this.lightingMode);
+        const nextMode = THEME_ORDER[(idx + 1) % THEME_ORDER.length];
+        settingsStore.update('lightingMode', nextMode);
+      }
+    }
 
     this.fpsFrames++;
     if (timestamp - this.fpsLastTime >= 1000) {
@@ -522,11 +617,21 @@ export class AquariumCanvas {
   }
 
   private update(delta: number): void {
-    this.foodManager.update(delta, this.height);
-    this.bubbleManager.update(delta, this.width, this.height, this.bubbleDensity);
+    const surfaceY = this.decorRenderer.getSurfaceY(this.height);
+    const s = this.settings;
+
+    this.foodManager.update(delta, this.height, s.currentStrength, this.getSandYBound);
+    this.bubbleManager.update(
+      delta,
+      this.width,
+      this.height,
+      surfaceY,
+      s.bubbleDensity,
+      s.currentStrength,
+      this.getSandYBound
+    );
     this.rippleManager.update(delta);
 
-    // Update Fishes with refined boids physics
     for (const fish of this.fishes) {
       BoidsManager.updateFishForces(
         fish,
@@ -538,26 +643,31 @@ export class AquariumCanvas {
         this.width,
         this.height,
         delta,
-        this.decorRenderer.anemones
+        this.decorRenderer.anemones,
+        surfaceY
       );
-      fish.update(delta, this.width, this.height);
+      fish.update(delta, this.width, this.height, s.swimPace, surfaceY);
     }
 
-    // Update companion marine life
     const companions = [
       this.jellyfishes,
       this.turtles,
       this.rays,
       this.seahorses,
       this.puffers,
-      this.cuttlefishes,
-      this.crabs,
-      this.shrimps
+      this.cuttlefishes
     ];
     for (const group of companions) {
       for (const entity of group) {
-        entity.update(delta, this.width, this.height, this.foodManager.foods);
+        entity.update(delta * s.swimPace, this.width, this.height, this.foodManager.foods);
       }
+    }
+
+    for (const crab of this.crabs) {
+      crab.update(delta, this.width, this.height, this.foodManager.foods, this.getSandYBound);
+    }
+    for (const shrimp of this.shrimps) {
+      shrimp.update(delta, this.width, this.height, this.foodManager.foods, this.getSandYBound);
     }
   }
 
@@ -566,56 +676,106 @@ export class AquariumCanvas {
     const w = this.width;
     const h = this.height;
     const theme = this.currentTheme;
+    const s = this.settings;
     const isBio = this.lightingMode === 'bioluminescent';
+    const surfaceY = this.decorRenderer.getSurfaceY(h);
+    const sandApproxTop = h - Math.max(72, h * 0.12);
 
-    ctx.clearRect(0, 0, w, h);
-
-    // 1. Background Gradient
-    const bgGrad = ctx.createLinearGradient(0, 60, 0, h);
+    // 1. Physically Accurate Top-Lit Water Depth Gradient
+    const bgGrad = ctx.createLinearGradient(0, surfaceY - 4, 0, h);
     bgGrad.addColorStop(0, theme.bgGradient[0]);
-    bgGrad.addColorStop(0.5, theme.bgGradient[1]);
-    bgGrad.addColorStop(1, theme.bgGradient[2]);
+    bgGrad.addColorStop(0.28, theme.bgGradient[1]);
+    bgGrad.addColorStop(0.68, theme.bgGradient[2]);
+    bgGrad.addColorStop(1, theme.bgGradient[3]);
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // 2. Animated Non-Tiled Caustics Web
-    this.causticsRenderer.draw(ctx, w, h, this.totalTime, theme.causticAlpha);
+    // 2. Far Distant Aquascape Silhouette (instant 3D tank depth!)
+    this.decorRenderer.drawBackSilhouette(ctx);
 
-    // 3. Volumetric God Rays
-    this.godRaysRenderer.draw(ctx, w, h, this.totalTime, theme.godRayAlpha);
+    // 3. Soft Feathered Volumetric God Rays
+    this.godRaysRenderer.draw(
+      ctx,
+      w,
+      h,
+      surfaceY,
+      this.totalTime,
+      theme.godRayAlpha * s.godRayIntensity,
+      theme.rayColor
+    );
 
-    // 4. Distant Background Sea Kelp
+    // 4. Subtle Upper Water Caustic Shimmer
+    this.causticsRenderer.drawWaterCaustics(
+      ctx,
+      w,
+      h,
+      surfaceY,
+      this.totalTime,
+      theme.causticAlpha * s.causticIntensity,
+      theme.causticColor,
+      s.currentStrength
+    );
+
+    // 5. Distant Background Flora
     const fishPoints = this.fishes.map((f) => f.pos);
-    this.decorRenderer.drawBackgroundPlants(ctx, this.totalTime, fishPoints);
+    this.decorRenderer.drawBackgroundPlants(ctx, this.totalTime, fishPoints, s.currentStrength, isBio);
 
-    // 5. Background Layer Fish (Depth 0)
+    // 6. Back-layer Marine Snow & Bubbles
+    this.bubbleManager.drawBubbles(ctx, 0, isBio);
+
+    // 7. Far Depth Layer Fish (softly attenuated into background haze!)
     for (const fish of this.fishes) {
       if (fish.depthLayer === 0) {
-        fish.draw(ctx, this.selectedEntity === fish, isBio);
+        fish.draw(ctx, this.selectedEntity === fish, isBio, s.creatureScale, surfaceY, s.showReflections, theme.hazeColor);
       }
     }
 
-    // 6. Sand Bed & Decorative Dunes
-    this.decorRenderer.drawSandBed(ctx, w, h, theme.sandColor, theme.sandDarkColor);
+    // 8. Atmospheric Water Haze Band (controlled by Water Clarity slider!)
+    const turbidity = Math.max(0, Math.min(0.45, (1 - s.waterClarity) * 0.48 + theme.hazeAlpha * 0.25));
+    if (turbidity > 0.01) {
+      const [hr, hg, hb] = theme.hazeColor;
+      ctx.fillStyle = `rgba(${hr}, ${hg}, ${hb}, ${turbidity})`;
+      ctx.fillRect(0, surfaceY, w, h - surfaceY);
+    }
 
-    // 7. Soft Ground Shadows on Sand Bed for all Swimming & Bottom Life
-    for (const entity of this.getAllEntities()) {
-      if (!(entity instanceof Jellyfish)) {
-        entity.drawShadow(ctx, h);
+    // 9. Offscreen-Cached Sloping Sand Bed, Rocks, Driftwood & Airstones
+    this.decorRenderer.drawSandAndHardscape(ctx);
+
+    // 10. Perspective-Flattened Dancing Caustics RIGHT ON the Sand & Lower Rocks!
+    this.causticsRenderer.drawSubstrateCaustics(
+      ctx,
+      w,
+      h,
+      sandApproxTop,
+      this.totalTime,
+      theme.causticAlpha * s.causticIntensity,
+      theme.causticColor,
+      s.currentStrength,
+      this.getSandYBound
+    );
+
+    // 11. Cached Soft Ground Shadows
+    if (s.showShadows) {
+      for (const entity of this.getAllEntities()) {
+        if (!(entity instanceof Jellyfish)) {
+          const sandY = this.decorRenderer.getSandY(entity.pos.x, h, w);
+          if (entity instanceof Fish) {
+            entity.drawShadow(ctx, h, sandY, s.creatureScale);
+          } else {
+            entity.drawShadow(ctx, h);
+          }
+        }
       }
     }
 
-    // 8. Bottom Scavengers on sand
+    // 12. Bottom Scavengers on Sand Dunes
     for (const crab of this.crabs) crab.draw(ctx, this.selectedEntity === crab);
     for (const shrimp of this.shrimps) shrimp.draw(ctx, this.selectedEntity === shrimp);
 
-    // 9. Ambient Bubbles & Floating Plankton
-    this.bubbleManager.draw(ctx, isBio);
-
-    // 10. Sinking Food Pellets / Flakes & Nibble Crumbs
+    // 13. Food Pellets & Crumbs
     this.foodManager.draw(ctx);
 
-    // 11. Midground Creatures & Fish (Depth 1)
+    // 14. Midground Marine Companions & Fish
     for (const jelly of this.jellyfishes) jelly.draw(ctx, this.selectedEntity === jelly, isBio);
     for (const ray of this.rays) ray.draw(ctx, this.selectedEntity === ray);
     for (const turtle of this.turtles) turtle.draw(ctx, this.selectedEntity === turtle);
@@ -625,49 +785,75 @@ export class AquariumCanvas {
 
     for (const fish of this.fishes) {
       if (fish.depthLayer === 1) {
-        fish.draw(ctx, this.selectedEntity === fish, isBio);
+        fish.draw(ctx, this.selectedEntity === fish, isBio, s.creatureScale, surfaceY, s.showReflections, theme.hazeColor);
       }
     }
 
-    // 12. Foreground Fish (Depth 2)
+    // 15. Foreground Fish
     for (const fish of this.fishes) {
       if (fish.depthLayer === 2) {
-        fish.draw(ctx, this.selectedEntity === fish, isBio);
+        fish.draw(ctx, this.selectedEntity === fish, isBio, s.creatureScale, surfaceY, s.showReflections, theme.hazeColor);
       }
     }
 
-    // 13. Foreground Plants & Living Sea Anemones
-    this.decorRenderer.drawForegroundPlants(ctx, this.totalTime, fishPoints);
+    // 16. Foreground Anemones & Lush Plant Clusters
+    this.decorRenderer.drawForegroundPlants(ctx, this.totalTime, fishPoints, s.currentStrength, isBio);
 
-    // 14. Water Surface Waves
-    this.decorRenderer.drawWaterSurface(ctx, w, this.totalTime);
+    // 17. Foreground Bubbles & Sunlit Marine Snow Motes
+    this.bubbleManager.drawBubbles(ctx, 1, isBio);
+    this.bubbleManager.drawMotes(ctx, s.particleDensity, isBio);
 
-    // 15. Glass Tap & Splash Ripples
+    // 18. Shimmering Water Surface Meniscus & Snell's Window (unobstructed!)
+    this.decorRenderer.drawWaterSurface(ctx, w, h, this.totalTime, theme, s.surfaceRipples, s.currentStrength);
+
+    // 19. Subtle Exposure / Brightness Grading
+    if (Math.abs(s.brightness - 1.0) > 0.02) {
+      if (s.brightness > 1.0) {
+        ctx.fillStyle = `rgba(235, 250, 248, ${(s.brightness - 1.0) * 0.28})`;
+      } else {
+        ctx.fillStyle = `rgba(2, 8, 14, ${(1.0 - s.brightness) * 0.72})`;
+      }
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    // 20. Glass Tap Ripples
     this.rippleManager.draw(ctx);
 
-    // 16. Glass Rim Vignette
-    this.drawGlassVignette(ctx, w, h);
+    // 21. Subtle Real-Glass Bezel & Rim Sheen
+    if (s.showGlassFrame) {
+      this.drawGlassVignette(ctx, w, h);
+    }
   }
 
   private drawGlassVignette(ctx: CanvasRenderingContext2D, w: number, h: number): void {
     ctx.save();
-    const rimGrad = ctx.createLinearGradient(0, 0, 0, h);
-    rimGrad.addColorStop(0, 'rgba(255, 255, 255, 0.12)');
-    rimGrad.addColorStop(0.1, 'rgba(255, 255, 255, 0)');
-    rimGrad.addColorStop(0.9, 'rgba(0, 0, 0, 0)');
-    rimGrad.addColorStop(1, 'rgba(0, 0, 0, 0.35)');
 
-    ctx.fillStyle = rimGrad;
+    // Very soft edge depth vignette
+    const vig = ctx.createRadialGradient(w * 0.5, h * 0.45, Math.min(w, h) * 0.32, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+    vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vig.addColorStop(1, 'rgba(2, 8, 12, 0.36)');
+    ctx.fillStyle = vig;
     ctx.fillRect(0, 0, w, h);
 
-    const sideGrad = ctx.createLinearGradient(0, 0, w, 0);
-    sideGrad.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
-    sideGrad.addColorStop(0.04, 'rgba(255, 255, 255, 0)');
-    sideGrad.addColorStop(0.96, 'rgba(255, 255, 255, 0)');
-    sideGrad.addColorStop(1, 'rgba(255, 255, 255, 0.08)');
+    // Subtle glass refraction edge sheen on left & right panes
+    const sideL = ctx.createLinearGradient(0, 0, 26, 0);
+    sideL.addColorStop(0, 'rgba(210, 245, 240, 0.14)');
+    sideL.addColorStop(0.2, 'rgba(210, 245, 240, 0.05)');
+    sideL.addColorStop(1, 'rgba(210, 245, 240, 0)');
+    ctx.fillStyle = sideL;
+    ctx.fillRect(0, 0, 26, h);
 
-    ctx.fillStyle = sideGrad;
-    ctx.fillRect(0, 0, w, h);
+    const sideR = ctx.createLinearGradient(w, 0, w - 26, 0);
+    sideR.addColorStop(0, 'rgba(210, 245, 240, 0.14)');
+    sideR.addColorStop(0.2, 'rgba(210, 245, 240, 0.05)');
+    sideR.addColorStop(1, 'rgba(210, 245, 240, 0)');
+    ctx.fillStyle = sideR;
+    ctx.fillRect(w - 26, 0, 26, h);
+
+    // Minimalist hairline silicone tank border
+    ctx.strokeStyle = 'rgba(200, 235, 232, 0.12)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
 
     ctx.restore();
   }
