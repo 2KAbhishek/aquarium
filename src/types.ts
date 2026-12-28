@@ -30,7 +30,32 @@ export type FishSpeciesId =
   | 'pufferfish'
   | 'lionfish'
   | 'cuttlefish'
-  | 'coral-shrimp';
+  | 'coral-shrimp'
+  // 22 New Realistic Species
+  | 'emperor-angelfish'
+  | 'copperband-butterfly'
+  | 'bannerfish'
+  | 'cardinal-tetra'
+  | 'rummy-nose-tetra'
+  | 'harlequin-rasbora'
+  | 'cherry-barb'
+  | 'pearl-gourami'
+  | 'kohaku-koi'
+  | 'foxface'
+  | 'powder-blue-tang'
+  | 'lyretail-anthias'
+  | 'harlequin-tuskfish'
+  | 'firefish-goby'
+  | 'banggai-cardinal'
+  | 'yellow-boxfish'
+  | 'reef-octopus'
+  | 'blue-ring-octopus'
+  | 'ribbon-eel'
+  | 'moray-eel'
+  | 'reef-squid'
+  | 'blue-sea-star'
+  | 'choc-chip-star'
+  | 'golden-jellyfish';
 
 export type BodyShape =
   | 'torpedo'
@@ -47,7 +72,12 @@ export type BodyShape =
   | 'puffer'
   | 'cuttlefish'
   | 'shrimp'
-  | 'spiny';
+  | 'spiny'
+  | 'box'
+  | 'octopus'
+  | 'eel'
+  | 'squid'
+  | 'starfish';
 
 export type FinType =
   | 'rounded'
@@ -76,7 +106,22 @@ export type PatternType =
   | 'puffer-dots'
   | 'lionfish-stripes'
   | 'cuttlefish-ripples'
-  | 'shrimp-candy';
+  | 'shrimp-candy'
+  | 'emperor-mask'
+  | 'copperband-stripes'
+  | 'bannerfish-bands'
+  | 'cardinal-glow'
+  | 'rummy-nose'
+  | 'rasbora-wedge'
+  | 'pearl-spots'
+  | 'koi-patches'
+  | 'foxface-mask'
+  | 'powder-tang'
+  | 'anthias-fade'
+  | 'tuskfish-bars'
+  | 'firefish-fade'
+  | 'banggai-bars'
+  | 'boxfish-dots';
 
 export type CreatureCategory =
   | 'fish'
@@ -88,7 +133,11 @@ export type CreatureCategory =
   | 'crab'
   | 'cuttlefish'
   | 'shrimp'
-  | 'puffer';
+  | 'puffer'
+  | 'octopus'
+  | 'eel'
+  | 'squid'
+  | 'starfish';
 
 export type PreferredDepth = 'top' | 'middle' | 'bottom' | 'all' | 'sand';
 

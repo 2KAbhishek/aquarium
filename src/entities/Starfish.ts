@@ -1,0 +1,160 @@
+import { Vector2D } from '../physics/Vector2D.ts';
+import { FishSpeciesDefinition, FishMood, FoodPellet } from '../types.ts';
+import { soundManager } from '../audio/SoundManager.ts';
+import {
+  drawFloatingHeart,
+  drawSelectionReticle,
+  isPointInRadius,
+  drawGroundShadow
+} from './EntityUtils.ts';
+
+/**
+ * Slow, meditative bottom-gliding Sea Star (Blue Linckia & Chocolate Chip Starfish)
+ * conforming smoothly to the sand dune contour.
+ */
+export class Starfish {
+  public id: string;
+  public name: string;
+  public species: FishSpeciesDefinition;
+  public pos: Vector2D;
+  public vel: Vector2D;
+
+  public facing: number = 1;
+  public scale: number = 1.0;
+  public depthLayer: number = 2;
+
+  public hunger: number = 90;
+  public mood: FishMood = 'happy';
+  public heartTimer: number = 0;
+
+  private phase: number = Math.random() * Math.PI * 2;
+  private dir: number = Math.random() > 0.5 ? 1 : -1;
+  private pauseTimer: number = 1.0 + Math.random() * 3.0;
+
+  constructor(
+    species: FishSpeciesDefinition,
+    x: number,
+    y: number,
+    options?: { id?: string; name?: string; scale?: number }
+  ) {
+    this.id = options?.id || 'star_' + Math.random().toString(36).substring(2, 9);
+    this.species = species;
+    this.name = options?.name || (species.id === 'blue-sea-star' ? 'Cobalt (Blue Star)' : 'Cacao (Sea Star)');
+    this.scale = options?.scale || 0.9 + Math.random() * 0.25;
+    this.pos = new Vector2D(x, y);
+    this.vel = new Vector2D(0, 0);
+  }
+
+  public update(
+    delta: number,
+    w: number,
+    h: number,
+    _foods?: FoodPellet[],
+    getSandY?: (x: number) => number
+  ): void {
+    const dt = Math.min(0.05, delta);
+    this.phase += dt * 0.85;
+    if (this.heartTimer > 0) this.heartTimer -= dt;
+
+    this.pauseTimer -= dt;
+    if (this.pauseTimer <= 0) {
+      this.pauseTimer = 3.0 + Math.random() * 5.0;
+      this.dir = Math.random() > 0.5 ? 1 : -1;
+    }
+
+    const crawlSpeed = 0.085 * this.dir;
+    this.vel.x = crawlSpeed;
+    this.pos.x += crawlSpeed * dt * 50;
+    const pad = 70;
+    if (this.pos.x < pad) {
+      this.pos.x = pad;
+      this.dir = 1;
+    } else if (this.pos.x > w - pad) {
+      this.pos.x = w - pad;
+      this.dir = -1;
+    }
+
+    this.pos.y = (getSandY ? getSandY(this.pos.x) : h - 62) + 1;
+    this.facing = this.dir;
+  }
+
+  public isPointInside(x: number, y: number, tolerance: number = 0): boolean {
+    return isPointInRadius(x, y, this.pos.x, this.pos.y, 24 * this.scale, tolerance);
+  }
+
+  public eatFood(): void {
+    this.hunger = Math.min(100, this.hunger + 25);
+    this.mood = 'happy';
+    this.heartTimer = 2.0;
+    soundManager.playEat();
+  }
+
+  public drawShadow(ctx: CanvasRenderingContext2D, _tankHeight: number): void {
+    drawGroundShadow(ctx, this.pos.x, this.pos.y, 24 * this.scale, 6 * this.scale, 6);
+  }
+
+  public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false): void {
+    const isBlue = this.species.id === 'blue-sea-star';
+    ctx.save();
+    ctx.translate(this.pos.x, this.pos.y);
+    ctx.scale(this.scale, this.scale * 0.62); // subtle flat perspective resting on sand!
+
+    const rOuter = 20;
+    const rInner = 6.8;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const flex = Math.sin(this.phase + i * 0.9) * 1.1;
+      const ang = (i * Math.PI) / 5 - Math.PI / 2;
+      const r = (i % 2 === 0 ? rOuter + flex : rInner);
+      const px = Math.cos(ang) * r;
+      const py = Math.sin(ang) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.quadraticCurveTo(px * 0.95, py * 0.95, px, py);
+    }
+    ctx.closePath();
+
+    const grad = ctx.createRadialGradient(-3, -3, 2, 0, 0, rOuter);
+    if (isBlue) {
+      grad.addColorStop(0, '#5a94c7');
+      grad.addColorStop(0.55, '#336599');
+      grad.addColorStop(1, '#1d3b5c');
+    } else {
+      grad.addColorStop(0, '#d6b894');
+      grad.addColorStop(0.6, '#b08b63');
+      grad.addColorStop(1, '#6e5138');
+    }
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Chocolate Chip dark tubercles along arms!
+    if (!isBlue) {
+      ctx.fillStyle = '#3b2416';
+      for (let a = 0; a < 5; a++) {
+        const ang = (a * Math.PI * 2) / 5 - Math.PI / 2;
+        ctx.beginPath();
+        ctx.arc(Math.cos(ang) * 9, Math.sin(ang) * 9, 1.9, 0, Math.PI * 2);
+        ctx.arc(Math.cos(ang) * 14, Math.sin(ang) * 14, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(175, 222, 248, 0.35)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (isSelected) {
+      ctx.scale(1, 1 / 0.62);
+      drawSelectionReticle(ctx, 0, 0, 26);
+    }
+    if (this.heartTimer > 0) {
+      ctx.scale(1, 1 / 0.62);
+      drawFloatingHeart(ctx, 0, -24, this.heartTimer, this.scale);
+    }
+
+    ctx.restore();
+  }
+}

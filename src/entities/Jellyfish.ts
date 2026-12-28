@@ -194,11 +194,16 @@ export class Jellyfish {
     }
     ctx.closePath();
 
+    const isGolden = this.species.id === 'golden-jellyfish';
     const bellGrad = ctx.createRadialGradient(0, -bellHeight * 0.55, 2, 0, -bellHeight * 0.45, bellRadius);
     if (isBioluminescent) {
-      bellGrad.addColorStop(0, 'rgba(180, 232, 248, 0.52)');
-      bellGrad.addColorStop(0.65, 'rgba(120, 198, 232, 0.28)');
-      bellGrad.addColorStop(1, 'rgba(95, 165, 215, 0.08)');
+      bellGrad.addColorStop(0, isGolden ? 'rgba(245, 200, 118, 0.56)' : 'rgba(180, 232, 248, 0.52)');
+      bellGrad.addColorStop(0.65, isGolden ? 'rgba(215, 148, 72, 0.30)' : 'rgba(120, 198, 232, 0.28)');
+      bellGrad.addColorStop(1, isGolden ? 'rgba(180, 108, 42, 0.08)' : 'rgba(95, 165, 215, 0.08)');
+    } else if (isGolden) {
+      bellGrad.addColorStop(0, 'rgba(235, 186, 110, 0.54)');
+      bellGrad.addColorStop(0.65, 'rgba(198, 134, 68, 0.28)');
+      bellGrad.addColorStop(1, 'rgba(165, 98, 42, 0.09)');
     } else {
       bellGrad.addColorStop(0, 'rgba(235, 248, 255, 0.46)');
       bellGrad.addColorStop(0.65, 'rgba(195, 226, 240, 0.22)');
@@ -209,12 +214,16 @@ export class Jellyfish {
     ctx.fill();
 
     // Delicate translucent bell rim
-    ctx.strokeStyle = isBioluminescent ? 'rgba(155, 228, 248, 0.55)' : 'rgba(235, 248, 255, 0.42)';
+    ctx.strokeStyle = isGolden
+      ? 'rgba(238, 196, 128, 0.54)'
+      : isBioluminescent
+        ? 'rgba(155, 228, 248, 0.55)'
+        : 'rgba(235, 248, 255, 0.42)';
     ctx.lineWidth = 1.1;
     ctx.stroke();
 
     // 2. Delicate Radial Canals
-    ctx.strokeStyle = isBioluminescent ? 'rgba(170, 230, 250, 0.24)' : 'rgba(255, 255, 255, 0.18)';
+    ctx.strokeStyle = isGolden ? 'rgba(245, 208, 145, 0.28)' : isBioluminescent ? 'rgba(170, 230, 250, 0.24)' : 'rgba(255, 255, 255, 0.18)';
     ctx.lineWidth = 0.85;
     for (let c = 0; c < 8; c++) {
       const cAngle = (c / 8) * Math.PI - Math.PI;
@@ -229,20 +238,25 @@ export class Jellyfish {
       ctx.stroke();
     }
 
-    // 3. Central Frilly Oral Arms
-    const armWave = Math.sin(this.pulsePhase * 1.1) * 4;
+    // 3. Central Frilly Oral Arms (extra lacy & long for Golden Sea Nettle!)
+    const armWave = Math.sin(this.pulsePhase * 1.1) * 4.5;
+    const armLenMul = isGolden ? 1.55 : 1.0;
     for (let arm = 0; arm < 4; arm++) {
       const armSign = arm % 2 === 0 ? 1 : -1;
-      const armDepth = arm < 2 ? 1 : 0.75;
+      const armDepth = (arm < 2 ? 1 : 0.75) * armLenMul;
       ctx.beginPath();
       ctx.moveTo(armSign * (arm * 2.1), -bellHeight * 0.22);
       ctx.bezierCurveTo(
-        armSign * 6 + armWave, bellHeight * 0.35,
-        armSign * 3 - armWave, bellHeight * 0.8,
+        armSign * 6 + armWave, bellHeight * 0.35 * armLenMul,
+        armSign * 3 - armWave, bellHeight * 0.8 * armLenMul,
         armSign * (4.5 + arm * 1.8), bellHeight * 1.25 * armDepth
       );
-      ctx.strokeStyle = isBioluminescent ? 'rgba(178, 218, 242, 0.44)' : 'rgba(235, 224, 236, 0.36)';
-      ctx.lineWidth = 2.0 * this.scale;
+      ctx.strokeStyle = isGolden
+        ? 'rgba(235, 198, 138, 0.46)'
+        : isBioluminescent
+          ? 'rgba(178, 218, 242, 0.44)'
+          : 'rgba(235, 224, 236, 0.36)';
+      ctx.lineWidth = (isGolden ? 2.6 : 2.0) * this.scale;
       ctx.lineCap = 'round';
       ctx.stroke();
     }
