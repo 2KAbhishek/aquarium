@@ -35,17 +35,17 @@
   - **Frame-Rate-Independent Simulation**: Time-normalized motion, steering, and drag keep swimming calm and consistent across 60Hz and high-refresh displays.
   - **Spring-Damper Vegetation Wake**: Swimmers softly part plants and sea anemones as they pass, with natural damped recovery.
   - **Dynamic Sand Bed Shadows**: Height-responsive shadows projected onto the contoured sand dunes.
-- 🎨 **44 Distinct Aquatic Species**:
+- 🎨 **Diverse Aquatic Species**:
   - Includes schooling tetras, tangs, angelfish, bettas, discus, dragonets, lionfish, puffers, seahorses, reef sharks, sea turtles, spotted eagle rays, octopuses, moray & ribbon eels, squid, cuttlefish, moon jellyfish, hermit crabs, coral shrimp, and sea stars.
   - Filterable by category in the **Add New Aquatic Life** modal with live animated creature previews.
 - 🍲 **Tactile Interactions & Inspector**:
   - **Feed**: Click or drag to drop pellets/flakes; hungry creatures seek and nibble food with floating crumb particles.
   - **Play / Tap / Inspect**: Startle puffers into inflating, send glass-tap ripples, pet creatures for hearts, or open the Inspector card to rename, treat, or release them.
-- 🌅 **6 Top-Lit Lighting Themes & 3 Aquascapes**:
+- 🌅 **Top-Lit Lighting Themes & Aquascapes**:
   - **Lighting Themes**: Nature Planted, Tropical Reef, Golden Hour, Moonlight, Deep Ocean, and Bioluminescent (plus optional auto day/night cycling).
   - **Aquascapes**: River (mangrove driftwood & river stones), Reef (coral plates & anemones), and Zen (minimalist Iwagumi stones).
 - 🎛️ **Customisable Tank Settings Drawer & Floating Pill Dock**:
-  - Frosted-glass 3-tab settings drawer (Lighting, Environment, Creatures & Audio) with live sliders for brightness, god rays, caustics, water clarity, surface ripples, current, bubbles, marine snow, plant density, creature scale, swim pace, and audio volume.
+  - Frosted-glass tabbed settings drawer (Lighting & Water, Ecosystem, Display & Audio) with live sliders for brightness, god rays, caustics, water clarity, surface ripples, current, bubbles, marine snow, plant density, creature scale, swim pace, and audio volume.
   - Press `S` to toggle Settings and `Esc` to close modals/inspector or exit Zen Mode.
 - 🫧 **Living Environment**:
   - Precomputed tileable Voronoi water caustics projected onto both the upper water column and contoured sand bed, feathered volumetric god rays, offscreen-cached sloping grained sand, and layered marine snow.
