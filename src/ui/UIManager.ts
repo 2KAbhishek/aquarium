@@ -40,7 +40,13 @@ export class UIManager {
     this.addFishModal = new AddFishModal(aquarium);
     this.settingsPanel = new SettingsPanel(aquarium, (open) => {
       this.settingsBtn?.classList.toggle('active', open);
-      if (open) this.revealUI();
+      if (open) {
+        if (this.isZenMode) {
+          this.isZenMode = false;
+          this.zenNotice?.classList.add('hidden');
+        }
+        this.revealUI();
+      }
     });
 
     this.createCornerPill();
@@ -58,12 +64,17 @@ export class UIManager {
       if (countEl) countEl.textContent = `${stats.fishCount} creatures`;
     };
 
-    settingsStore.subscribe((s) => {
+    settingsStore.subscribe((s, key) => {
       this.applyAccent(s.lightingMode);
       const statsEl = this.cornerPill.querySelector('.corner-stats') as HTMLElement;
       if (statsEl) statsEl.classList.toggle('hidden', !s.showHudStats);
       const themePill = this.cornerPill.querySelector('#themeLabel');
       if (themePill) themePill.textContent = THEMES[s.lightingMode].name;
+      if (key === 'ambientVolume' || !key) {
+        const iconWrap = this.dock.querySelector('#audioIconWrap');
+        const muted = soundManager.getIsMuted() || s.ambientVolume <= 0.001;
+        if (iconWrap) iconWrap.innerHTML = muted ? ICONS.soundOff : ICONS.soundOn;
+      }
       if (!s.autoHideUI && !this.isZenMode) {
         this.revealUI();
         clearTimeout(this.idleTimer);
@@ -246,9 +257,16 @@ export class UIManager {
     window.addEventListener('pointerdown', onActivity, { passive: true });
 
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.isZenMode) {
+      if (e.key === 'Escape' && this.isZenMode && !this.addFishModal.isOpen()) {
         this.toggleZenMode(false);
-      } else if (e.key === 's' && !e.metaKey && !e.ctrlKey && document.activeElement?.tagName !== 'INPUT') {
+      } else if (
+        e.key.toLowerCase() === 's' &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        document.activeElement?.tagName !== 'INPUT' &&
+        document.activeElement?.tagName !== 'TEXTAREA'
+      ) {
         this.settingsPanel.toggle();
       }
     });

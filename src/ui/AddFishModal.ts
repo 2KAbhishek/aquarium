@@ -51,12 +51,32 @@ export class AddFishModal {
   private previewEntity: AquaticEntity | null = null;
   private previewAnimFrame: number = 0;
 
+  private onKeyDown = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape' && this.isOpen()) {
+      this.close();
+      e.stopPropagation();
+    }
+  };
+
   constructor(aquarium: AquariumCanvas) {
     this.aquarium = aquarium;
     this.modal = document.createElement('div');
     this.modal.className = 'modal-backdrop hidden';
     document.body.appendChild(this.modal);
+
+    // Close when clicking the backdrop outside the dialog
+    this.modal.addEventListener('click', (e) => {
+      if (e.target === this.modal) {
+        this.close();
+      }
+    });
+    window.addEventListener('keydown', this.onKeyDown);
+
     this.render();
+  }
+
+  public isOpen(): boolean {
+    return !this.modal.classList.contains('hidden');
   }
 
   public open(): void {
@@ -282,7 +302,7 @@ export class AddFishModal {
       case 'shark':
       case 'fish':
       default: {
-        const previewScale = spec.baseLength < 40 ? this.selectedScale * 1.45 : spec.baseLength > 120 ? this.selectedScale * 0.68 : this.selectedScale * 1.0;
+        const previewScale = spec.baseLength < 40 ? this.selectedScale * 1.45 : spec.baseLength > 120 ? this.selectedScale * 0.58 : this.selectedScale * 1.0;
         const fish = new Fish(spec, cx, cy, { scale: previewScale });
         fish.vel.set(spec.swimSpeed.min, 0);
         fish.facing = 1;
@@ -361,11 +381,10 @@ export class AddFishModal {
           e.legPhase += delta * 6.0;
           e.draw(ctx, false);
         } else if (e instanceof Octopus) {
-          e.update(delta, w, h);
-          e.pos.set(w * 0.58, h * 0.5);
+          e.updatePreview(delta, w * 0.62, h * 0.5);
           e.draw(ctx, false, false);
         } else if (e instanceof Eel) {
-          e.wavePhase += delta * 4.0;
+          e.updatePreview(delta, w * 0.72, h * 0.5);
           e.draw(ctx, false, false);
         } else if (e instanceof Squid) {
           e.pulsePhase += delta * 4.5;
