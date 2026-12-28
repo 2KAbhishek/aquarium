@@ -22,6 +22,8 @@
 
 <h3>A fun, realistic, and colorful interactive 2D canvas aquarium 🐠🌊</h3>
 
+<img alt="Aquarium showcase screenshot" src="docs/images/screenshot.png" width="100%">
+
 </div>
 
 **aquarium** is a vibrant, interactive underwater simulation built with TypeScript, modern Canvas 2D, and synthesized Web Audio. It brings colorful aquatic life to your browser with realistic multi-segment spine kinematics, schooling boids physics, feeding behaviors, water caustics, and full tank care.
