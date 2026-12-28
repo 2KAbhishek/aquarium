@@ -137,64 +137,57 @@ export class Seahorse {
     ctx.save();
     ctx.translate(this.pos.x, this.pos.y);
 
-    const scaleFactorX = Math.abs(this.turnScaleX) < 0.08 ? 0.08 : this.turnScaleX;
-    ctx.scale(scaleFactorX * this.scale, this.scale);
+    const absTurn = Math.abs(this.turnScaleX);
+    const signTurn = this.turnScaleX >= 0 ? 1 : -1;
+    const easedTurn = 0.28 + 0.72 * Math.pow(absTurn, 0.72);
+    ctx.scale(signTurn * easedTurn * this.scale, this.scale);
 
     // 1. Rapidly Fluttering Dorsal Fin on Back
-    const flutterWave = Math.sin(this.finFlutter) * 4;
+    const flutterWave = Math.sin(this.finFlutter) * 3.5;
     ctx.beginPath();
     ctx.moveTo(-6, -4);
-    ctx.quadraticCurveTo(-14 + flutterWave, 0, -6, 8);
+    ctx.quadraticCurveTo(-13 + flutterWave, 0, -6, 8);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(255, 224, 130, 0.75)';
+    ctx.fillStyle = 'rgba(225, 200, 145, 0.58)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-    ctx.lineWidth = 0.8;
-    ctx.stroke();
 
     // 2. Translucent Fluttering Neck Pectoral Fin (Ear Fin)
-    const pecFlutter = Math.sin(this.finFlutter * 1.3) * 3;
+    const pecFlutter = Math.sin(this.finFlutter * 1.3) * 2.5;
     ctx.beginPath();
     ctx.moveTo(-2, -18);
     ctx.quadraticCurveTo(-7 + pecFlutter, -22, -4, -14);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(255, 240, 180, 0.7)';
+    ctx.fillStyle = 'rgba(235, 215, 170, 0.52)';
     ctx.fill();
 
     // 3. Upright Body & Curled Prehensile Tail
     ctx.beginPath();
-    // Multi-Point Coronet Crown
     ctx.moveTo(-2, -26);
     ctx.lineTo(-1, -31);
     ctx.lineTo(1, -27);
     ctx.lineTo(3, -33);
     ctx.lineTo(5, -28);
-    // Tubular Snout
     ctx.lineTo(13, -25);
     ctx.lineTo(15, -22);
     ctx.lineTo(6, -21);
-    // Puffed Chest
     ctx.quadraticCurveTo(11, -9, 8, 3);
-    // Tapering to Tail
     ctx.quadraticCurveTo(4, 14, 0, 20);
-    // Spiral Curl Tail
     const curl = Math.sin(this.tailCurlPhase) * 2;
     ctx.bezierCurveTo(-6, 26, -10 + curl, 28, -6, 32);
     ctx.bezierCurveTo(-2, 34, 2, 30, -2, 26);
-    // Back Ridge with subtle dorsal tubercles
     ctx.quadraticCurveTo(-6, 12, -6, -2);
     ctx.quadraticCurveTo(-8, -16, -2, -26);
     ctx.closePath();
 
     const seahorseGrad = ctx.createLinearGradient(0, -32, 0, 32);
-    seahorseGrad.addColorStop(0, '#ff7043');
-    seahorseGrad.addColorStop(0.5, '#ffa726');
-    seahorseGrad.addColorStop(1, '#ffca28');
+    seahorseGrad.addColorStop(0, '#c47249');
+    seahorseGrad.addColorStop(0.5, '#d49a5f');
+    seahorseGrad.addColorStop(1, '#c9ab6b');
 
     ctx.fillStyle = seahorseGrad;
     ctx.fill();
-    ctx.strokeStyle = '#bf360c';
-    ctx.lineWidth = 1.0;
+    ctx.strokeStyle = 'rgba(92, 46, 26, 0.48)';
+    ctx.lineWidth = 0.9;
     ctx.stroke();
 
     // Segmented ring ridges along body with armor tubercles

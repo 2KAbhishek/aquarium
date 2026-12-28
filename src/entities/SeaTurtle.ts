@@ -173,18 +173,20 @@ export class SeaTurtle {
     const effectivePitch = this.pitch * (this.targetFacing >= 0 ? 1 : -1);
     ctx.rotate(effectivePitch);
 
-    const scaleFactorX = Math.abs(this.turnScaleX) < 0.08 ? 0.08 : this.turnScaleX;
-    ctx.scale(scaleFactorX * this.scale, this.scale);
+    const absTurn = Math.abs(this.turnScaleX);
+    const signTurn = this.turnScaleX >= 0 ? 1 : -1;
+    const easedTurn = 0.28 + 0.72 * Math.pow(absTurn, 0.72);
+    ctx.scale(signTurn * easedTurn * this.scale, this.scale);
 
-    const flipperAngle = Math.sin(this.strokePhase) * 0.55;
+    const flipperAngle = Math.sin(this.strokePhase) * 0.45;
 
     // 1. Back Rear Flipper
     ctx.save();
     ctx.translate(-35, 12);
     ctx.rotate(0.3 + flipperAngle * 0.2);
     ctx.beginPath();
-    ctx.ellipse(0, 0, 16, 8, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#1b5e20';
+    ctx.ellipse(0, 0, 15, 7.5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#2d4029';
     ctx.fill();
     ctx.restore();
 
@@ -194,35 +196,34 @@ export class SeaTurtle {
     ctx.rotate(flipperAngle);
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.bezierCurveTo(15, 30, 25, 45, 10, 52);
-    ctx.bezierCurveTo(-5, 45, -5, 20, 0, 0);
-    ctx.fillStyle = '#1b5e20';
+    ctx.bezierCurveTo(14, 28, 22, 42, 9, 49);
+    ctx.bezierCurveTo(-5, 42, -5, 18, 0, 0);
+    ctx.fillStyle = '#2a3d27';
     ctx.fill();
     ctx.restore();
 
     // 3. Tail
     ctx.beginPath();
     ctx.moveTo(-40, 2);
-    ctx.lineTo(-50, 4);
+    ctx.lineTo(-49, 4);
     ctx.lineTo(-40, 6);
     ctx.closePath();
-    ctx.fillStyle = '#2e7d32';
+    ctx.fillStyle = '#3b5235';
     ctx.fill();
 
-    // 4. Carapace Shell (Domed Oval with Scute Plates)
+    // 4. Carapace Shell (Natural olive-umber domed shell)
     ctx.beginPath();
-    ctx.ellipse(0, 0, 42, 26, 0, 0, Math.PI * 2);
-    const shellGrad = ctx.createRadialGradient(-6, -6, 4, 0, 0, 42);
-    shellGrad.addColorStop(0, '#689f38');
-    shellGrad.addColorStop(0.45, '#33691e');
-    shellGrad.addColorStop(0.85, '#1b5e20');
-    shellGrad.addColorStop(1, '#0d3311');
+    ctx.ellipse(0, 0, 42, 25, 0, 0, Math.PI * 2);
+    const shellGrad = ctx.createRadialGradient(-8, -10, 4, 0, 0, 44);
+    shellGrad.addColorStop(0, '#6e7f52');
+    shellGrad.addColorStop(0.45, '#465736');
+    shellGrad.addColorStop(0.85, '#2b3822');
+    shellGrad.addColorStop(1, '#1a2416');
     ctx.fillStyle = shellGrad;
     ctx.fill();
 
-    // Carapace Rim Border
-    ctx.strokeStyle = '#cddc39';
-    ctx.lineWidth = 2.0;
+    ctx.strokeStyle = 'rgba(182, 180, 132, 0.45)';
+    ctx.lineWidth = 1.6;
     ctx.stroke();
 
     // Central Vertebral Scutes & Costal Ribs
@@ -233,31 +234,29 @@ export class SeaTurtle {
       ctx.beginPath();
       for (let a = 0; a < 6; a++) {
         const ang = (a * Math.PI) / 3;
-        const r = 7.5;
+        const r = 7.2;
         const px = Math.cos(ang) * r;
-        const py = Math.sin(ang) * (r * 0.75);
+        const py = Math.sin(ang) * (r * 0.72);
         if (a === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
       ctx.closePath();
-      ctx.strokeStyle = 'rgba(230, 255, 160, 0.55)';
-      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = 'rgba(205, 198, 152, 0.36)';
+      ctx.lineWidth = 1.1;
       ctx.stroke();
 
-      // Subtle radiating sunburst streak in scute center
       ctx.beginPath();
-      ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255, 235, 120, 0.45)';
+      ctx.arc(0, 0, 2.0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(205, 188, 130, 0.25)';
       ctx.fill();
       ctx.restore();
 
-      // Lateral Costal Scute ribs radiating outward
       for (const side of [-1, 1]) {
         ctx.beginPath();
         ctx.moveTo(cx, side * 5.5);
-        ctx.quadraticCurveTo(cx - 3, side * 15, cx - 6, side * 24);
-        ctx.strokeStyle = 'rgba(220, 245, 150, 0.35)';
-        ctx.lineWidth = 1.1;
+        ctx.quadraticCurveTo(cx - 3, side * 14, cx - 6, side * 23);
+        ctx.strokeStyle = 'rgba(195, 190, 145, 0.25)';
+        ctx.lineWidth = 1.0;
         ctx.stroke();
       }
     }
@@ -269,25 +268,25 @@ export class SeaTurtle {
     ctx.quadraticCurveTo(62, 8, 54, 14);
     ctx.quadraticCurveTo(42, 16, 32, 10);
     ctx.closePath();
-    ctx.fillStyle = '#2e7d32';
+    ctx.fillStyle = '#3e5237';
     ctx.fill();
 
-    // Cranial scales on head
-    ctx.fillStyle = 'rgba(205, 220, 57, 0.5)';
+    // Subtle cranial scales
+    ctx.fillStyle = 'rgba(182, 178, 134, 0.34)';
     ctx.beginPath();
     ctx.arc(42, 4, 1.8, 0, Math.PI * 2);
     ctx.arc(47, 0, 1.5, 0, Math.PI * 2);
     ctx.arc(38, 9, 1.6, 0, Math.PI * 2);
     ctx.fill();
 
-    // Eye
+    // Natural Eye
     ctx.beginPath();
-    ctx.arc(52, 4, 2.5, 0, Math.PI * 2);
-    ctx.fillStyle = '#080808';
+    ctx.arc(52, 4, 2.2, 0, Math.PI * 2);
+    ctx.fillStyle = '#0e1314';
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(51.3, 3.3, 0.8, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
+    ctx.arc(51.4, 3.4, 0.7, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
     ctx.fill();
 
     // 6. Front Fore Flipper (Paddling Wing)
@@ -298,14 +297,17 @@ export class SeaTurtle {
     ctx.moveTo(0, 0);
     ctx.bezierCurveTo(20, 35, 30, 52, 12, 60);
     ctx.bezierCurveTo(-6, 52, -8, 24, 0, 0);
-    ctx.fillStyle = '#2e7d32';
+    const fGrad = ctx.createLinearGradient(0, 0, 14, 58);
+    fGrad.addColorStop(0, '#465c3e');
+    fGrad.addColorStop(1, '#253320');
+    ctx.fillStyle = fGrad;
     ctx.fill();
-    ctx.strokeStyle = '#dce775';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(186, 182, 136, 0.32)';
+    ctx.lineWidth = 1.0;
     ctx.stroke();
 
-    // Mottled reptilian scales on paddling foreflipper
-    ctx.fillStyle = 'rgba(205, 220, 57, 0.45)';
+    // Subtle mottled scales on paddling foreflipper
+    ctx.fillStyle = 'rgba(182, 176, 132, 0.28)';
     const flipperScales = [
       { x: 10, y: 18, r: 2.2 },
       { x: 16, y: 30, r: 2.0 },
@@ -325,8 +327,8 @@ export class SeaTurtle {
     ctx.translate(-30, 16);
     ctx.rotate(0.2 - flipperAngle * 0.3);
     ctx.beginPath();
-    ctx.ellipse(0, 0, 18, 9, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#2e7d32';
+    ctx.ellipse(0, 0, 17, 8.5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#34472e';
     ctx.fill();
     ctx.restore();
 

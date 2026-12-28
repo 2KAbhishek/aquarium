@@ -45,9 +45,15 @@ export class HermitCrab {
     this.vel = new Vector2D(0.4, 0);
   }
 
-  public update(delta: number, w: number, h: number, foods: FoodPellet[]): void {
-    const sandTop = h - 48;
-    this.pos.y = sandTop; // Walk directly on sand floor
+  public update(
+    delta: number,
+    w: number,
+    h: number,
+    foods: FoodPellet[],
+    getSandY?: (x: number) => number
+  ): void {
+    const sandTop = (getSandY ? getSandY(this.pos.x) : h - 62) + 2;
+    this.pos.y = sandTop; // Walk directly on curved sand dune floor
 
     // Check for nearby sunken food on floor
     const groundSeek = seekAndEatGroundFood(
@@ -57,7 +63,7 @@ export class HermitCrab {
       sandTop,
       220,
       14,
-      0.7,
+      0.55,
       () => this.eatFood()
     );
 
@@ -68,20 +74,20 @@ export class HermitCrab {
       // Natural intermittent scuttling
       this.walkTimer -= delta;
       if (this.walkTimer <= 0) {
-        this.isWalking = Math.random() > 0.4;
+        this.isWalking = Math.random() > 0.48;
         if (this.isWalking) {
           this.targetFacing = Math.random() > 0.5 ? 1 : -1;
-          this.vel.x = this.targetFacing * (0.3 + Math.random() * 0.5);
-          this.walkTimer = 2.0 + Math.random() * 3.0;
+          this.vel.x = this.targetFacing * (0.2 + Math.random() * 0.35);
+          this.walkTimer = 2.2 + Math.random() * 3.5;
         } else {
           this.vel.x = 0;
-          this.walkTimer = 1.5 + Math.random() * 2.5;
+          this.walkTimer = 2.0 + Math.random() * 3.5;
         }
       }
     }
 
     // Boundaries
-    const pad = 60;
+    const pad = 68;
     if (this.pos.x < pad) {
       this.pos.x = pad;
       this.targetFacing = 1;
@@ -93,9 +99,9 @@ export class HermitCrab {
     }
 
     if (this.isWalking) {
-      this.pos.x += this.vel.x * delta * 60;
-      this.legPhase += delta * 12.0;
-      this.clawPinch = Math.sin(this.legPhase * 0.5) * 0.3;
+      this.pos.x += this.vel.x * delta * 52;
+      this.legPhase += delta * 10.0;
+      this.clawPinch = Math.sin(this.legPhase * 0.5) * 0.25;
     }
 
     this.facing = this.targetFacing;
@@ -114,7 +120,7 @@ export class HermitCrab {
   }
 
   public drawShadow(ctx: CanvasRenderingContext2D, _tankHeight: number): void {
-    drawGroundShadow(ctx, this.pos.x, this.pos.y, 26 * this.scale, 7 * this.scale, 6);
+    drawGroundShadow(ctx, this.pos.x, this.pos.y, 26 * this.scale, 7 * this.scale, 8);
   }
 
   public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false): void {
@@ -123,37 +129,36 @@ export class HermitCrab {
     ctx.scale(this.facing * this.scale, this.scale);
 
     // 1. Walking Legs
-    ctx.strokeStyle = '#ff6d00';
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = '#b85b2c';
+    ctx.lineWidth = 2.2;
     ctx.lineCap = 'round';
     for (let l = 0; l < 3; l++) {
-      const legWave = Math.sin(this.legPhase + l * 1.5) * 5;
-      const lx = 4 - l * 8;
+      const legWave = Math.sin(this.legPhase + l * 1.5) * 4;
+      const lx = 4 - l * 7;
       ctx.beginPath();
       ctx.moveTo(lx, 0);
-      ctx.lineTo(lx + 8, 8 + legWave);
-      ctx.lineTo(lx + 12, 12);
+      ctx.lineTo(lx + 7, 7 + legWave);
+      ctx.lineTo(lx + 11, 11);
       ctx.stroke();
     }
 
-    // 2. Spiral Conch Shell on Back
+    // 2. Weathered Spiral Conch Shell
     ctx.save();
-    ctx.translate(-10, -8);
+    ctx.translate(-9, -8);
     ctx.beginPath();
-    ctx.ellipse(0, 0, 16, 12, -0.2, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 15, 11, -0.22, 0, Math.PI * 2);
     const shellGrad = ctx.createRadialGradient(-3, -3, 2, 0, 0, 14);
-    shellGrad.addColorStop(0, '#d7ccc8');
-    shellGrad.addColorStop(0.6, '#a1887f');
-    shellGrad.addColorStop(1, '#5d4037');
+    shellGrad.addColorStop(0, '#cfc2b2');
+    shellGrad.addColorStop(0.6, '#9c8672');
+    shellGrad.addColorStop(1, '#544336');
     ctx.fillStyle = shellGrad;
     ctx.fill();
-    ctx.strokeStyle = '#3e2723';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(42, 32, 26, 0.5)';
+    ctx.lineWidth = 1.0;
     ctx.stroke();
 
-    // Spiral swirl line
     ctx.beginPath();
-    ctx.arc(0, 0, 8, 0, Math.PI * 1.4);
+    ctx.arc(0, 0, 7, 0, Math.PI * 1.4);
     ctx.stroke();
     ctx.restore();
 

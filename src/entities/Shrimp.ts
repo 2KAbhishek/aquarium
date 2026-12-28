@@ -45,11 +45,17 @@ export class CoralShrimp {
     this.vel = new Vector2D(0.4, 0);
   }
 
-  public update(delta: number, w: number, h: number, foods: FoodPellet[]): void {
-    const sandTop = h - 48;
+  public update(
+    delta: number,
+    w: number,
+    h: number,
+    foods: FoodPellet[],
+    getSandY?: (x: number) => number
+  ): void {
+    const sandTop = (getSandY ? getSandY(this.pos.x) : h - 62) + 2;
     this.pos.y = sandTop;
 
-    this.antennaPhase += delta * 3.5;
+    this.antennaPhase += delta * 2.8;
 
     // Check for nearby food on sand
     const groundSeek = seekAndEatGroundFood(
@@ -59,7 +65,7 @@ export class CoralShrimp {
       sandTop,
       200,
       14,
-      0.75,
+      0.55,
       () => this.eatFood()
     );
 
@@ -69,20 +75,20 @@ export class CoralShrimp {
     } else {
       this.walkTimer -= delta;
       if (this.walkTimer <= 0) {
-        this.isWalking = Math.random() > 0.35;
+        this.isWalking = Math.random() > 0.42;
         if (this.isWalking) {
           this.targetFacing = Math.random() > 0.5 ? 1 : -1;
-          this.vel.x = this.targetFacing * (0.35 + Math.random() * 0.45);
-          this.walkTimer = 2.0 + Math.random() * 3.0;
+          this.vel.x = this.targetFacing * (0.22 + Math.random() * 0.35);
+          this.walkTimer = 2.2 + Math.random() * 3.5;
         } else {
           this.vel.x = 0;
-          this.walkTimer = 1.8 + Math.random() * 2.5;
+          this.walkTimer = 2.2 + Math.random() * 3.2;
         }
       }
     }
 
     // Boundaries
-    const pad = 60;
+    const pad = 74;
     if (this.pos.x < pad) {
       this.pos.x = pad;
       this.targetFacing = 1;
@@ -94,8 +100,8 @@ export class CoralShrimp {
     }
 
     if (this.isWalking) {
-      this.pos.x += this.vel.x * delta * 60;
-      this.legPhase += delta * 14.0;
+      this.pos.x += this.vel.x * delta * 52;
+      this.legPhase += delta * 12.0;
     }
 
     this.facing = this.targetFacing;
@@ -114,7 +120,7 @@ export class CoralShrimp {
   }
 
   public drawShadow(ctx: CanvasRenderingContext2D, _tankHeight: number): void {
-    drawGroundShadow(ctx, this.pos.x, this.pos.y, 28 * this.scale, 6 * this.scale, 6);
+    drawGroundShadow(ctx, this.pos.x, this.pos.y, 26 * this.scale, 6 * this.scale, 8);
   }
 
   public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false): void {
@@ -122,64 +128,62 @@ export class CoralShrimp {
     ctx.translate(this.pos.x, this.pos.y);
     ctx.scale(this.facing * this.scale, this.scale);
 
-    // 1. Long Sweeping White Antennae
+    // 1. Delicate Translucent Antennae
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(235, 232, 224, 0.52)';
+    ctx.lineWidth = 0.9;
     for (let a = -1; a <= 1; a += 2) {
-      const antennaWave = Math.sin(this.antennaPhase + a) * 12;
+      const antennaWave = Math.sin(this.antennaPhase + a) * 10;
       ctx.beginPath();
-      ctx.moveTo(14, -6);
-      ctx.quadraticCurveTo(35, -28 + antennaWave, 65, -38 + antennaWave * 1.5 + a * 8);
+      ctx.moveTo(12, -5);
+      ctx.quadraticCurveTo(32, -24 + antennaWave, 58, -32 + antennaWave * 1.4 + a * 6);
       ctx.stroke();
     }
     ctx.restore();
 
     // 2. Walking Legs
-    ctx.strokeStyle = '#d50000';
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = '#9e3e36';
+    ctx.lineWidth = 1.5;
     for (let l = 0; l < 4; l++) {
-      const legWave = Math.sin(this.legPhase + l * 1.4) * 4;
+      const legWave = Math.sin(this.legPhase + l * 1.4) * 3.5;
       const lx = 4 - l * 6;
       ctx.beginPath();
       ctx.moveTo(lx, 2);
-      ctx.lineTo(lx + 4, 8 + legWave);
-      ctx.lineTo(lx + 8, 12);
+      ctx.lineTo(lx + 4, 7 + legWave);
+      ctx.lineTo(lx + 7, 11);
       ctx.stroke();
     }
 
-    // 3. Segmented Abdomen Tail (Red & White Candy Cane Bands)
+    // 3. Segmented Abdomen Tail (Natural Russet & Ivory Bands)
     ctx.save();
     const segs = 5;
     for (let s = 0; s < segs; s++) {
-      const sx = -s * 6;
-      const sy = -Math.sin((s / segs) * Math.PI * 0.7) * 4;
+      const sx = -s * 5.8;
+      const sy = -Math.sin((s / segs) * Math.PI * 0.7) * 3.8;
       ctx.beginPath();
-      ctx.ellipse(sx, sy, 4.5, 5.5, 0, 0, Math.PI * 2);
-      ctx.fillStyle = s % 2 === 0 ? '#d50000' : '#ffffff';
+      ctx.ellipse(sx, sy, 4.3, 5.1, 0, 0, Math.PI * 2);
+      ctx.fillStyle = s % 2 === 0 ? '#a84239' : '#e6dfd3';
       ctx.fill();
     }
-    // Tail Fan (uropods)
     ctx.beginPath();
-    ctx.moveTo(-segs * 6, -2);
-    ctx.lineTo(-segs * 6 - 8, -6);
-    ctx.lineTo(-segs * 6 - 10, 0);
-    ctx.lineTo(-segs * 6 - 8, 6);
+    ctx.moveTo(-segs * 5.8, -2);
+    ctx.lineTo(-segs * 5.8 - 8, -5);
+    ctx.lineTo(-segs * 5.8 - 9, 0);
+    ctx.lineTo(-segs * 5.8 - 8, 5);
     ctx.closePath();
-    ctx.fillStyle = '#d50000';
+    ctx.fillStyle = '#a84239';
     ctx.fill();
     ctx.restore();
 
     // 4. Carapace Body
     ctx.beginPath();
-    ctx.ellipse(6, -2, 10, 6, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#d50000';
+    ctx.ellipse(6, -2, 9.5, 5.6, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#a84239';
     ctx.fill();
 
-    // White saddle band across carapace
     ctx.beginPath();
-    ctx.ellipse(6, -2, 4.5, 6, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
+    ctx.ellipse(6, -2, 4.2, 5.6, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#e6dfd3';
     ctx.fill();
 
     // 5. Rostrum & Black Eye

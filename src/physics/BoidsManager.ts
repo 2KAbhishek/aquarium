@@ -16,39 +16,41 @@ export class BoidsManager {
     tankWidth: number,
     tankHeight: number,
     delta: number,
-    anemones?: { rootX: number; rootY: number }[]
+    anemones?: { rootX: number; rootY: number }[],
+    surfaceY: number = 28
   ): void {
     const steer = new Vector2D(0, 0);
 
     // 1. Boundary soft steering
-    const boundarySteer = this.steerBoundaries(fish, tankWidth, tankHeight);
-    steer.add(boundarySteer.mult(2.5));
+    const boundarySteer = this.steerBoundaries(fish, tankWidth, tankHeight, surfaceY);
+    steer.add(boundarySteer.mult(2.4));
 
     // 2. Schooling (Flocking) if this species schools
     if (fish.species.schooling) {
       const flock = this.calculateFlock(fish, allFishes);
-      steer.add(flock.mult(1.4));
+      steer.add(flock.mult(1.35));
     } else {
-      // Non-schooling fish still maintain minimum personal space
-      const separation = this.calculateSeparation(fish, allFishes, 48);
-      steer.add(separation.mult(1.2));
+      // Non-schooling fish maintain generous calm personal space (prevents piling up!)
+      const minPersonal = Math.max(66, fish.species.baseLength * fish.scale * 1.1);
+      const separation = this.calculateSeparation(fish, allFishes, minPersonal);
+      steer.add(separation.mult(1.35));
     }
 
     // 3. Food Attraction
     if (fish.hunger > 15 && foods.length > 0) {
       const foodSteer = this.seekFood(fish, foods);
       if (foodSteer) {
-        steer.add(foodSteer.mult(2.8));
+        steer.add(foodSteer.mult(2.4));
       }
     }
 
     // 4. Clownfish Symbiosis Attraction to Sea Anemones
     if (fish.species.id === 'clownfish' && anemones && anemones.length > 0 && fish.startleTimer <= 0) {
       let closestAnemone: { rootX: number; rootY: number } | null = null;
-      let minADist = 360;
+      let minADist = 320;
 
       for (const a of anemones) {
-        const d = Math.hypot(fish.pos.x - a.rootX, fish.pos.y - (a.rootY - 25));
+        const d = Math.hypot(fish.pos.x - a.rootX, fish.pos.y - (a.rootY - 28));
         if (d < minADist) {
           minADist = d;
           closestAnemone = a;
@@ -56,15 +58,14 @@ export class BoidsManager {
       }
 
       if (closestAnemone) {
-        const targetX = closestAnemone.rootX + Math.sin(fish.age * 0.8) * 25;
-        const targetY = closestAnemone.rootY - 35 + Math.cos(fish.age * 0.6) * 12;
+        const targetX = closestAnemone.rootX + Math.sin(fish.age * 0.7) * 26;
+        const targetY = closestAnemone.rootY - 38 + Math.cos(fish.age * 0.5) * 14;
         const toAnemone = new Vector2D(targetX - fish.pos.x, targetY - fish.pos.y);
         const dist = toAnemone.mag();
-        if (dist > 30) {
-          steer.add(toAnemone.normalize().mult(0.65));
+        if (dist > 34) {
+          steer.add(toAnemone.normalize().mult(0.45));
         } else {
-          // Playful hover near tentacles
-          steer.add(new Vector2D(-toAnemone.y, toAnemone.x).normalize().mult(0.4));
+          steer.add(new Vector2D(-toAnemone.y, toAnemone.x).normalize().mult(0.32));
         }
       }
     }
@@ -72,9 +73,9 @@ export class BoidsManager {
     // 5. Reactions to glass tap ripples
     for (const ripple of ripples) {
       const rDist = Math.hypot(fish.pos.x - ripple.x, fish.pos.y - ripple.y);
-      if (rDist < ripple.radius + 60 && rDist > ripple.radius - 40) {
+      if (rDist < ripple.radius + 55 && rDist > ripple.radius - 35) {
         const fleeAngle = Math.atan2(fish.pos.y - ripple.y, fish.pos.x - ripple.x);
-        const fleeForce = Vector2D.fromAngle(fleeAngle, 5.2 * (1 - fish.personality.bravery * 0.4));
+        const fleeForce = Vector2D.fromAngle(fleeAngle, 4.4 * (1 - fish.personality.bravery * 0.4));
         steer.add(fleeForce);
         fish.startle();
       }
@@ -83,79 +84,83 @@ export class BoidsManager {
     // 6. Cursor Interaction
     if (mousePos) {
       const dMouse = fish.pos.dist(mousePos);
-      const cursorRadius = 135;
+      const cursorRadius = 125;
 
       if (dMouse < cursorRadius) {
-        if (isMouseDown || fish.personality.bravery < 0.4) {
-          const flee = Vector2D.sub(fish.pos, mousePos).normalize().mult(3.8);
+        if (isMouseDown || fish.personality.bravery < 0.38) {
+          const flee = Vector2D.sub(fish.pos, mousePos).normalize().mult(3.2);
           steer.add(flee);
-        } else if (fish.personality.curiosity > 0.6 && dMouse > 45) {
-          const approach = Vector2D.sub(mousePos, fish.pos).normalize().mult(0.7);
+        } else if (fish.personality.curiosity > 0.62 && dMouse > 48) {
+          const approach = Vector2D.sub(mousePos, fish.pos).normalize().mult(0.55);
           steer.add(approach);
         }
       }
     }
 
-    // 7. Natural wandering noise
+    // 7. Gentle preferred depth band nudge (creates natural layered calm composition!)
+    const swimTop = surfaceY + 46;
+    const swimBot = tankHeight - Math.max(96, tankHeight * 0.16);
+    const swimSpan = Math.max(120, swimBot - swimTop);
+    if (fish.species.preferredDepth === 'top' && fish.pos.y > swimTop + swimSpan * 0.42) {
+      steer.y -= 0.22;
+    } else if (fish.species.preferredDepth === 'bottom' && fish.pos.y < swimTop + swimSpan * 0.52) {
+      steer.y += 0.22;
+    } else if (fish.species.preferredDepth === 'middle') {
+      const midY = swimTop + swimSpan * 0.46;
+      if (Math.abs(fish.pos.y - midY) > swimSpan * 0.36) {
+        steer.y += Math.sign(midY - fish.pos.y) * 0.16;
+      }
+    }
+
+    // 8. Natural wandering noise
     const wander = this.calculateWander(fish, delta, tankWidth);
     steer.add(wander);
 
-    // Suppress conflicting forces that would push fish back into the wall while in the boundary buffer
-    const halfLen = (fish.species.baseLength * fish.scale) * 0.6;
-    const boundaryBuffer = Math.max(90, halfLen + 35);
-    if (fish.pos.x < boundaryBuffer && steer.x < 0) {
-      steer.x *= 0.15;
-    } else if (fish.pos.x > tankWidth - boundaryBuffer && steer.x > 0) {
-      steer.x *= 0.15;
-    }
+    // Suppress conflicting forces that push fish back into walls
+    const halfLen = fish.species.baseLength * fish.scale * 0.65;
+    const boundaryBuffer = Math.max(96, halfLen + 40);
+    if (fish.pos.x < boundaryBuffer && steer.x < 0) steer.x *= 0.12;
+    else if (fish.pos.x > tankWidth - boundaryBuffer && steer.x > 0) steer.x *= 0.12;
 
-    // Apply accumulated steering force
     fish.applyForce(steer);
   }
 
-  private static steerBoundaries(fish: Fish, w: number, h: number): Vector2D {
+  private static steerBoundaries(fish: Fish, w: number, h: number, surfaceY: number = 28): Vector2D {
     const steer = new Vector2D(0, 0);
-    // Dynamic boundary padding based on species size so larger fish/sharks turn earlier
-    const halfLen = (fish.species.baseLength * fish.scale) * 0.6;
-    const padX = Math.max(90, halfLen + 35);
-    const padTop = 75;
-    const padBottom = 95;
+    const halfLen = fish.species.baseLength * fish.scale * 0.65;
+    const padX = Math.max(96, halfLen + 42);
+    const padTop = surfaceY + 52;
+    const padBottom = Math.max(112, h * 0.16);
 
-    // Lookahead anticipation based on velocity
-    const lookAheadX = fish.pos.x + fish.vel.x * 12;
-    const lookAheadY = fish.pos.y + fish.vel.y * 12;
+    const lookAheadX = fish.pos.x + fish.vel.x * 16;
+    const lookAheadY = fish.pos.y + fish.vel.y * 16;
 
-    // Left wall avoidance with smooth tangential deflection
     if (lookAheadX < padX) {
       const penetration = Math.max(0, (padX - lookAheadX) / padX);
-      steer.x += (penetration * penetration + penetration) * 2.2;
-      // Deflect vertically along wall instead of dead-stopping
-      const vertBias = fish.pos.y < h * 0.5 ? 0.7 : -0.7;
-      steer.y += (fish.vel.y !== 0 ? Math.sign(fish.vel.y) * 0.6 : vertBias) * penetration;
+      steer.x += (penetration * penetration + penetration) * 2.0;
+      const vertBias = fish.pos.y < h * 0.5 ? 0.55 : -0.55;
+      steer.y += (fish.vel.y !== 0 ? Math.sign(fish.vel.y) * 0.45 : vertBias) * penetration;
     } else if (lookAheadX > w - padX) {
       const penetration = Math.max(0, (lookAheadX - (w - padX)) / padX);
-      steer.x -= (penetration * penetration + penetration) * 2.2;
-      const vertBias = fish.pos.y < h * 0.5 ? 0.7 : -0.7;
-      steer.y += (fish.vel.y !== 0 ? Math.sign(fish.vel.y) * 0.6 : vertBias) * penetration;
+      steer.x -= (penetration * penetration + penetration) * 2.0;
+      const vertBias = fish.pos.y < h * 0.5 ? 0.55 : -0.55;
+      steer.y += (fish.vel.y !== 0 ? Math.sign(fish.vel.y) * 0.45 : vertBias) * penetration;
     }
 
-    // Continuous proximity buffer so force doesn't abruptly vanish the instant vel.x turns positive
     if (fish.pos.x < padX) {
       const prox = (padX - fish.pos.x) / padX;
-      steer.x += (prox * prox + prox) * 1.5;
+      steer.x += (prox * prox + prox) * 1.4;
     } else if (fish.pos.x > w - padX) {
       const prox = (fish.pos.x - (w - padX)) / padX;
-      steer.x -= (prox * prox + prox) * 1.5;
+      steer.x -= (prox * prox + prox) * 1.4;
     }
 
-    // Top surface avoidance (soft descent)
     if (lookAheadY < padTop) {
       const penetration = Math.max(0, (padTop - lookAheadY) / padTop);
-      steer.y += (penetration * penetration + penetration) * 2.0;
+      steer.y += (penetration * penetration + penetration) * 1.9;
     } else if (lookAheadY > h - padBottom) {
-      // Bottom sand avoidance (soft ascent)
       const penetration = Math.max(0, (lookAheadY - (h - padBottom)) / padBottom);
-      steer.y -= (penetration * penetration + penetration) * 2.0;
+      steer.y -= (penetration * penetration + penetration) * 1.9;
     }
 
     return steer;

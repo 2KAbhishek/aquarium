@@ -141,10 +141,12 @@ export class Cuttlefish {
     ctx.save();
     ctx.translate(this.pos.x, this.pos.y);
 
-    const scaleFactorX = Math.abs(this.turnScaleX) < 0.08 ? 0.08 : this.turnScaleX;
-    ctx.scale(scaleFactorX * this.scale, this.scale);
+    const absTurn = Math.abs(this.turnScaleX);
+    const signTurn = this.turnScaleX >= 0 ? 1 : -1;
+    const easedTurn = 0.28 + 0.72 * Math.pow(absTurn, 0.72);
+    ctx.scale(signTurn * easedTurn * this.scale, this.scale);
 
-    // 1. Undulating Mantle Skirt Fin (Top & Bottom)
+    // 1. Undulating Mantle Skirt Fin
     ctx.save();
     for (const side of [-1, 1]) {
       ctx.beginPath();
@@ -152,12 +154,12 @@ export class Cuttlefish {
       const steps = 10;
       for (let s = 0; s <= steps; s++) {
         const x = 10 - s * 4.8;
-        const wave = Math.sin(this.skirtPhase + s * 0.7) * 4.5;
-        const y = side * (15 + Math.sin((s / steps) * Math.PI) * 4 + wave);
+        const wave = Math.sin(this.skirtPhase + s * 0.7) * 3.8;
+        const y = side * (15 + Math.sin((s / steps) * Math.PI) * 3.5 + wave);
         ctx.lineTo(x, y);
       }
-      ctx.strokeStyle = '#00e5ff';
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = 'rgba(130, 198, 208, 0.65)';
+      ctx.lineWidth = 2.0;
       ctx.stroke();
     }
     ctx.restore();
@@ -165,42 +167,43 @@ export class Cuttlefish {
     // 2. Shield Mantle Body
     ctx.beginPath();
     ctx.moveTo(16, 0);
-    ctx.quadraticCurveTo(8, -16, -20, -14);
+    ctx.quadraticCurveTo(8, -15, -20, -13);
     ctx.quadraticCurveTo(-38, -6, -42, 0);
-    ctx.quadraticCurveTo(-38, 6, -20, 14);
-    ctx.quadraticCurveTo(8, 16, 16, 0);
+    ctx.quadraticCurveTo(-38, 6, -20, 13);
+    ctx.quadraticCurveTo(8, 15, 16, 0);
     ctx.closePath();
 
     const mantleGrad = ctx.createLinearGradient(-42, 0, 16, 0);
-    mantleGrad.addColorStop(0, '#4a148c');
-    mantleGrad.addColorStop(0.5, '#7b1fa2');
-    mantleGrad.addColorStop(1, '#ab47bc');
+    mantleGrad.addColorStop(0, '#3e2e3d');
+    mantleGrad.addColorStop(0.5, '#5c4159');
+    mantleGrad.addColorStop(1, '#7a5970');
     ctx.fillStyle = mantleGrad;
     ctx.fill();
 
-    // 3. Chromatophore Ripple Waves (Color-Shifting bands!)
+    // 3. Subtle Chromatophore Ripple Bands
     ctx.save();
+    ctx.clip();
     for (let b = 0; b < 4; b++) {
-      const bx = -32 + b * 11 + Math.sin(this.colorShiftPhase + b) * 3;
+      const bx = -32 + b * 11 + Math.sin(this.colorShiftPhase + b) * 2.5;
       ctx.beginPath();
-      ctx.moveTo(bx, -10);
-      ctx.quadraticCurveTo(bx + 4, 0, bx, 10);
-      const waveHue = (this.colorShiftPhase * 40 + b * 60) % 360;
-      ctx.strokeStyle = `hsla(${waveHue}, 100%, 70%, 0.6)`;
-      ctx.lineWidth = 3.0;
+      ctx.moveTo(bx, -12);
+      ctx.quadraticCurveTo(bx + 4, 0, bx, 12);
+      const pulse = 0.25 + 0.28 * Math.sin(this.colorShiftPhase * 1.4 + b * 1.2);
+      ctx.strokeStyle = b % 2 === 0 ? `rgba(198, 174, 114, ${pulse})` : `rgba(110, 178, 188, ${pulse})`;
+      ctx.lineWidth = 2.8;
       ctx.stroke();
     }
     ctx.restore();
 
     // 4. Expressive Head & Arms
     ctx.beginPath();
-    ctx.moveTo(14, -8);
-    ctx.quadraticCurveTo(24, -10, 36, -2);
-    ctx.lineTo(38, 0);
-    ctx.lineTo(36, 2);
-    ctx.quadraticCurveTo(24, 10, 14, 8);
+    ctx.moveTo(14, -7.5);
+    ctx.quadraticCurveTo(24, -9, 34, -2);
+    ctx.lineTo(36, 0);
+    ctx.lineTo(34, 2);
+    ctx.quadraticCurveTo(24, 9, 14, 7.5);
     ctx.closePath();
-    ctx.fillStyle = '#6a1b9a';
+    ctx.fillStyle = '#4e374b';
     ctx.fill();
 
     // 5. Large Eye with W-shaped Pupil

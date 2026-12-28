@@ -194,28 +194,28 @@ export class Jellyfish {
     }
     ctx.closePath();
 
-    const bellGrad = ctx.createRadialGradient(0, -bellHeight * 0.5, 2, 0, -bellHeight * 0.5, bellRadius);
+    const bellGrad = ctx.createRadialGradient(0, -bellHeight * 0.55, 2, 0, -bellHeight * 0.45, bellRadius);
     if (isBioluminescent) {
-      bellGrad.addColorStop(0, 'rgba(234, 128, 252, 0.7)');
-      bellGrad.addColorStop(0.7, 'rgba(128, 216, 255, 0.45)');
-      bellGrad.addColorStop(1, 'rgba(224, 64, 251, 0.15)');
+      bellGrad.addColorStop(0, 'rgba(180, 232, 248, 0.52)');
+      bellGrad.addColorStop(0.65, 'rgba(120, 198, 232, 0.28)');
+      bellGrad.addColorStop(1, 'rgba(95, 165, 215, 0.08)');
     } else {
-      bellGrad.addColorStop(0, 'rgba(255, 255, 255, 0.65)');
-      bellGrad.addColorStop(0.7, 'rgba(179, 229, 252, 0.4)');
-      bellGrad.addColorStop(1, 'rgba(200, 230, 255, 0.15)');
+      bellGrad.addColorStop(0, 'rgba(235, 248, 255, 0.46)');
+      bellGrad.addColorStop(0.65, 'rgba(195, 226, 240, 0.22)');
+      bellGrad.addColorStop(1, 'rgba(180, 218, 238, 0.07)');
     }
 
     ctx.fillStyle = bellGrad;
     ctx.fill();
 
-    // Luminescent rim edge
-    ctx.strokeStyle = isBioluminescent ? '#e040fb' : 'rgba(255, 255, 255, 0.65)';
-    ctx.lineWidth = 1.5;
+    // Delicate translucent bell rim
+    ctx.strokeStyle = isBioluminescent ? 'rgba(155, 228, 248, 0.55)' : 'rgba(235, 248, 255, 0.42)';
+    ctx.lineWidth = 1.1;
     ctx.stroke();
 
     // 2. Delicate Radial Canals
-    ctx.strokeStyle = isBioluminescent ? 'rgba(234, 128, 252, 0.4)' : 'rgba(255, 255, 255, 0.3)';
-    ctx.lineWidth = 1.0;
+    ctx.strokeStyle = isBioluminescent ? 'rgba(170, 230, 250, 0.24)' : 'rgba(255, 255, 255, 0.18)';
+    ctx.lineWidth = 0.85;
     for (let c = 0; c < 8; c++) {
       const cAngle = (c / 8) * Math.PI - Math.PI;
       ctx.beginPath();
@@ -230,60 +230,65 @@ export class Jellyfish {
     }
 
     // 3. Central Frilly Oral Arms
-    const armWave = Math.sin(this.pulsePhase * 1.2) * 4;
+    const armWave = Math.sin(this.pulsePhase * 1.1) * 4;
     for (let arm = 0; arm < 4; arm++) {
       const armSign = arm % 2 === 0 ? 1 : -1;
       const armDepth = arm < 2 ? 1 : 0.75;
       ctx.beginPath();
-      ctx.moveTo(armSign * (arm * 2.2), -bellHeight * 0.25);
+      ctx.moveTo(armSign * (arm * 2.1), -bellHeight * 0.22);
       ctx.bezierCurveTo(
-        armSign * 7 + armWave, bellHeight * 0.35,
+        armSign * 6 + armWave, bellHeight * 0.35,
         armSign * 3 - armWave, bellHeight * 0.8,
-        armSign * (5 + arm * 2), bellHeight * 1.25 * armDepth
+        armSign * (4.5 + arm * 1.8), bellHeight * 1.25 * armDepth
       );
-      ctx.strokeStyle = isBioluminescent ? 'rgba(234, 128, 252, 0.65)' : 'rgba(255, 230, 245, 0.55)';
-      ctx.lineWidth = 2.2 * this.scale;
+      ctx.strokeStyle = isBioluminescent ? 'rgba(178, 218, 242, 0.44)' : 'rgba(235, 224, 236, 0.36)';
+      ctx.lineWidth = 2.0 * this.scale;
+      ctx.lineCap = 'round';
       ctx.stroke();
     }
 
-    // 4. Four Horseshoe Gonads
-    const gRadius = 6.5 * this.scale;
-    const gDist = 11 * this.scale;
+    // 4. Four Subtle Horseshoe Gonads
+    const gRadius = 5.5 * this.scale;
+    const gDist = 10 * this.scale;
     for (let a = 0; a < 4; a++) {
       const angle = (a * Math.PI) / 2 + Math.PI / 4;
       const gx = Math.cos(angle) * gDist;
-      const gy = Math.sin(angle) * gDist - bellHeight * 0.4;
+      const gy = Math.sin(angle) * gDist - bellHeight * 0.42;
 
       ctx.beginPath();
       ctx.arc(gx, gy, gRadius, angle, angle + Math.PI * 1.5);
-      ctx.strokeStyle = isBioluminescent ? '#ea80fc' : 'rgba(234, 128, 252, 0.8)';
-      ctx.lineWidth = 2.2 * this.scale;
+      ctx.strokeStyle = isBioluminescent ? 'rgba(195, 178, 235, 0.62)' : 'rgba(220, 198, 225, 0.48)';
+      ctx.lineWidth = 1.8 * this.scale;
       ctx.stroke();
     }
 
-    // 5. Selection Ring
     if (isSelected) {
       drawSelectionReticle(ctx, 0, -bellHeight * 0.4, bellRadius + 14);
     }
 
-    // 6. Floating Heart
     if (this.heartTimer > 0) {
       drawFloatingHeart(ctx, 0, -bellHeight * 0.85, this.heartTimer, this.scale);
     }
 
     ctx.restore();
 
-    // 7. Draw world-space tentacles
+    // 7. Smooth quadratic wispy world-space tentacles
     ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = isBioluminescent ? 'rgba(162, 226, 248, 0.34)' : 'rgba(225, 242, 250, 0.28)';
+    ctx.lineWidth = 0.9 * this.scale;
     for (const tentacle of this.tentacles) {
+      const pts = tentacle.points;
+      if (pts.length < 2) continue;
       ctx.beginPath();
-      ctx.moveTo(tentacle.points[0].x, tentacle.points[0].y);
-      for (let s = 1; s < tentacle.points.length; s++) {
-        const pt = tentacle.points[s];
-        ctx.lineTo(pt.x, pt.y);
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let s = 1; s < pts.length - 1; s++) {
+        const mx = (pts[s].x + pts[s + 1].x) * 0.5;
+        const my = (pts[s].y + pts[s + 1].y) * 0.5;
+        ctx.quadraticCurveTo(pts[s].x, pts[s].y, mx, my);
       }
-      ctx.strokeStyle = isBioluminescent ? 'rgba(224, 64, 251, 0.5)' : 'rgba(200, 230, 255, 0.45)';
-      ctx.lineWidth = 1.2 * this.scale;
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last.x, last.y);
       ctx.stroke();
     }
     ctx.restore();

@@ -153,113 +153,86 @@ export class EagleRay {
     const effectivePitch = this.pitch * (this.targetFacing >= 0 ? 1 : -1);
     ctx.rotate(effectivePitch);
 
-    const scaleFactorX = Math.abs(this.turnScaleX) < 0.08 ? 0.08 : this.turnScaleX;
-    ctx.scale(scaleFactorX * this.scale, this.scale);
+    const absTurn = Math.abs(this.turnScaleX);
+    const signTurn = this.turnScaleX >= 0 ? 1 : -1;
+    const easedTurn = 0.28 + 0.72 * Math.pow(absTurn, 0.72);
+    ctx.scale(signTurn * easedTurn * this.scale, this.scale);
 
-    const wingWave = Math.sin(this.wingPhase) * 14;
+    const wingWave = Math.sin(this.wingPhase) * 12;
 
-    // 1. Pelvic Fins (flanking tail base)
+    // 1. Pelvic Fins
     for (const side of [-1, 1]) {
       ctx.beginPath();
-      ctx.ellipse(-42, side * 10, 10, 5, side * 0.25, 0, Math.PI * 2);
-      ctx.fillStyle = '#0d1b54';
+      ctx.ellipse(-42, side * 9, 9, 4.5, side * 0.25, 0, Math.PI * 2);
+      ctx.fillStyle = '#1f2f40';
       ctx.fill();
     }
 
-    // 2. Long Slender Whip Tail with Base Finlet & Barb
+    // 2. Long Slender Whip Tail
     ctx.beginPath();
-    ctx.moveTo(-45, 0);
-    ctx.quadraticCurveTo(-90, Math.sin(this.wingPhase * 0.7) * 8, -135, Math.cos(this.wingPhase * 0.7) * 12);
-    ctx.strokeStyle = '#050a15';
-    ctx.lineWidth = 1.8;
+    ctx.moveTo(-44, 0);
+    ctx.quadraticCurveTo(-88, Math.sin(this.wingPhase * 0.7) * 7, -128, Math.cos(this.wingPhase * 0.7) * 10);
+    ctx.strokeStyle = 'rgba(22, 34, 46, 0.8)';
+    ctx.lineWidth = 1.5;
     ctx.stroke();
 
     // Small dorsal finlet at tail base
     ctx.beginPath();
     ctx.moveTo(-45, 0);
-    ctx.lineTo(-49, -6);
+    ctx.lineTo(-49, -5);
     ctx.lineTo(-52, 0);
     ctx.closePath();
-    ctx.fillStyle = '#1a237e';
+    ctx.fillStyle = '#283d52';
     ctx.fill();
 
-    // Venomous barb
+    // 3. Sculpted Diamond Body & Pectoral Wings
     ctx.beginPath();
-    ctx.moveTo(-53, 0);
-    ctx.lineTo(-61, -3);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
-    ctx.lineWidth = 1.0;
-    ctx.stroke();
-
-    // 3. Diamond Body & Pectoral Wings
-    ctx.beginPath();
-    // Protruding Duckbill Rostrum
-    ctx.moveTo(56, 0);
-    ctx.quadraticCurveTo(46, -14, 28, -18);
-    // Upper Wing Tip
-    ctx.quadraticCurveTo(10, -26 + wingWave * 0.6, -10, -46 + wingWave);
-    // Trailing Wing Edge to Pelvic Fin
-    ctx.quadraticCurveTo(-26, -18 + wingWave * 0.3, -45, 0);
-    // Lower Wing Tip
-    ctx.quadraticCurveTo(-26, 18 - wingWave * 0.3, -10, 46 - wingWave);
-    // Leading Wing Edge to Rostrum
-    ctx.quadraticCurveTo(10, 26 - wingWave * 0.6, 28, 18);
-    ctx.quadraticCurveTo(46, 14, 56, 0);
+    ctx.moveTo(54, 0);
+    ctx.quadraticCurveTo(44, -12, 26, -16);
+    ctx.quadraticCurveTo(8, -24 + wingWave * 0.6, -10, -44 + wingWave);
+    ctx.quadraticCurveTo(-25, -18 + wingWave * 0.3, -44, 0);
+    ctx.quadraticCurveTo(-25, 18 - wingWave * 0.3, -10, 44 - wingWave);
+    ctx.quadraticCurveTo(8, 24 - wingWave * 0.6, 26, 16);
+    ctx.quadraticCurveTo(44, 12, 54, 0);
     ctx.closePath();
 
-    const rayGrad = ctx.createRadialGradient(4, 0, 8, 0, 0, 52);
-    rayGrad.addColorStop(0, '#1a237e');
-    rayGrad.addColorStop(0.65, '#0d1b54');
-    rayGrad.addColorStop(1, '#050c26');
+    const rayGrad = ctx.createRadialGradient(4, -6, 6, 0, 0, 52);
+    rayGrad.addColorStop(0, '#3a5369');
+    rayGrad.addColorStop(0.55, '#243647');
+    rayGrad.addColorStop(1, '#14202c');
 
     ctx.fillStyle = rayGrad;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(220, 238, 248, 0.16)';
+    ctx.lineWidth = 1.0;
     ctx.stroke();
 
-    // 4. Signature Ocellated White Spots
-    ctx.fillStyle = '#ffffff';
-    ctx.globalAlpha = 0.88;
+    // 4. Pearl-White Ocellated Spots
+    ctx.fillStyle = 'rgba(224, 232, 236, 0.72)';
     const spotOffsets = [
-      { x: -5, y: -16, r: 2.3 }, { x: -14, y: -26, r: 2.1 }, { x: -22, y: -12, r: 2.4 },
-      { x: 6, y: -11, r: 2.0 }, { x: -8, y: 0, r: 2.5 }, { x: -26, y: 0, r: 2.2 },
-      { x: 6, y: 11, r: 2.0 }, { x: -5, y: 16, r: 2.3 }, { x: -14, y: 26, r: 2.1 }, { x: -22, y: 12, r: 2.4 },
-      { x: -32, y: -6, r: 1.8 }, { x: -32, y: 6, r: 1.8 }, { x: -18, y: -34, r: 1.7 }, { x: -18, y: 34, r: 1.7 }
+      { x: -5, y: -15, r: 2.0 }, { x: -14, y: -25, r: 1.9 }, { x: -22, y: -11, r: 2.1 },
+      { x: 6, y: -10, r: 1.8 }, { x: -8, y: 0, r: 2.2 }, { x: -26, y: 0, r: 1.9 },
+      { x: 6, y: 10, r: 1.8 }, { x: -5, y: 15, r: 2.0 }, { x: -14, y: 25, r: 1.9 }, { x: -22, y: 11, r: 2.1 },
+      { x: -31, y: -5, r: 1.5 }, { x: -31, y: 5, r: 1.5 }, { x: -18, y: -32, r: 1.4 }, { x: -18, y: 32, r: 1.4 }
     ];
     for (const sp of spotOffsets) {
       ctx.beginPath();
       ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
       ctx.fill();
-      // Concentric inner ring
-      ctx.beginPath();
-      ctx.arc(sp.x, sp.y, sp.r * 0.45, 0, Math.PI * 2);
-      ctx.fillStyle = '#0d1b54';
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
     }
-    ctx.globalAlpha = 1.0;
 
-    // 5. Cranial Ridge, Lateral Eyes & Pale Spiracles
+    // 5. Natural Subtle Eyes
     for (const side of [-1, 1]) {
-      // Golden eye with black pupil
-      const eyeX = 38;
-      const eyeY = side * 10;
+      const eyeX = 36;
+      const eyeY = side * 9;
       ctx.beginPath();
-      ctx.arc(eyeX, eyeY, 2.6, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffd54f';
+      ctx.arc(eyeX, eyeY, 2.0, 0, Math.PI * 2);
+      ctx.fillStyle = '#0d141b';
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(eyeX, eyeY, 1.4, 0, Math.PI * 2);
-      ctx.fillStyle = '#050a15';
+      ctx.arc(eyeX - 0.5, eyeY - 0.5, 0.65, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
       ctx.fill();
-
-      // Pale spiracle crescent slit right behind the eye
-      ctx.beginPath();
-      ctx.arc(eyeX - 4, eyeY, 2.0, side * 0.2, side * 0.2 + Math.PI);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
-      ctx.lineWidth = 1.1;
-      ctx.stroke();
     }
 
     // Selection ring

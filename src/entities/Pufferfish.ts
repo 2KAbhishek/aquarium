@@ -163,110 +163,105 @@ export class Pufferfish {
     ctx.save();
     ctx.translate(this.pos.x, this.pos.y);
 
-    const scaleFactorX = Math.abs(this.turnScaleX) < 0.08 ? 0.08 : this.turnScaleX;
-    ctx.scale(scaleFactorX * this.scale, this.scale);
+    const absTurn = Math.abs(this.turnScaleX);
+    const signTurn = this.turnScaleX >= 0 ? 1 : -1;
+    const easedTurn = 0.28 + 0.72 * Math.pow(absTurn, 0.72);
+    ctx.scale(signTurn * easedTurn * this.scale, this.scale);
 
     const p = this.puffAmount;
-    const bodyW = 34 + p * 16;
-    const bodyH = 20 + p * 30;
+    const bodyW = 30 + p * 16;
+    const bodyH = 18 + p * 26;
 
     // 1. Fluttering Tiny Tail & Posterior Finlets
     ctx.save();
     ctx.translate(-bodyW * 0.85, 0);
-    const tailWiggle = Math.sin(this.finPhase) * 0.35;
+    const tailWiggle = Math.sin(this.finPhase) * 0.3;
     ctx.rotate(tailWiggle);
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(-12, -8, -18, -4);
-    ctx.quadraticCurveTo(-14, 0, -18, 4);
-    ctx.quadraticCurveTo(-12, 8, 0, 0);
-    ctx.fillStyle = '#ffcc80';
+    ctx.quadraticCurveTo(-11, -7, -16, -3);
+    ctx.quadraticCurveTo(-12, 0, -16, 3);
+    ctx.quadraticCurveTo(-11, 7, 0, 0);
+    ctx.fillStyle = 'rgba(218, 200, 165, 0.72)';
     ctx.fill();
     ctx.restore();
 
-    // Small posterior dorsal and anal fins
-    const finWave = Math.sin(this.finPhase * 1.4) * 0.3;
+    const finWave = Math.sin(this.finPhase * 1.4) * 0.28;
     ctx.save();
-    ctx.translate(-bodyW * 0.65, -bodyH * 0.65);
+    ctx.translate(-bodyW * 0.62, -bodyH * 0.62);
     ctx.rotate(-0.35 + finWave);
     ctx.beginPath();
-    ctx.ellipse(0, 0, 8, 5, -0.4, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 204, 128, 0.8)';
+    ctx.ellipse(0, 0, 7, 4.2, -0.4, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(218, 200, 165, 0.55)';
     ctx.fill();
     ctx.restore();
 
     ctx.save();
-    ctx.translate(-bodyW * 0.65, bodyH * 0.65);
+    ctx.translate(-bodyW * 0.62, bodyH * 0.62);
     ctx.rotate(0.35 - finWave);
     ctx.beginPath();
-    ctx.ellipse(0, 0, 8, 5, 0.4, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 204, 128, 0.8)';
+    ctx.ellipse(0, 0, 7, 4.2, 0.4, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(218, 200, 165, 0.55)';
     ctx.fill();
     ctx.restore();
 
-    // 2. Main Pufferfish Body (Transforms from oval into round ball)
+    // 2. Main Pufferfish Body (natural sandy mottled cream & olive-brown)
     ctx.beginPath();
     ctx.ellipse(0, 0, bodyW, bodyH, 0, 0, Math.PI * 2);
 
-    const puffGrad = ctx.createRadialGradient(-4, -6, 2, 0, 0, bodyH);
-    puffGrad.addColorStop(0, '#fff8e1');
-    puffGrad.addColorStop(0.5, '#ffe082');
-    puffGrad.addColorStop(1, '#a1887f');
+    const puffGrad = ctx.createRadialGradient(-4, -8, 2, 0, 0, bodyW * 1.05);
+    puffGrad.addColorStop(0, '#dbd0b8');
+    puffGrad.addColorStop(0.55, '#b8a484');
+    puffGrad.addColorStop(1, '#6e5e48');
     ctx.fillStyle = puffGrad;
     ctx.fill();
-    ctx.strokeStyle = '#5d4037';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(56, 46, 36, 0.35)';
+    ctx.lineWidth = 1.0;
     ctx.stroke();
 
-    // 3. Spines (Flat when resting, erect radiating needles when puffed!)
-    ctx.strokeStyle = '#3e2723';
-    ctx.lineWidth = 1.8;
-    const spineCount = 20;
-    for (let s = 0; s < spineCount; s++) {
-      const angle = (s / spineCount) * Math.PI * 2;
-      const sx = Math.cos(angle) * bodyW;
-      const sy = Math.sin(angle) * bodyH;
-      const spineLen = Math.max(3, p * 12);
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(sx + Math.cos(angle) * spineLen, sy + Math.sin(angle) * spineLen);
-      ctx.stroke();
-
-      // Sharp white tip on erect spines
-      if (p > 0.2) {
+    // 3. Soft Spines (erect only when puffed!)
+    if (p > 0.05) {
+      ctx.strokeStyle = 'rgba(72, 60, 48, 0.72)';
+      ctx.lineWidth = 1.4;
+      const spineCount = 18;
+      for (let s = 0; s < spineCount; s++) {
+        const angle = (s / spineCount) * Math.PI * 2;
+        const sx = Math.cos(angle) * bodyW * 0.96;
+        const sy = Math.sin(angle) * bodyH * 0.96;
+        const spineLen = p * 11;
         ctx.beginPath();
-        ctx.arc(sx + Math.cos(angle) * spineLen, sy + Math.sin(angle) * spineLen, 0.9, 0, Math.PI * 2);
-        ctx.fillStyle = '#ffffff';
-        ctx.fill();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + Math.cos(angle) * spineLen, sy + Math.sin(angle) * spineLen);
+        ctx.stroke();
       }
     }
 
-    // 4. Characteristic Dark Freckle Spots
-    ctx.fillStyle = '#4e342e';
+    // 4. Subtle Mottled Freckles
+    ctx.fillStyle = 'rgba(66, 52, 38, 0.52)';
     const spotCoords = [
-      { x: -14, y: -6 }, { x: -8, y: 8 }, { x: -2, y: -12 },
-      { x: 8, y: 4 }, { x: 14, y: -8 }, { x: -18, y: 2 }
+      { x: -13, y: -5, r: 2.6 }, { x: -7, y: 5, r: 2.1 }, { x: -1, y: -9, r: 2.8 },
+      { x: 7, y: 2, r: 2.0 }, { x: 12, y: -7, r: 2.2 }, { x: -16, y: 2, r: 2.3 }
     ];
     for (const sp of spotCoords) {
       ctx.beginPath();
-      ctx.arc(sp.x * (1 + p * 0.4), sp.y * (1 + p * 0.4), 2.5, 0, Math.PI * 2);
+      ctx.ellipse(sp.x * (1 + p * 0.38), sp.y * (1 + p * 0.38), sp.r * 1.15, sp.r * 0.85, 0.3, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // 5. Large Puppy-Dog Eyes
-    const eyeX = bodyW * 0.45;
-    const eyeY = -bodyH * 0.25;
+    // 5. Soft Natural Eye
+    const eyeX = bodyW * 0.48;
+    const eyeY = -bodyH * 0.22;
     ctx.beginPath();
-    ctx.arc(eyeX, eyeY, 5.0, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
+    ctx.arc(eyeX, eyeY, 3.8, 0, Math.PI * 2);
+    ctx.fillStyle = '#c4a86e';
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(eyeX + 0.5, eyeY, 3.2, 0, Math.PI * 2);
-    ctx.fillStyle = '#080808';
+    ctx.arc(eyeX + 0.3, eyeY, 2.4, 0, Math.PI * 2);
+    ctx.fillStyle = '#0f1215';
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(eyeX - 1.2, eyeY - 1.2, 1.2, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
+    ctx.arc(eyeX - 0.9, eyeY - 1.0, 0.9, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
     ctx.fill();
 
     // 6. Cute Beak Mouth

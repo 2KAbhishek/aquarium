@@ -12,19 +12,19 @@ export class Fish {
   public vel: Vector2D;
   public acc: Vector2D;
 
-  public facing: number = 1; // 1 = right, -1 = left
+  public facing: number = 1;
   public targetFacing: number = 1;
-  public turnScaleX: number = 1; // Smooth 3D turning transition (-1 to 1)
-  public pitch: number = 0; // Clamped vertical banking angle (-0.4 to 0.4 rad)
+  public turnScaleX: number = 1;
+  public pitch: number = 0;
 
   public speed: number = 0;
   public maxSpeed: number;
-  public maxForce: number = 0.22;
+  public maxForce: number = 0.16;
 
   public spine: FishSpine;
   public scale: number = 1.0;
-  public depthLayer: number = 1; // 0: back, 1: mid, 2: front
-  public turnLockTimer: number = 0; // Commits to active 3D turns (eliminates direction flipping)
+  public depthLayer: number = 1; // 0: far back, 1: mid, 2: front
+  public turnLockTimer: number = 0;
 
   // Biological & personality states
   public hunger: number = 85;
@@ -35,8 +35,8 @@ export class Fish {
   // Burst-and-Coast (Kick-and-Glide) swimming state
   public isKicking: boolean = false;
   public kickCycleTimer: number = Math.random() * 2;
-  public kickDuration: number = 0.8;
-  public glideDuration: number = 1.6;
+  public kickDuration: number = 0.7;
+  public glideDuration: number = 1.9;
 
   // Animation clocks
   public swimPhase: number = Math.random() * 10;
@@ -61,7 +61,7 @@ export class Fish {
     this.id = options?.id || 'fish_' + Math.random().toString(36).substring(2, 9);
     this.species = species;
     this.name = options?.name || this.generateName(species.name);
-    this.scale = options?.scale || 0.9 + Math.random() * 0.25;
+    this.scale = options?.scale || 0.9 + Math.random() * 0.22;
     this.depthLayer = options?.depthLayer !== undefined ? options.depthLayer : 1;
 
     this.pos = new Vector2D(x, y);
@@ -70,9 +70,9 @@ export class Fish {
     this.targetFacing = initialDir;
     this.turnScaleX = initialDir;
 
-    this.maxSpeed = species.swimSpeed.max * (0.9 + Math.random() * 0.2);
-    this.speed = species.swimSpeed.min + Math.random() * 0.4;
-    this.vel = new Vector2D(this.facing * this.speed, (Math.random() - 0.5) * 0.3);
+    this.maxSpeed = species.swimSpeed.max * (0.88 + Math.random() * 0.22);
+    this.speed = species.swimSpeed.min + Math.random() * 0.25;
+    this.vel = new Vector2D(this.facing * this.speed, (Math.random() - 0.5) * 0.2);
     this.acc = new Vector2D(0, 0);
 
     this.personality = {
@@ -88,12 +88,12 @@ export class Fish {
   }
 
   private generateName(speciesName: string): string {
-    const cuteNames = [
-      'Bubbles', 'Finley', 'Coral', 'Nemo', 'Sunny', 'Splash', 'Ziggy', 'Marlin',
-      'Pebble', 'Gill', 'Sparky', 'Echo', 'Tango', 'Marina', 'Rio', 'Pip', 'Velvet',
-      'Zephyr', 'Bluey', 'Amber', 'Pearl', 'Onyx', 'Cosmo', 'Cleo', 'Sprite', 'Gill'
+    const names = [
+      'Finn', 'Maris', 'Coral', 'Nori', 'Sol', 'Kai', 'Sora', 'Mina',
+      'Luma', 'Indigo', 'Reef', 'Echo', 'Drift', 'Marina', 'Rio', 'Pip',
+      'Velvet', 'Zephyr', 'Azure', 'Amber', 'Pearl', 'Onyx', 'Cleo', 'Breeze'
     ];
-    const pick = cuteNames[Math.floor(Math.random() * cuteNames.length)];
+    const pick = names[Math.floor(Math.random() * names.length)];
     return `${pick} (${speciesName.split(' ')[0]})`;
   }
 
@@ -107,31 +107,31 @@ export class Fish {
 
       switch (this.species.bodyShape) {
         case 'disc':
-          w = Math.sin(p * Math.PI) * (maxHalfHeight * 2.1);
+          w = Math.pow(Math.sin(Math.pow(p, 0.85) * Math.PI), 0.78) * (maxHalfHeight * 1.95);
           break;
         case 'slender':
-          w = Math.sin(p * Math.PI * 0.88 + 0.12) * (maxHalfHeight * 1.8);
+          w = Math.sin(p * Math.PI * 0.9 + 0.08) * (maxHalfHeight * 1.65);
           break;
         case 'flowing':
-          w = Math.pow(1 - p, 0.65) * (maxHalfHeight * 2.0);
+          w = Math.pow(1 - p, 0.7) * Math.sin(Math.min(1, p * 4.2) * Math.PI * 0.5) * (maxHalfHeight * 1.95);
           break;
         case 'shark':
-          if (p < 0.3) w = Math.sin((p / 0.3) * (Math.PI / 2)) * maxHalfHeight * 1.8;
-          else w = Math.cos(((p - 0.3) / 0.7) * (Math.PI / 2)) * maxHalfHeight * 1.8;
+          if (p < 0.28) w = Math.sin((p / 0.28) * (Math.PI / 2)) * maxHalfHeight * 1.75;
+          else w = Math.pow(Math.cos(((p - 0.28) / 0.72) * (Math.PI / 2)), 0.82) * maxHalfHeight * 1.75;
           break;
         case 'spiny':
-          w = Math.sin(p * Math.PI * 0.9 + 0.1) * (maxHalfHeight * 1.9);
+          w = Math.sin(p * Math.PI * 0.92 + 0.08) * (maxHalfHeight * 1.75);
           break;
         case 'oval':
         default:
-          if (p < 0.28) {
-            w = (p / 0.28) * maxHalfHeight * 1.85;
+          if (p < 0.3) {
+            w = Math.sin((p / 0.3) * (Math.PI / 2)) * maxHalfHeight * 1.85;
           } else {
-            w = Math.sin((0.28 + (p - 0.28) * 0.72 / 0.72) * Math.PI) * maxHalfHeight * 2.0;
+            w = Math.pow(Math.cos(((p - 0.3) / 0.7) * (Math.PI / 2)), 0.76) * maxHalfHeight * 1.85;
           }
           break;
       }
-      widths.push(Math.max(2.5, w));
+      widths.push(Math.max(2.0, w));
     }
     return widths;
   }
@@ -140,9 +140,9 @@ export class Fish {
     this.acc.add(force);
   }
 
-  public update(delta: number, w?: number, h?: number): void {
+  public update(delta: number, w?: number, h?: number, paceMultiplier: number = 0.85, surfaceY: number = 30): void {
     this.age += delta;
-    this.hunger = Math.max(0, this.hunger - delta * 0.28);
+    this.hunger = Math.max(0, this.hunger - delta * 0.2);
 
     if (this.startleTimer > 0) {
       this.startleTimer -= delta;
@@ -150,85 +150,82 @@ export class Fish {
         this.mood = this.hunger < 30 ? 'hungry' : 'happy';
       }
     }
-    if (this.heartTimer > 0) {
-      this.heartTimer -= delta;
-    }
-    if (this.mouthOpen > 0) {
-      this.mouthOpen = Math.max(0, this.mouthOpen - delta * 4);
-    }
-    if (this.turnLockTimer > 0) {
-      this.turnLockTimer -= delta;
-    }
+    if (this.heartTimer > 0) this.heartTimer -= delta;
+    if (this.mouthOpen > 0) this.mouthOpen = Math.max(0, this.mouthOpen - delta * 4);
+    if (this.turnLockTimer > 0) this.turnLockTimer -= delta;
 
-    // Burst-and-Coast (Kick-and-Glide) cycle
-    this.kickCycleTimer += delta;
+    // Gentle Burst-and-Coast cycle
+    this.kickCycleTimer += delta * paceMultiplier;
     const totalCycle = this.kickDuration + this.glideDuration;
     if (this.kickCycleTimer >= totalCycle) {
       this.kickCycleTimer = 0;
       this.isKicking = true;
-      this.kickDuration = 0.6 + Math.random() * 0.5;
-      this.glideDuration = 1.4 + Math.random() * 1.4;
+      this.kickDuration = 0.55 + Math.random() * 0.45;
+      this.glideDuration = 1.6 + Math.random() * 1.8;
     } else {
       this.isKicking = this.kickCycleTimer < this.kickDuration;
     }
 
-    // Physics integration with fluid damping (prevents erratic twitching)
-    this.vel.add(this.acc);
+    const pace = Math.max(0.3, paceMultiplier);
+    this.vel.add(this.acc.clone().mult(pace * 0.72));
 
-    const currentMax = this.startleTimer > 0 ? this.species.swimSpeed.burst : this.maxSpeed;
+    const currentMax = (this.startleTimer > 0 ? this.species.swimSpeed.burst : this.maxSpeed) * pace;
     this.vel.limit(currentMax);
-    this.vel.mult(0.985); // Gentle water drag
+    this.vel.mult(0.986);
 
-    const minSpeed = this.species.swimSpeed.min * (this.isKicking ? 1.0 : 0.6);
+    const minSpeed = this.species.swimSpeed.min * (this.isKicking ? 0.95 : 0.58) * pace;
     if (this.vel.magSq() < minSpeed * minSpeed) {
       this.vel.setMag(minSpeed);
     }
 
-    this.pos.add(this.vel);
+    // Frame-rate independent position advance
+    const step = delta * 56;
+    this.pos.x += this.vel.x * step;
+    this.pos.y += this.vel.y * step;
     this.acc.set(0, 0);
 
-    // Hard boundary clamping & smooth wall deflection (prevents shaking or poking outside viewport)
+    // Smooth boundary margins (keeps fish visibly below the water surface!)
     if (w && h) {
-      const halfLen = (this.species.baseLength * this.scale) * 0.42;
-      const minX = Math.max(35, halfLen + 10);
+      const halfLen = this.species.baseLength * this.scale * 0.48;
+      const minX = Math.max(36, halfLen + 14);
       const maxX = w - minX;
-      const minY = 65;
-      const maxY = h - 75;
+      const minY = surfaceY + 26 + (this.species.baseLength * this.scale * this.species.aspectRatio * 0.5);
+      const maxY = h - Math.max(82, h * 0.14);
 
       if (this.pos.x < minX) {
         this.pos.x = minX;
-        if (this.vel.x < 0) this.vel.x = Math.max(0.45, Math.abs(this.vel.x) * 0.65);
+        if (this.vel.x < 0) this.vel.x = Math.max(0.32 * pace, Math.abs(this.vel.x) * 0.65);
         this.targetFacing = 1;
-        this.turnLockTimer = 0.75; // Lock turn away from left wall
+        this.turnLockTimer = 0.9;
       } else if (this.pos.x > maxX) {
         this.pos.x = maxX;
-        if (this.vel.x > 0) this.vel.x = -Math.max(0.45, Math.abs(this.vel.x) * 0.65);
+        if (this.vel.x > 0) this.vel.x = -Math.max(0.32 * pace, Math.abs(this.vel.x) * 0.65);
         this.targetFacing = -1;
-        this.turnLockTimer = 0.75; // Lock turn away from right wall
+        this.turnLockTimer = 0.9;
       }
 
       if (this.pos.y < minY) {
         this.pos.y = minY;
-        if (this.vel.y < 0) this.vel.y = Math.abs(this.vel.y) * 0.5 + 0.15;
+        if (this.vel.y < 0) this.vel.y = Math.abs(this.vel.y) * 0.45 + 0.1;
       } else if (this.pos.y > maxY) {
         this.pos.y = maxY;
-        if (this.vel.y > 0) this.vel.y = -Math.abs(this.vel.y) * 0.5 - 0.15;
+        if (this.vel.y > 0) this.vel.y = -Math.abs(this.vel.y) * 0.45 - 0.1;
       }
     }
 
-    // 1. Upright Facing Direction with Hysteresis & Turn Commitment (stops mid-turn direction flipping)
+    // Upright facing direction with generous hysteresis
     if (this.turnLockTimer <= 0) {
-      if (this.vel.x > 0.35 && this.targetFacing !== 1) {
+      if (this.vel.x > 0.24 && this.targetFacing !== 1) {
         this.targetFacing = 1;
-        this.turnLockTimer = 0.55;
-      } else if (this.vel.x < -0.35 && this.targetFacing !== -1) {
+        this.turnLockTimer = 0.7;
+      } else if (this.vel.x < -0.24 && this.targetFacing !== -1) {
         this.targetFacing = -1;
-        this.turnLockTimer = 0.55;
+        this.turnLockTimer = 0.7;
       }
     }
 
-    // Smooth 3D turning transition
-    const turnSpeed = 4.5;
+    // Smooth curved turning transition
+    const turnSpeed = 2.8 + pace * 0.8;
     if (this.turnScaleX !== this.targetFacing) {
       if (this.turnScaleX < this.targetFacing) {
         this.turnScaleX = Math.min(this.targetFacing, this.turnScaleX + delta * turnSpeed);
@@ -238,33 +235,26 @@ export class Fish {
     }
     this.facing = this.turnScaleX >= 0 ? 1 : -1;
 
-    // 2. Realistic Clamped Pitch (Banking)
-    const rawPitch = Math.atan2(this.vel.y, Math.abs(this.vel.x) + 0.001);
-    const targetPitch = Math.max(-0.35, Math.min(0.35, rawPitch * 0.7));
-    this.pitch += (targetPitch - this.pitch) * Math.min(1, delta * 4.5);
+    // Clamped natural banking pitch
+    const rawPitch = Math.atan2(this.vel.y, Math.abs(this.vel.x) + 0.08);
+    const targetPitch = Math.max(-0.28, Math.min(0.28, rawPitch * 0.55));
+    this.pitch += (targetPitch - this.pitch) * Math.min(1, delta * 3.8);
 
-    // 3. Sine undulation clocks
+    // Fluid sine undulation clocks
     this.speed = this.vel.mag();
-    const speedRatio = this.speed / this.species.swimSpeed.min;
-    const kickMultiplier = this.isKicking ? 1.8 : 0.65;
+    const speedRatio = Math.min(2.0, this.speed / Math.max(0.2, this.species.swimSpeed.min));
+    const kickMultiplier = this.isKicking ? 1.45 : 0.72;
 
-    this.swimPhase += delta * (3.8 + speedRatio * 2.8) * kickMultiplier;
-    this.finPhase += delta * (4.5 + speedRatio * 3.0);
+    this.swimPhase += delta * (3.2 + speedRatio * 2.2) * kickMultiplier;
+    this.finPhase += delta * (3.6 + speedRatio * 2.1);
 
-    // 4. Update Spine in local coordinates
-    const waveAmp = this.startleTimer > 0 ? 1.4 : (this.isKicking ? 1.1 : 0.4);
-    this.spine.update(
-      new Vector2D(0, 0),
-      0,
-      this.swimPhase,
-      waveAmp,
-      this.species.aspectRatio
-    );
+    const waveAmp = this.startleTimer > 0 ? 1.25 : this.isKicking ? 0.92 : 0.48;
+    this.spine.update(new Vector2D(0, 0), 0, this.swimPhase, waveAmp, this.species.aspectRatio);
   }
 
   public startle(): void {
     if (this.startleTimer <= 0) {
-      this.startleTimer = 1.4;
+      this.startleTimer = 1.3;
       this.mood = 'startled';
       this.kickCycleTimer = 0;
       this.isKicking = true;
@@ -280,32 +270,48 @@ export class Fish {
     soundManager.playEat();
   }
 
-  public isPointInside(x: number, y: number, tolerance: number = 0): boolean {
-    const hitRadius = (this.species.baseLength * this.scale) * 0.6;
+  public isPointInside(x: number, y: number, tolerance: number = 0, globalScale: number = 1.0): boolean {
+    const hitRadius = this.species.baseLength * this.scale * globalScale * 0.62;
     return isPointInRadius(x, y, this.pos.x, this.pos.y, hitRadius, tolerance);
   }
 
-  public drawShadow(ctx: CanvasRenderingContext2D, tankHeight: number): void {
-    const baseW = (this.species.baseLength * this.scale) * 0.9;
-    drawCreatureShadow(ctx, this.pos.x, this.pos.y, baseW, tankHeight, 0.28, 10);
+  public drawShadow(ctx: CanvasRenderingContext2D, tankHeight: number, sandY?: number, globalScale: number = 1.0): void {
+    const baseW = this.species.baseLength * this.scale * globalScale * 0.56;
+    drawCreatureShadow(ctx, this.pos.x, this.pos.y, baseW, tankHeight, 0.28, 6, sandY);
   }
 
-  public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false, isBioluminescent: boolean = false): void {
+  public draw(
+    ctx: CanvasRenderingContext2D,
+    isSelected: boolean = false,
+    isBioluminescent: boolean = false,
+    globalScale: number = 1.0,
+    surfaceY: number = 28,
+    showReflection: boolean = true,
+    hazeColor: [number, number, number] = [28, 108, 114]
+  ): void {
     ctx.save();
     ctx.translate(this.pos.x, this.pos.y);
+
+    const depthScale = this.depthLayer === 0 ? 0.78 : this.depthLayer === 2 ? 1.06 : 0.94;
+    const visualScale = globalScale * depthScale;
 
     const effectivePitch = this.pitch * (this.targetFacing >= 0 ? 1 : -1);
     ctx.rotate(effectivePitch);
 
-    const scaleFactorX = Math.abs(this.turnScaleX) < 0.08 ? 0.08 : this.turnScaleX;
-    ctx.scale(scaleFactorX, 1);
+    // Prevent razor-thin vertical wedge shard during 3D turn!
+    const rawTurn = this.turnScaleX;
+    const turnSign = rawTurn >= 0 ? 1 : -1;
+    const absTurn = Math.abs(rawTurn);
+    const easedTurn = 0.26 + 0.74 * Math.pow(absTurn, 0.72);
+    ctx.scale(turnSign * easedTurn * visualScale, visualScale);
 
+    // Atmospheric depth fade (background fish softly recede into water color!)
     if (this.depthLayer === 0) {
-      ctx.globalAlpha = 0.65;
+      ctx.globalAlpha = isBioluminescent ? 0.55 : 0.62;
     } else if (this.depthLayer === 2) {
-      ctx.globalAlpha = 1.0;
+      ctx.globalAlpha = 0.98;
     } else {
-      ctx.globalAlpha = 0.96;
+      ctx.globalAlpha = 0.9;
     }
 
     const { left, right } = this.spine.getContourPoints();
@@ -316,125 +322,176 @@ export class Fish {
     // 1. Back Pectoral Fin
     this.drawPectoralFin(ctx, joints, -1);
 
-    // 2. Caudal Tail Fin with Striated Rays
+    // 2. Caudal Tail Fin
     this.drawTailFin(ctx, tailJoint, isBioluminescent);
 
     // 3. Dorsal & Anal Fins
     this.drawDorsalAndAnalFins(ctx, joints, isBioluminescent);
 
-    // 4. Main Fish Body (Counter-shading)
-    this.drawSculptedBody(ctx, left, right, head, isBioluminescent);
+    // 4. Sculpted Body + Clipped Pattern + Top-Lit Counter-shading + Atmospheric Tint
+    this.drawBodyWithPattern(ctx, left, right, joints, isBioluminescent, hazeColor);
 
-    // 5. Species Pattern
-    this.drawPattern(ctx, joints, isBioluminescent);
-
-    // 6. Front Pectoral Fin
+    // 5. Front Pectoral Fin
     this.drawPectoralFin(ctx, joints, 1);
 
-    // 7. Anatomical Head Features
+    // 6. Subtle Realistic Eye, Operculum & Mouth
     this.drawHeadFeatures(ctx, head);
 
-    // 8. Selection Reticle
+    // 7. Selection Reticle
     if (isSelected) {
-      const r = (this.species.baseLength * this.scale) * 0.65;
-      drawSelectionReticle(ctx, -r * 0.4, 0, r + 6);
+      const r = this.species.baseLength * this.scale * 0.62;
+      drawSelectionReticle(ctx, -r * 0.42, 0, r + 6);
     }
 
-    // 9. Floating Heart
+    // 8. Floating Heart
     if (this.heartTimer > 0) {
-      drawFloatingHeart(ctx, 0, -35, this.heartTimer, this.scale);
+      drawFloatingHeart(ctx, 0, -32, this.heartTimer, this.scale);
     }
 
     ctx.restore();
 
-    // 10. Water Surface Reflection Shimmer (when swimming near surface)
-    if (this.pos.y < 105) {
-      this.drawSurfaceReflection(ctx, isBioluminescent);
+    // 9. Soft Undersurface Reflection when swimming near top
+    if (showReflection && this.pos.y < surfaceY + 56) {
+      this.drawSurfaceReflection(ctx, surfaceY, isBioluminescent, visualScale);
     }
   }
 
-  private drawSurfaceReflection(ctx: CanvasRenderingContext2D, isBioluminescent: boolean): void {
-    const surfaceY = 60;
-    const distToSurface = this.pos.y - surfaceY;
-    if (distToSurface > 45) return;
+  private drawSurfaceReflection(
+    ctx: CanvasRenderingContext2D,
+    surfaceY: number,
+    isBioluminescent: boolean,
+    visualScale: number
+  ): void {
+    const dist = this.pos.y - surfaceY;
+    if (dist > 56 || dist < 0) return;
 
-    const refAlpha = Math.max(0, (1 - distToSurface / 45) * 0.28);
-    const mirrorY = surfaceY - distToSurface * 0.6;
+    const alpha = (1 - dist / 56) * 0.16;
+    const mirrorY = surfaceY - dist * 0.35;
 
     ctx.save();
     ctx.translate(this.pos.x, mirrorY);
-    ctx.scale(this.facing * this.scale, -this.scale * 0.65); // Inverted mirror reflection
-    ctx.globalAlpha = refAlpha;
+    ctx.scale(this.facing * visualScale, -visualScale * 0.42);
+    ctx.globalAlpha = alpha;
 
-    const bodyW = (this.species.baseLength * this.scale) * 0.4;
+    const bodyW = this.species.baseLength * this.scale * 0.38;
     const bodyH = bodyW * this.species.aspectRatio;
-
     ctx.beginPath();
     ctx.ellipse(0, 0, bodyW, bodyH, 0, 0, Math.PI * 2);
     ctx.fillStyle = isBioluminescent && this.species.glowColor ? this.species.glowColor : this.species.primaryColor;
     ctx.fill();
-
     ctx.restore();
   }
 
-  private drawSculptedBody(
-    ctx: CanvasRenderingContext2D,
-    left: Vector2D[],
-    right: Vector2D[],
-    _head: { pos: Vector2D; angle: number; width: number },
-    isBioluminescent: boolean
-  ): void {
-    ctx.save();
+  private buildBodyPath(ctx: CanvasRenderingContext2D, left: Vector2D[], right: Vector2D[]): void {
     ctx.beginPath();
-
-    const mouthExt = this.mouthOpen * 4;
-    const snoutX = 6 + mouthExt;
-    const snoutY = 0;
-    ctx.moveTo(snoutX, snoutY);
+    const mouthExt = this.mouthOpen * 3;
+    ctx.moveTo(4 + mouthExt, 0);
 
     for (let i = 0; i < left.length - 1; i++) {
       const p0 = left[i];
       const p1 = left[i + 1];
-      const midX = (p0.x + p1.x) * 0.5;
-      const midY = (p0.y + p1.y) * 0.5;
-      ctx.quadraticCurveTo(p0.x, p0.y, midX, midY);
+      ctx.quadraticCurveTo(p0.x, p0.y, (p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5);
     }
-    const lastLeft = left[left.length - 1];
-    ctx.lineTo(lastLeft.x, lastLeft.y);
-
-    const lastRight = right[right.length - 1];
-    ctx.lineTo(lastRight.x, lastRight.y);
+    ctx.lineTo(left[left.length - 1].x, left[left.length - 1].y);
+    ctx.lineTo(right[right.length - 1].x, right[right.length - 1].y);
 
     for (let i = right.length - 1; i > 0; i--) {
       const p0 = right[i];
       const p1 = right[i - 1];
-      const midX = (p0.x + p1.x) * 0.5;
-      const midY = (p0.y + p1.y) * 0.5;
-      ctx.quadraticCurveTo(p0.x, p0.y, midX, midY);
+      ctx.quadraticCurveTo(p0.x, p0.y, (p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5);
     }
     ctx.closePath();
+  }
 
+  private drawBodyWithPattern(
+    ctx: CanvasRenderingContext2D,
+    left: Vector2D[],
+    right: Vector2D[],
+    joints: { pos: Vector2D; angle: number; width: number }[],
+    isBioluminescent: boolean,
+    hazeColor: [number, number, number]
+  ): void {
     const bodyHeight = this.species.baseLength * this.scale * this.species.aspectRatio;
-    const bodyGrad = ctx.createLinearGradient(0, -bodyHeight * 0.6, 0, bodyHeight * 0.6);
 
+    ctx.save();
+    this.buildBodyPath(ctx, left, right);
+
+    // Real dorsal-lit countershading gradient
+    const bodyGrad = ctx.createLinearGradient(0, -bodyHeight * 0.65, 0, bodyHeight * 0.65);
     if (isBioluminescent && this.species.glowColor) {
       bodyGrad.addColorStop(0, this.species.glowColor);
-      bodyGrad.addColorStop(0.45, this.species.primaryColor);
-      bodyGrad.addColorStop(1, '#051020');
+      bodyGrad.addColorStop(0.5, this.species.primaryColor);
+      bodyGrad.addColorStop(1, '#0c1824');
+    } else if (this.species.pattern === 'gramma-split') {
+      const hGrad = ctx.createLinearGradient(4, 0, -this.species.baseLength * this.scale, 0);
+      hGrad.addColorStop(0, this.species.primaryColor);
+      hGrad.addColorStop(0.52, '#b0564a');
+      hGrad.addColorStop(1, this.species.secondaryColor);
+      ctx.fillStyle = hGrad;
+      ctx.fill();
+      this.clipPatternsAndLighting(ctx, left, right, joints, isBioluminescent, bodyHeight, hazeColor);
+      ctx.restore();
+      return;
     } else {
       bodyGrad.addColorStop(0, this.species.primaryColor);
-      bodyGrad.addColorStop(0.55, this.species.primaryColor);
-      bodyGrad.addColorStop(1, this.species.secondaryColor);
+      bodyGrad.addColorStop(0.62, this.species.primaryColor);
+      bodyGrad.addColorStop(1, this.species.id === 'reef-shark' || this.species.id === 'neon-tetra' ? this.species.secondaryColor : this.species.accentColor === '#1b1d21' ? '#e8ceb3' : this.species.secondaryColor);
     }
 
     ctx.fillStyle = bodyGrad;
     ctx.fill();
 
-    ctx.strokeStyle = isBioluminescent ? (this.species.glowColor || '#00f5ff') : 'rgba(255, 255, 255, 0.22)';
-    ctx.lineWidth = 1.0;
-    ctx.stroke();
+    this.clipPatternsAndLighting(ctx, left, right, joints, isBioluminescent, bodyHeight, hazeColor);
+    ctx.restore();
+  }
+
+  private clipPatternsAndLighting(
+    ctx: CanvasRenderingContext2D,
+    left: Vector2D[],
+    right: Vector2D[],
+    joints: { pos: Vector2D; angle: number; width: number }[],
+    isBioluminescent: boolean,
+    bodyHeight: number,
+    hazeColor: [number, number, number]
+  ): void {
+    // Clip EVERYTHING strictly inside the sculpted fish body silhouette!
+    ctx.save();
+    this.buildBodyPath(ctx, left, right);
+    ctx.clip();
+
+    // Draw organic species pattern cleanly clipped inside body
+    this.drawPattern(ctx, joints, isBioluminescent);
+
+    // Subtle sunlit dorsal rim highlight (grounds the fish in the tank's overhead light!)
+    const sheenGrad = ctx.createLinearGradient(0, -bodyHeight * 0.6, 0, bodyHeight * 0.58);
+    sheenGrad.addColorStop(0, 'rgba(240, 255, 252, 0.28)');
+    sheenGrad.addColorStop(0.32, 'rgba(240, 255, 252, 0.04)');
+    sheenGrad.addColorStop(0.75, 'rgba(8, 22, 30, 0.0)');
+    sheenGrad.addColorStop(1, 'rgba(5, 16, 24, 0.34)');
+    ctx.fillStyle = sheenGrad;
+    ctx.fillRect(-this.species.baseLength * this.scale - 20, -bodyHeight, this.species.baseLength * this.scale + 40, bodyHeight * 2);
+
+    // Subtle iridescent flank glint
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.beginPath();
+    ctx.ellipse(-this.species.baseLength * this.scale * 0.26, -bodyHeight * 0.1, this.species.baseLength * this.scale * 0.28, bodyHeight * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Background-layer atmospheric water color haze
+    if (this.depthLayer === 0 && !isBioluminescent) {
+      ctx.fillStyle = `rgba(${hazeColor[0]}, ${hazeColor[1]}, ${hazeColor[2]}, 0.32)`;
+      ctx.fillRect(-this.species.baseLength * this.scale - 20, -bodyHeight, this.species.baseLength * this.scale + 40, bodyHeight * 2);
+    }
 
     ctx.restore();
+
+    // Whisper-soft outer edge
+    ctx.strokeStyle = isBioluminescent && this.species.glowColor
+      ? this.species.glowColor
+      : 'rgba(10, 22, 30, 0.2)';
+    ctx.lineWidth = 0.85;
+    this.buildBodyPath(ctx, left, right);
+    ctx.stroke();
   }
 
   private drawTailFin(
@@ -443,84 +500,83 @@ export class Fish {
     isBioluminescent: boolean
   ): void {
     ctx.save();
-    ctx.translate(tailJoint.pos.x, tailJoint.pos.y);
+    ctx.translate(tailJoint.pos.x + 1.5, tailJoint.pos.y);
 
-    const tailWiggle = Math.sin(this.swimPhase - 2.8) * (this.isKicking ? 0.35 : 0.12);
+    const tailWiggle = Math.sin(this.swimPhase - 2.6) * (this.isKicking ? 0.28 : 0.11);
     ctx.rotate(tailWiggle);
 
-    const finLen = this.species.baseLength * this.scale * (this.species.finType === 'flowing' ? 1.05 : 0.48);
-    const finHeight = this.species.baseLength * this.scale * (this.species.finType === 'flowing' ? 0.8 : 0.46);
+    const isFlow = this.species.finType === 'flowing';
+    const finLen = this.species.baseLength * this.scale * (isFlow ? 0.72 : 0.42);
+    const finHeight = this.species.baseLength * this.scale * (isFlow ? 0.52 : 0.38);
 
     ctx.beginPath();
     ctx.moveTo(0, 0);
 
     if (this.species.finType === 'forked') {
-      ctx.quadraticCurveTo(-finLen * 0.5, -finHeight * 0.9, -finLen, -finHeight * 0.8);
-      ctx.quadraticCurveTo(-finLen * 0.65, 0, -finLen, finHeight * 0.8);
-      ctx.quadraticCurveTo(-finLen * 0.5, finHeight * 0.9, 0, 0);
+      ctx.quadraticCurveTo(-finLen * 0.45, -finHeight * 0.78, -finLen, -finHeight * 0.72);
+      ctx.quadraticCurveTo(-finLen * 0.55, 0, -finLen, finHeight * 0.72);
+      ctx.quadraticCurveTo(-finLen * 0.45, finHeight * 0.78, 0, 0);
     } else if (this.species.finType === 'heterocercal') {
-      ctx.quadraticCurveTo(-finLen * 0.4, -finHeight * 1.1, -finLen * 1.1, -finHeight * 1.2);
-      ctx.quadraticCurveTo(-finLen * 0.7, -finHeight * 0.3, -finLen * 0.45, 0);
-      ctx.quadraticCurveTo(-finLen * 0.6, finHeight * 0.5, -finLen * 0.75, finHeight * 0.6);
-      ctx.quadraticCurveTo(-finLen * 0.35, finHeight * 0.3, 0, 0);
-    } else if (this.species.finType === 'flowing') {
-      const wave1 = Math.sin(this.finPhase * 1.6) * 14;
-      const wave2 = Math.cos(this.finPhase * 1.2) * 10;
-      ctx.bezierCurveTo(-finLen * 0.4, -finHeight * 0.8, -finLen * 0.7, -finHeight + wave1, -finLen, -finHeight * 0.4 + wave1);
-      ctx.bezierCurveTo(-finLen * 1.25, wave2, -finLen * 0.85, finHeight * 0.75 + wave2, -finLen * 0.5, finHeight * 0.8);
-      ctx.bezierCurveTo(-finLen * 0.2, finHeight * 0.45, 0, 0, 0, 0);
+      // Sleek Blacktip Reef Shark caudal fin
+      ctx.quadraticCurveTo(-finLen * 0.35, -finHeight * 0.95, -finLen * 1.15, -finHeight * 1.18);
+      ctx.quadraticCurveTo(-finLen * 0.65, -finHeight * 0.32, -finLen * 0.38, 0);
+      ctx.quadraticCurveTo(-finLen * 0.52, finHeight * 0.45, -finLen * 0.68, finHeight * 0.62);
+      ctx.quadraticCurveTo(-finLen * 0.28, finHeight * 0.32, 0, 0);
+    } else if (isFlow) {
+      const wave1 = Math.sin(this.finPhase * 1.2) * 6;
+      const wave2 = Math.cos(this.finPhase * 0.95) * 5;
+      ctx.bezierCurveTo(-finLen * 0.35, -finHeight * 0.65, -finLen * 0.78, -finHeight * 0.85 + wave1, -finLen, -finHeight * 0.35 + wave1);
+      ctx.bezierCurveTo(-finLen * 1.12, wave2, -finLen * 0.85, finHeight * 0.68 + wave2, -finLen * 0.45, finHeight * 0.62);
+      ctx.quadraticCurveTo(-finLen * 0.15, finHeight * 0.25, 0, 0);
     } else if (this.species.finType === 'triangular') {
-      ctx.lineTo(-finLen, -finHeight * 0.75);
-      ctx.lineTo(-finLen * 0.88, 0);
-      ctx.lineTo(-finLen, finHeight * 0.75);
-      ctx.closePath();
+      ctx.quadraticCurveTo(-finLen * 0.45, -finHeight * 0.62, -finLen, -finHeight * 0.65);
+      ctx.quadraticCurveTo(-finLen * 0.85, 0, -finLen, finHeight * 0.65);
+      ctx.quadraticCurveTo(-finLen * 0.45, finHeight * 0.62, 0, 0);
     } else {
-      ctx.quadraticCurveTo(-finLen * 0.6, -finHeight * 0.75, -finLen, -finHeight * 0.4);
-      ctx.quadraticCurveTo(-finLen * 1.1, 0, -finLen, finHeight * 0.4);
-      ctx.quadraticCurveTo(-finLen * 0.6, finHeight * 0.75, 0, 0);
+      ctx.quadraticCurveTo(-finLen * 0.52, -finHeight * 0.65, -finLen * 0.92, -finHeight * 0.42);
+      ctx.quadraticCurveTo(-finLen * 1.05, 0, -finLen * 0.92, finHeight * 0.42);
+      ctx.quadraticCurveTo(-finLen * 0.52, finHeight * 0.65, 0, 0);
     }
 
     const finGrad = ctx.createLinearGradient(0, 0, -finLen, 0);
     if (this.species.id === 'blue-tang') {
-      finGrad.addColorStop(0, '#135beb');
-      finGrad.addColorStop(0.25, '#ffea00');
-      finGrad.addColorStop(1, '#ffd600');
+      finGrad.addColorStop(0, '#111827');
+      finGrad.addColorStop(0.28, '#dfc044');
+      finGrad.addColorStop(1, 'rgba(223, 192, 68, 0.52)');
     } else if (isBioluminescent && this.species.glowColor) {
       finGrad.addColorStop(0, this.species.primaryColor);
-      finGrad.addColorStop(1, this.species.glowColor);
+      finGrad.addColorStop(1, 'rgba(120, 235, 240, 0.35)');
     } else {
       finGrad.addColorStop(0, this.species.primaryColor);
-      finGrad.addColorStop(0.8, this.species.secondaryColor);
-      finGrad.addColorStop(1, this.species.accentColor);
+      finGrad.addColorStop(0.68, this.species.secondaryColor);
+      finGrad.addColorStop(1, 'rgba(225, 238, 242, 0.26)');
     }
 
     ctx.fillStyle = finGrad;
-    ctx.globalAlpha = 0.88;
+    ctx.globalAlpha *= isFlow ? 0.68 : 0.78;
     ctx.fill();
 
+    // Black tip shading on reef shark tail lobes
     if (this.species.id === 'reef-shark') {
       ctx.save();
       ctx.clip();
-      ctx.fillStyle = '#111111';
-      // Upper lobe black tip
+      ctx.fillStyle = 'rgba(20, 24, 28, 0.85)';
       ctx.beginPath();
-      ctx.arc(-finLen * 1.1, -finHeight * 1.2, finLen * 0.22, 0, Math.PI * 2);
-      ctx.fill();
-      // Lower lobe black margin
-      ctx.beginPath();
-      ctx.arc(-finLen * 0.75, finHeight * 0.6, finLen * 0.16, 0, Math.PI * 2);
+      ctx.arc(-finLen * 1.12, -finHeight * 1.16, finLen * 0.24, 0, Math.PI * 2);
+      ctx.arc(-finLen * 0.68, finHeight * 0.62, finLen * 0.16, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
-    ctx.lineWidth = 1.0;
-    const rayCount = 6;
-    for (let r = 1; r < rayCount; r++) {
-      const rayAngle = (r / rayCount - 0.5) * 0.9;
+    // Delicate translucent fin rays
+    ctx.strokeStyle = 'rgba(240, 250, 255, 0.22)';
+    ctx.lineWidth = 0.75;
+    const rays = isFlow ? 8 : 5;
+    for (let r = 1; r < rays; r++) {
+      const a = (r / rays - 0.5) * 0.78;
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.lineTo(-finLen * 0.85 * Math.cos(rayAngle), finLen * 0.85 * Math.sin(rayAngle));
+      ctx.lineTo(-finLen * 0.86 * Math.cos(a), finLen * 0.86 * Math.sin(a));
       ctx.stroke();
     }
 
@@ -532,201 +588,121 @@ export class Fish {
     joints: { pos: Vector2D; angle: number; width: number }[],
     isBioluminescent: boolean
   ): void {
-    if (joints.length < 7) return;
+    if (joints.length < 8) return;
 
-    // Dedicated Anatomical Fins for Blacktip Reef Shark
+    // Dedicated sleek anatomical fins for Blacktip Reef Shark
     if (this.species.id === 'reef-shark') {
       ctx.save();
       const dStart = joints[2];
       const dApex = joints[3];
-      const dTrailing = joints[4];
+      const dTrail = joints[4];
       const dEnd = joints[5];
-      const dorsalHeight = this.species.baseLength * this.scale * 0.38;
+      const dorsalH = this.species.baseLength * this.scale * 0.28;
 
       const apexX = dApex.pos.x - 4;
-      const apexY = -dApex.width * 0.5 - dorsalHeight;
-      const notchX = dTrailing.pos.x - 3;
-      const notchY = -dTrailing.width * 0.5 - 5;
+      const apexY = -dApex.width * 0.48 - dorsalH;
 
-      // 1. First Falcate Dorsal Fin
-      const drawFirstDorsalPath = () => {
+      const drawDorsal = () => {
         ctx.beginPath();
-        ctx.moveTo(dStart.pos.x, -dStart.width * 0.48);
-        ctx.quadraticCurveTo(apexX + 10, apexY + dorsalHeight * 0.35, apexX, apexY);
-        ctx.quadraticCurveTo(apexX - 8, apexY + dorsalHeight * 0.65, notchX, notchY);
-        ctx.lineTo(dEnd.pos.x, -dEnd.width * 0.45);
+        ctx.moveTo(dStart.pos.x, -dStart.width * 0.42);
+        ctx.quadraticCurveTo(apexX + 9, apexY + dorsalH * 0.32, apexX, apexY);
+        ctx.quadraticCurveTo(apexX - 8, apexY + dorsalH * 0.65, dTrail.pos.x - 2, -dTrail.width * 0.44 - 4);
+        ctx.lineTo(dEnd.pos.x, -dEnd.width * 0.38);
         ctx.closePath();
       };
 
-      // Fill base fin body
-      drawFirstDorsalPath();
+      drawDorsal();
       ctx.fillStyle = this.species.primaryColor;
-      ctx.globalAlpha = 0.95;
       ctx.fill();
-
-      // Black tip & white margin clipped cleanly to the fin silhouette
-      const tipCutY = apexY + dorsalHeight * 0.24;
-      const whiteCutY = apexY + dorsalHeight * 0.28;
 
       ctx.save();
-      drawFirstDorsalPath();
+      drawDorsal();
       ctx.clip();
-
-      // White accent boundary band
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.moveTo(apexX - 35, whiteCutY);
-      ctx.lineTo(apexX + 35, whiteCutY);
-      ctx.lineTo(apexX + 35, tipCutY);
-      ctx.lineTo(apexX - 35, tipCutY);
-      ctx.closePath();
-      ctx.fill();
-
-      // Jet black tip apex
-      ctx.fillStyle = '#111111';
-      ctx.beginPath();
-      ctx.moveTo(apexX - 35, tipCutY);
-      ctx.lineTo(apexX + 35, tipCutY);
-      ctx.lineTo(apexX + 35, apexY - 12);
-      ctx.lineTo(apexX - 35, apexY - 12);
-      ctx.closePath();
-      ctx.fill();
+      ctx.fillStyle = 'rgba(235, 240, 242, 0.75)';
+      ctx.fillRect(apexX - 30, apexY + dorsalH * 0.24, 60, 4);
+      ctx.fillStyle = '#181c20';
+      ctx.fillRect(apexX - 30, apexY - 6, 60, dorsalH * 0.3);
       ctx.restore();
 
-      // Stroke fin silhouette (clean contour, no rectangle artifact!)
-      drawFirstDorsalPath();
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
-      ctx.lineWidth = 1.0;
-      ctx.stroke();
-
-      // 2. Second Dorsal Fin
-      if (joints.length > 8) {
-        const d2Base = joints[7];
-        const d2ApexX = joints[7].pos.x - 3;
-        const d2ApexY = -d2Base.width * 0.5 - dorsalHeight * 0.32;
-
-        const drawSecondDorsalPath = () => {
-          ctx.beginPath();
-          ctx.moveTo(d2Base.pos.x + 4, -d2Base.width * 0.48);
-          ctx.lineTo(d2ApexX, d2ApexY);
-          ctx.lineTo(joints[8].pos.x, -joints[8].width * 0.45);
-          ctx.closePath();
-        };
-
-        drawSecondDorsalPath();
-        ctx.fillStyle = this.species.primaryColor;
-        ctx.fill();
-
-        ctx.save();
-        drawSecondDorsalPath();
-        ctx.clip();
-        ctx.fillStyle = '#111111';
-        ctx.beginPath();
-        ctx.moveTo(d2ApexX - 15, d2ApexY + dorsalHeight * 0.12);
-        ctx.lineTo(d2ApexX + 15, d2ApexY + dorsalHeight * 0.12);
-        ctx.lineTo(d2ApexX + 15, d2ApexY - 6);
-        ctx.lineTo(d2ApexX - 15, d2ApexY - 6);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-
-        drawSecondDorsalPath();
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)';
-        ctx.lineWidth = 0.8;
-        ctx.stroke();
-      }
-
-      // 3. Shark Anal Fin
-      if (joints.length > 8) {
-        const aBase = joints[7];
-        const aApexX = joints[7].pos.x - 3;
-        const aApexY = aBase.width * 0.5 + dorsalHeight * 0.28;
-        ctx.beginPath();
-        ctx.moveTo(aBase.pos.x + 4, aBase.width * 0.45);
-        ctx.lineTo(aApexX, aApexY);
-        ctx.lineTo(joints[8].pos.x, joints[8].width * 0.42);
-        ctx.closePath();
-        ctx.fillStyle = this.species.secondaryColor;
-        ctx.fill();
-      }
+      // Small second dorsal fin
+      ctx.beginPath();
+      ctx.moveTo(joints[7].pos.x + 4, -joints[7].width * 0.42);
+      ctx.lineTo(joints[7].pos.x - 4, -joints[7].width * 0.42 - dorsalH * 0.3);
+      ctx.lineTo(joints[8].pos.x, -joints[8].width * 0.38);
+      ctx.closePath();
+      ctx.fillStyle = '#252c33';
+      ctx.fill();
 
       ctx.restore();
       return;
     }
 
     ctx.save();
-    ctx.beginPath();
     const dStart = joints[1];
     const dMid = joints[4];
     const dEnd = joints[7];
-    const dorsalHeight = this.species.baseLength * this.scale * (this.species.bodyShape === 'disc' ? 0.65 : 0.32);
+    const isFlow = this.species.finType === 'flowing';
+    const isDisc = this.species.bodyShape === 'disc';
+    const dorsalH = this.species.baseLength * this.scale * (isDisc ? 0.34 : isFlow ? 0.34 : 0.22);
 
-    ctx.moveTo(dStart.pos.x, -dStart.width * 0.45);
+    // Translucent dorsal membrane
+    ctx.beginPath();
+    ctx.moveTo(dStart.pos.x, -dStart.width * 0.4);
     ctx.quadraticCurveTo(
       dMid.pos.x - 4,
-      -dMid.width * 0.5 - dorsalHeight,
+      -dMid.width * 0.48 - dorsalH,
       dEnd.pos.x,
-      -dEnd.width * 0.4
+      -dEnd.width * 0.36
     );
     ctx.closePath();
 
     ctx.fillStyle = isBioluminescent && this.species.glowColor ? this.species.glowColor : this.species.secondaryColor;
-    ctx.globalAlpha = 0.85;
+    ctx.globalAlpha *= 0.68;
     ctx.fill();
 
-    // Moorish Idol long trailing dorsal streamer
+    // Moorish Idol delicate trailing dorsal pennant
     if (this.species.id === 'moorish-idol') {
+      ctx.globalAlpha = 0.85;
       ctx.beginPath();
-      ctx.moveTo(dStart.pos.x, -dStart.width * 0.45);
-      const streamerWave = Math.sin(this.swimPhase * 1.5) * 10;
+      ctx.moveTo(dStart.pos.x + 1, -dStart.width * 0.42);
+      const wave = Math.sin(this.swimPhase * 1.15) * 7;
       ctx.quadraticCurveTo(
-        dStart.pos.x - 22,
-        -dStart.width * 0.5 - dorsalHeight * 1.6 + streamerWave,
-        dStart.pos.x - 52,
-        -dStart.width * 0.5 - dorsalHeight * 2.3
+        dStart.pos.x - 20,
+        -dStart.width * 0.46 - dorsalH * 1.45 + wave,
+        dStart.pos.x - 48,
+        -dStart.width * 0.42 - dorsalH * 2.15 + wave * 0.6
       );
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = '#ebe6d8';
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
       ctx.stroke();
     }
 
-    // Lionfish radiating fan dorsal spines
+    // Lionfish feathered radiating spines
     if (this.species.id === 'lionfish') {
-      ctx.strokeStyle = '#b71c1c';
-      ctx.lineWidth = 1.8;
+      ctx.globalAlpha = 0.78;
       for (let s = 1; s <= 7; s++) {
         const j = joints[s];
+        const tipX = j.pos.x - s * 2.6;
+        const tipY = -j.width * 0.46 - (18 + (s % 2 === 0 ? 6 : 0)) * this.scale - Math.sin(this.swimPhase * 0.8 + s) * 2.5;
+        ctx.strokeStyle = s % 2 === 0 ? this.species.primaryColor : this.species.secondaryColor;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(j.pos.x, -j.width * 0.5);
-        ctx.lineTo(j.pos.x - s * 3, -j.width * 0.5 - 26 - Math.sin(this.swimPhase + s) * 4);
+        ctx.moveTo(j.pos.x, -j.width * 0.42);
+        ctx.lineTo(tipX, tipY);
         ctx.stroke();
       }
     }
 
-    // Queen Angelfish streamer
-    if (this.species.id === 'queen-angelfish') {
-      ctx.beginPath();
-      ctx.moveTo(dEnd.pos.x, -dEnd.width * 0.4);
-      ctx.quadraticCurveTo(dEnd.pos.x - 25, -dEnd.width * 0.4 - 15, dEnd.pos.x - 55, -dEnd.width * 0.4 - 8);
-      ctx.strokeStyle = '#00f5ff';
-      ctx.lineWidth = 2.0;
-      ctx.stroke();
-    }
-
     // Anal fin
+    ctx.globalAlpha = 0.65;
     ctx.beginPath();
     const aStart = joints[4];
     const aMid = joints[6];
     const aEnd = joints[8];
-    const analHeight = dorsalHeight * 0.75;
-
-    ctx.moveTo(aStart.pos.x, aStart.width * 0.45);
-    ctx.quadraticCurveTo(
-      aMid.pos.x - 2,
-      aMid.width * 0.5 + analHeight,
-      aEnd.pos.x,
-      aEnd.width * 0.4
-    );
+    const analH = dorsalH * 0.72;
+    ctx.moveTo(aStart.pos.x, aStart.width * 0.4);
+    ctx.quadraticCurveTo(aMid.pos.x - 2, aMid.width * 0.48 + analH, aEnd.pos.x, aEnd.width * 0.36);
     ctx.closePath();
     ctx.fillStyle = isBioluminescent && this.species.glowColor ? this.species.glowColor : this.species.secondaryColor;
     ctx.fill();
@@ -744,55 +720,49 @@ export class Fish {
     if (this.species.id === 'reef-shark') {
       const pJoint = joints[2];
       ctx.save();
-      ctx.translate(pJoint.pos.x, side * (pJoint.width * 0.32));
-      const pFinLen = this.species.baseLength * this.scale * 0.38;
-      const pFinWidth = pFinLen * 0.38;
-      ctx.rotate(0.2 * side + (side === 1 ? 0.05 : -0.05));
+      ctx.translate(pJoint.pos.x, side * (pJoint.width * 0.3));
+      const len = this.species.baseLength * this.scale * 0.32;
+      const wid = len * 0.34;
+      ctx.rotate(0.18 * side);
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(-pFinLen * 0.35, side * pFinWidth * 1.05, -pFinLen, side * pFinWidth * 0.65);
-      ctx.quadraticCurveTo(-pFinLen * 0.6, side * pFinWidth * 0.1, 0, 0);
+      ctx.quadraticCurveTo(-len * 0.34, side * wid * 1.05, -len, side * wid * 0.62);
+      ctx.quadraticCurveTo(-len * 0.56, side * wid * 0.1, 0, 0);
       ctx.closePath();
-      ctx.fillStyle = side === 1 ? this.species.primaryColor : 'rgba(100, 120, 135, 0.5)';
+      ctx.fillStyle = side === 1 ? this.species.primaryColor : 'rgba(85, 102, 112, 0.55)';
       ctx.fill();
 
-      // Black tip on pectoral fin
       ctx.save();
       ctx.clip();
-      ctx.fillStyle = '#111111';
+      ctx.fillStyle = '#181c20';
       ctx.beginPath();
-      ctx.arc(-pFinLen, side * pFinWidth * 0.65, pFinLen * 0.22, 0, Math.PI * 2);
+      ctx.arc(-len, side * wid * 0.62, len * 0.22, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
-
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
       ctx.restore();
       return;
     }
 
     const joint = joints[1];
-
     ctx.save();
-    ctx.translate(joint.pos.x + 2, side * (joint.width * 0.28));
-
-    const flapAngle = Math.sin(this.finPhase + (side === 1 ? 0 : 0.5)) * 0.4;
+    ctx.translate(joint.pos.x, side * (joint.width * 0.22));
+    const flapAngle = Math.sin(this.finPhase + (side === 1 ? 0 : 0.45)) * 0.28;
     ctx.rotate(flapAngle);
 
-    const finW = this.species.baseLength * this.scale * (this.species.id === 'lionfish' ? 0.6 : 0.32);
-    const finH = finW * (this.species.id === 'lionfish' ? 1.1 : 0.65);
+    const isLion = this.species.id === 'lionfish';
+    const finW = this.species.baseLength * this.scale * (isLion ? 0.52 : 0.24);
+    const finH = finW * (isLion ? 0.95 : 0.58);
 
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(-finW * 0.5, finH * 0.9 * side, -finW, finH * 0.4 * side);
-    ctx.quadraticCurveTo(-finW * 0.6, 0, 0, 0);
+    ctx.quadraticCurveTo(-finW * 0.45, finH * 0.85 * side, -finW, finH * 0.38 * side);
+    ctx.quadraticCurveTo(-finW * 0.55, 0, 0, 0);
     ctx.closePath();
 
-    ctx.fillStyle = side === 1 ? 'rgba(255, 255, 255, 0.55)' : 'rgba(200, 220, 240, 0.35)';
+    ctx.fillStyle = side === 1 ? 'rgba(235, 245, 250, 0.34)' : 'rgba(190, 215, 230, 0.22)';
     ctx.fill();
-    ctx.strokeStyle = this.species.secondaryColor;
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = isLion ? 'rgba(140, 59, 50, 0.45)' : 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 0.7;
     ctx.stroke();
 
     ctx.restore();
@@ -803,48 +773,45 @@ export class Fish {
     joints: { pos: Vector2D; angle: number; width: number }[],
     isBioluminescent: boolean
   ): void {
-    ctx.save();
-
     switch (this.species.pattern) {
       case 'clown-stripes': {
-        const stripeIdxs = [1, 4, 7];
-        for (const idx of stripeIdxs) {
-          if (idx >= joints.length) continue;
-          const j = joints[idx];
-          const halfH = j.width * 0.52;
-
-          ctx.save();
-          ctx.translate(j.pos.x, 0);
-          ctx.fillStyle = '#111111';
+        const bars = [
+          { idx: 1, w: 4.5 },
+          { idx: 4, w: 5.5 },
+          { idx: 7, w: 3.5 }
+        ];
+        for (const bar of bars) {
+          if (bar.idx >= joints.length) continue;
+          const j = joints[bar.idx];
+          const bw = bar.w * this.scale;
+          const h = j.width * 0.72;
           ctx.beginPath();
-          ctx.ellipse(0, 0, 6.5 * this.scale, halfH + 1.2, 0, 0, Math.PI * 2);
+          ctx.moveTo(j.pos.x - bw, -h);
+          ctx.quadraticCurveTo(j.pos.x - bw * 0.4, 0, j.pos.x - bw, h);
+          ctx.lineTo(j.pos.x + bw, h);
+          ctx.quadraticCurveTo(j.pos.x + bw * 1.4, 0, j.pos.x + bw, -h);
+          ctx.closePath();
+          ctx.fillStyle = '#f2ece1';
           ctx.fill();
-
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.ellipse(0, 0, 4.5 * this.scale, halfH, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+          ctx.strokeStyle = '#1b1d21';
+          ctx.lineWidth = 1.4 * this.scale;
+          ctx.stroke();
         }
         break;
       }
 
       case 'moorish-bands': {
         if (joints.length >= 7) {
-          const j1 = joints[1];
-          ctx.fillStyle = '#111111';
+          ctx.fillStyle = '#ebe6d8';
+          ctx.fillRect(joints[1].pos.x - 16 * this.scale, -50, 12 * this.scale, 100);
+          ctx.fillStyle = '#1f2326';
           ctx.beginPath();
-          ctx.ellipse(j1.pos.x, 0, 7 * this.scale, j1.width * 0.52, 0, 0, Math.PI * 2);
+          ctx.ellipse(joints[1].pos.x, 0, 5.8 * this.scale, joints[1].width * 0.7, 0, 0, Math.PI * 2);
+          ctx.ellipse(joints[4].pos.x + 2, 0, 7.5 * this.scale, joints[4].width * 0.75, 0, 0, Math.PI * 2);
           ctx.fill();
-
-          const j4 = joints[4];
+          ctx.fillStyle = '#d4822f';
           ctx.beginPath();
-          ctx.ellipse(j4.pos.x, 0, 9 * this.scale, j4.width * 0.52, 0, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = '#ff6d00';
-          ctx.beginPath();
-          ctx.arc(6, -2, 3.5, 0, Math.PI * 2);
+          ctx.arc(3, -1, 2.2 * this.scale, 0, Math.PI * 2);
           ctx.fill();
         }
         break;
@@ -853,11 +820,11 @@ export class Fish {
       case 'lionfish-stripes': {
         for (let i = 1; i < joints.length - 1; i++) {
           const j = joints[i];
+          ctx.strokeStyle = i % 2 === 0 ? 'rgba(223, 214, 197, 0.75)' : 'rgba(74, 43, 38, 0.75)';
+          ctx.lineWidth = 2.6 * this.scale;
           ctx.beginPath();
-          ctx.moveTo(j.pos.x, -j.width * 0.5);
-          ctx.lineTo(j.pos.x, j.width * 0.5);
-          ctx.strokeStyle = i % 2 === 0 ? '#ffffff' : '#b71c1c';
-          ctx.lineWidth = 2.2 * this.scale;
+          ctx.moveTo(j.pos.x, -j.width * 0.65);
+          ctx.quadraticCurveTo(j.pos.x + 2, 0, j.pos.x - 2, j.width * 0.65);
           ctx.stroke();
         }
         break;
@@ -865,133 +832,157 @@ export class Fish {
 
       case 'tang-palette': {
         if (joints.length >= 7) {
+          // Painterly black Blue Tang marking clipped cleanly inside body
+          ctx.fillStyle = '#111827';
           ctx.beginPath();
-          ctx.ellipse(joints[3].pos.x - 4, 0, 16 * this.scale, 9 * this.scale, 0, 0, Math.PI * 2);
-          ctx.strokeStyle = '#090d16';
-          ctx.lineWidth = 7 * this.scale;
-          ctx.stroke();
+          ctx.moveTo(joints[1].pos.x + 2, -2);
+          ctx.quadraticCurveTo(joints[3].pos.x, -joints[3].width * 0.42, joints[6].pos.x, -2);
+          ctx.quadraticCurveTo(joints[5].pos.x, joints[5].width * 0.14, joints[2].pos.x, 3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#255da8';
+          ctx.beginPath();
+          ctx.ellipse(joints[4].pos.x + 2, -1, 6.5 * this.scale, 3.8 * this.scale, 0, 0, Math.PI * 2);
+          ctx.fill();
         }
         break;
       }
 
       case 'tetra-glow': {
-        ctx.beginPath();
-        for (let i = 0; i < joints.length - 2; i++) {
-          const j = joints[i];
-          if (i === 0) ctx.moveTo(j.pos.x, -2);
-          else ctx.lineTo(j.pos.x, -2);
-        }
-        ctx.strokeStyle = '#00f5ff';
-        ctx.lineWidth = 3.2 * this.scale;
         ctx.lineCap = 'round';
-        if (isBioluminescent) {
-          ctx.shadowColor = '#00f5ff';
-          ctx.shadowBlur = 14;
+        ctx.beginPath();
+        for (let i = 0; i < joints.length - 3; i++) {
+          const j = joints[i];
+          if (i === 0) ctx.moveTo(j.pos.x, -1.2 * this.scale);
+          else ctx.lineTo(j.pos.x, -1.2 * this.scale);
         }
+        ctx.strokeStyle = isBioluminescent ? '#7df9ff' : '#58d9e0';
+        ctx.lineWidth = 2.3 * this.scale;
         ctx.stroke();
 
         ctx.beginPath();
         for (let i = 3; i < joints.length - 1; i++) {
           const j = joints[i];
-          if (i === 3) ctx.moveTo(j.pos.x, j.width * 0.3);
-          else ctx.lineTo(j.pos.x, j.width * 0.3);
+          if (i === 3) ctx.moveTo(j.pos.x, j.width * 0.25);
+          else ctx.lineTo(j.pos.x, j.width * 0.25);
         }
-        ctx.strokeStyle = '#ff1744';
-        ctx.lineWidth = 3.0 * this.scale;
+        ctx.strokeStyle = '#c44545';
+        ctx.lineWidth = 2.4 * this.scale;
         ctx.stroke();
         break;
       }
 
       case 'discus-bands': {
+        ctx.strokeStyle = 'rgba(79, 168, 181, 0.5)';
+        ctx.lineWidth = 2.0;
+        for (let i = 1; i < joints.length - 2; i += 2) {
+          const j = joints[i];
+          ctx.beginPath();
+          ctx.moveTo(j.pos.x, -j.width * 0.6);
+          ctx.quadraticCurveTo(j.pos.x + 3, 0, j.pos.x - 1, j.width * 0.6);
+          ctx.stroke();
+        }
+        break;
+      }
+
+      case 'angel-stripes': {
+        ctx.strokeStyle = 'rgba(212, 180, 87, 0.45)';
+        ctx.lineWidth = 2.2;
         for (let i = 2; i < joints.length - 2; i += 2) {
           const j = joints[i];
           ctx.beginPath();
-          ctx.moveTo(j.pos.x, -j.width * 0.45);
-          ctx.lineTo(j.pos.x, j.width * 0.45);
-          ctx.strokeStyle = 'rgba(0, 229, 255, 0.45)';
-          ctx.lineWidth = 2.5;
+          ctx.moveTo(j.pos.x, -j.width * 0.6);
+          ctx.lineTo(j.pos.x - 2, j.width * 0.6);
           ctx.stroke();
         }
         break;
       }
 
       case 'mandarin-swirls': {
+        ctx.strokeStyle = '#2c5b8f';
+        ctx.lineWidth = 2.0;
         for (let i = 1; i < joints.length - 2; i++) {
           const j = joints[i];
           ctx.beginPath();
-          ctx.arc(j.pos.x, 0, j.width * 0.4, 0, Math.PI * 1.3);
-          ctx.strokeStyle = '#2979ff';
-          ctx.lineWidth = 2.2;
+          ctx.arc(j.pos.x, 0, j.width * 0.34, 0, Math.PI * 1.25);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(73, 158, 138, 0.65)';
+        ctx.lineWidth = 1.4;
+        for (let i = 2; i < joints.length - 2; i += 2) {
+          const j = joints[i];
+          ctx.beginPath();
+          ctx.arc(j.pos.x, -2, j.width * 0.24, Math.PI * 0.5, Math.PI * 1.9);
           ctx.stroke();
         }
         break;
       }
 
       case 'shark-blacktip': {
-        ctx.fillStyle = '#ffffff';
+        // Subtle crisp countershading line + 5 fine gill slits
+        ctx.fillStyle = 'rgba(225, 232, 235, 0.72)';
         ctx.beginPath();
-        ctx.moveTo(joints[0].pos.x, 2);
-        for (let i = 1; i < joints.length - 1; i++) {
-          ctx.lineTo(joints[i].pos.x, joints[i].width * 0.48);
+        ctx.moveTo(joints[0].pos.x + 2, 2);
+        for (let i = 1; i < joints.length; i++) {
+          ctx.lineTo(joints[i].pos.x, joints[i].width * 0.14);
         }
-        ctx.lineTo(joints[joints.length - 2].pos.x, 0);
+        ctx.lineTo(joints[joints.length - 1].pos.x, joints[joints.length - 1].width * 0.6);
+        for (let i = joints.length - 1; i >= 0; i--) {
+          ctx.lineTo(joints[i].pos.x, joints[i].width * 0.6);
+        }
         ctx.closePath();
-        ctx.globalAlpha = 0.85;
         ctx.fill();
 
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.3)';
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = 'rgba(24, 34, 42, 0.45)';
+        ctx.lineWidth = 1.0;
         for (let g = 0; g < 5; g++) {
-          const gx = joints[1].pos.x - g * 3.5;
+          const gx = joints[1].pos.x - g * 3.8 * this.scale;
           ctx.beginPath();
-          ctx.moveTo(gx, -4);
-          ctx.lineTo(gx, 5);
+          ctx.moveTo(gx, -3 * this.scale);
+          ctx.quadraticCurveTo(gx - 1.2, 1 * this.scale, gx, 5 * this.scale);
           ctx.stroke();
         }
         break;
       }
     }
-
-    ctx.restore();
   }
 
   private drawHeadFeatures(ctx: CanvasRenderingContext2D, head: { pos: Vector2D; angle: number; width: number }): void {
-    const eyeX = head.pos.x + 3;
-    const eyeY = -head.width * 0.16;
-    const eyeRadius = 3.6 * this.scale;
+    const eyeX = head.pos.x - 1.5 * this.scale;
+    const eyeY = -head.width * 0.14;
+    const eyeR = Math.max(1.5, Math.min(3.4, 2.5 * this.scale * (this.species.baseLength / 58)));
 
+    // Subtle natural recessed eye (no cartoonish giant white sclera ring!)
     ctx.beginPath();
-    ctx.arc(eyeX, eyeY, eyeRadius, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
+    ctx.arc(eyeX, eyeY, eyeR * 1.12, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(15, 22, 28, 0.45)';
     ctx.fill();
 
+    // Soft metallic iris
     ctx.beginPath();
-    ctx.arc(eyeX + 0.4, eyeY, eyeRadius * 0.8, 0, Math.PI * 2);
-    ctx.fillStyle = this.species.id === 'discus' ? '#d50000' : (this.species.id === 'clownfish' ? '#ff9100' : '#222222');
+    ctx.arc(eyeX, eyeY, eyeR, 0, Math.PI * 2);
+    ctx.fillStyle = this.species.id === 'discus' ? '#a64d3f' : this.species.id === 'clownfish' ? '#c98838' : '#7a8a92';
     ctx.fill();
 
+    // Deep dark pupil
     ctx.beginPath();
-    ctx.arc(eyeX + 0.6, eyeY, eyeRadius * 0.5, 0, Math.PI * 2);
-    ctx.fillStyle = '#080808';
+    ctx.arc(eyeX + eyeR * 0.1, eyeY, eyeR * 0.62, 0, Math.PI * 2);
+    ctx.fillStyle = '#0c1014';
     ctx.fill();
 
+    // Tiny soft wet specular glint
     ctx.beginPath();
-    ctx.arc(eyeX - 0.9, eyeY - 0.9, eyeRadius * 0.32, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
+    ctx.arc(eyeX - eyeR * 0.25, eyeY - eyeR * 0.28, eyeR * 0.24, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
     ctx.fill();
 
-    ctx.beginPath();
-    ctx.arc(head.pos.x - 5, 0, head.width * 0.38, -Math.PI * 0.4, Math.PI * 0.4);
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    const mouthExt = this.mouthOpen * 4;
-    ctx.beginPath();
-    ctx.moveTo(head.pos.x + 6 + mouthExt, 1);
-    ctx.lineTo(head.pos.x + 3, 2);
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
-    ctx.lineWidth = 1.1;
-    ctx.stroke();
+    // Soft gill operculum curve
+    if (this.species.id !== 'reef-shark') {
+      ctx.beginPath();
+      ctx.arc(head.pos.x - 7 * this.scale, 0, head.width * 0.36, -Math.PI * 0.36, Math.PI * 0.36);
+      ctx.strokeStyle = 'rgba(10, 18, 24, 0.22)';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+    }
   }
 }
