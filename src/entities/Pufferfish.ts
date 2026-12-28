@@ -83,24 +83,26 @@ export class Pufferfish {
     }
 
     // Gentle clumsy swimming
+    const dtScale = delta * 60;
     const maxSpd = this.isPuffed ? 0.4 : 1.2;
     this.vel.limit(maxSpd);
-    this.vel.mult(0.98);
+    this.vel.mult(Math.pow(0.98, dtScale));
 
     // Water boundaries
     const pad = 90 * this.scale;
     if (this.pos.x < pad) {
       this.targetFacing = 1;
-      this.vel.x += 0.2;
+      this.vel.x += 0.2 * dtScale;
     } else if (this.pos.x > w - pad) {
       this.targetFacing = -1;
-      this.vel.x -= 0.2;
+      this.vel.x -= 0.2 * dtScale;
     }
 
-    if (this.pos.y < 100) this.vel.y += 0.08;
-    if (this.pos.y > h - 110) this.vel.y -= 0.08;
+    if (this.pos.y < 100) this.vel.y += 0.08 * dtScale;
+    if (this.pos.y > h - 110) this.vel.y -= 0.08 * dtScale;
 
-    this.pos.add(this.vel);
+    this.pos.x += this.vel.x * dtScale;
+    this.pos.y += this.vel.y * dtScale;
 
     // Hard boundary clamping & deflection
     const minX = 45 * this.scale;
@@ -154,9 +156,9 @@ export class Pufferfish {
     soundManager.playEat();
   }
 
-  public drawShadow(ctx: CanvasRenderingContext2D, tankHeight: number): void {
+  public drawShadow(ctx: CanvasRenderingContext2D, tankHeight: number, sandY?: number): void {
     const baseW = (32 + this.puffAmount * 16) * this.scale;
-    drawCreatureShadow(ctx, this.pos.x, this.pos.y, baseW, tankHeight, 0.36, 10);
+    drawCreatureShadow(ctx, this.pos.x, this.pos.y, baseW, tankHeight, 0.36, 10, sandY);
   }
 
   public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false): void {
@@ -205,79 +207,114 @@ export class Pufferfish {
     ctx.fill();
     ctx.restore();
 
-    // 2. Main Pufferfish Body (natural sandy mottled cream & olive-brown)
-    ctx.beginPath();
-    ctx.ellipse(0, 0, bodyW, bodyH, 0, 0, Math.PI * 2);
+    // 2. Main Pufferfish Body (natural sandy mottled olive-brown dorsal & pale cream belly)
+    const tracePuffBody = () => {
+      ctx.beginPath();
+      ctx.moveTo(bodyW, 1);
+      ctx.bezierCurveTo(bodyW * 0.96, -bodyH * 0.72, bodyW * 0.34, -bodyH * 1.06, -bodyW * 0.14, -bodyH * 0.96);
+      ctx.bezierCurveTo(-bodyW * 0.72, -bodyH * 0.84, -bodyW * 0.98, -bodyH * 0.36, -bodyW * 0.92, 0);
+      ctx.bezierCurveTo(-bodyW * 0.98, bodyH * 0.42, -bodyW * 0.68, bodyH * 0.92, -bodyW * 0.08, bodyH * 0.98);
+      ctx.bezierCurveTo(bodyW * 0.46, bodyH * 1.02, bodyW * 0.96, bodyH * 0.66, bodyW, 1);
+      ctx.closePath();
+    };
 
-    const puffGrad = ctx.createRadialGradient(-4, -8, 2, 0, 0, bodyW * 1.05);
-    puffGrad.addColorStop(0, '#dbd0b8');
-    puffGrad.addColorStop(0.55, '#b8a484');
-    puffGrad.addColorStop(1, '#6e5e48');
-    ctx.fillStyle = puffGrad;
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(56, 46, 36, 0.35)';
-    ctx.lineWidth = 1.0;
-    ctx.stroke();
-
-    // 3. Soft Spines (erect only when puffed!)
+    // 3. Tapered Conical Spines (erect only when puffed!)
     if (p > 0.05) {
-      ctx.strokeStyle = 'rgba(72, 60, 48, 0.72)';
-      ctx.lineWidth = 1.4;
+      ctx.fillStyle = 'rgba(218, 206, 182, 0.78)';
+      ctx.strokeStyle = 'rgba(78, 66, 52, 0.55)';
+      ctx.lineWidth = 0.7;
       const spineCount = 18;
       for (let s = 0; s < spineCount; s++) {
         const angle = (s / spineCount) * Math.PI * 2;
-        const sx = Math.cos(angle) * bodyW * 0.96;
-        const sy = Math.sin(angle) * bodyH * 0.96;
-        const spineLen = p * 11;
+        const bx = Math.cos(angle) * bodyW * 0.92;
+        const by = Math.sin(angle) * bodyH * 0.92;
+        const tx = Math.cos(angle) * (bodyW * 0.92 + p * 11);
+        const ty = Math.sin(angle) * (bodyH * 0.92 + p * 11);
+        const px = -Math.sin(angle) * 2.1;
+        const py = Math.cos(angle) * 2.1;
         ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.lineTo(sx + Math.cos(angle) * spineLen, sy + Math.sin(angle) * spineLen);
+        ctx.moveTo(bx + px, by + py);
+        ctx.lineTo(tx, ty);
+        ctx.lineTo(bx - px, by - py);
+        ctx.closePath();
+        ctx.fill();
         ctx.stroke();
       }
     }
 
-    // 4. Subtle Mottled Freckles
-    ctx.fillStyle = 'rgba(66, 52, 38, 0.52)';
+    tracePuffBody();
+    const puffGrad = ctx.createLinearGradient(0, -bodyH, 0, bodyH);
+    puffGrad.addColorStop(0, '#827158');
+    puffGrad.addColorStop(0.45, '#b8a586');
+    puffGrad.addColorStop(0.76, '#dcd2bd');
+    puffGrad.addColorStop(1, '#ede6d6');
+    ctx.fillStyle = puffGrad;
+    ctx.fill();
+
+    // 4. Subtle Clipped Mottled Freckles & Dorsal Spots
+    ctx.save();
+    tracePuffBody();
+    ctx.clip();
+    ctx.fillStyle = 'rgba(62, 48, 36, 0.44)';
     const spotCoords = [
-      { x: -13, y: -5, r: 2.6 }, { x: -7, y: 5, r: 2.1 }, { x: -1, y: -9, r: 2.8 },
-      { x: 7, y: 2, r: 2.0 }, { x: 12, y: -7, r: 2.2 }, { x: -16, y: 2, r: 2.3 }
+      { x: -16, y: -6, r: 2.8 }, { x: -8, y: -11, r: 3.1 }, { x: 2, y: -9, r: 2.6 },
+      { x: 11, y: -7, r: 2.2 }, { x: -4, y: -2, r: 2.9 }, { x: 7, y: 1, r: 2.2 },
+      { x: -14, y: 3, r: 2.3 }, { x: -21, y: 1, r: 2.0 }, { x: 16, y: -2, r: 1.7 }
     ];
     for (const sp of spotCoords) {
       ctx.beginPath();
-      ctx.ellipse(sp.x * (1 + p * 0.38), sp.y * (1 + p * 0.38), sp.r * 1.15, sp.r * 0.85, 0.3, 0, Math.PI * 2);
+      ctx.ellipse(sp.x * (1 + p * 0.36), sp.y * (1 + p * 0.36), sp.r * 1.25, sp.r * 0.85, 0.25, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
 
-    // 5. Soft Natural Eye
-    const eyeX = bodyW * 0.48;
-    const eyeY = -bodyH * 0.22;
+    tracePuffBody();
+    ctx.strokeStyle = 'rgba(56, 46, 36, 0.34)';
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+
+    // 5. Realistic Large Puffer Eye with golden-olive iris
+    const eyeX = bodyW * 0.50;
+    const eyeY = -bodyH * 0.24;
+    ctx.fillStyle = 'rgba(42, 34, 24, 0.42)';
     ctx.beginPath();
-    ctx.arc(eyeX, eyeY, 3.8, 0, Math.PI * 2);
-    ctx.fillStyle = '#c4a86e';
+    ctx.arc(eyeX, eyeY, 4.4, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(eyeX + 0.3, eyeY, 2.4, 0, Math.PI * 2);
+    ctx.arc(eyeX, eyeY, 3.8, 0, Math.PI * 2);
+    ctx.fillStyle = '#c4a86c';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(eyeX + 0.3, eyeY, 2.35, 0, Math.PI * 2);
     ctx.fillStyle = '#0f1215';
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(eyeX - 0.9, eyeY - 1.0, 0.9, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.arc(eyeX - 1.0, eyeY - 1.0, 0.95, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
     ctx.fill();
 
-    // 6. Cute Beak Mouth
+    // 6. Realistic Fused Beak Mouth (natural ivory-tan tooth plates)
+    ctx.fillStyle = '#dfd6c2';
     ctx.beginPath();
-    ctx.arc(bodyW * 0.95, 1, 3.0, -Math.PI * 0.4, Math.PI * 0.4);
-    ctx.strokeStyle = '#d84315';
-    ctx.lineWidth = 2.0;
+    ctx.ellipse(bodyW * 0.94, 2.2, 2.8, 2.2, 0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(58, 46, 36, 0.62)';
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.moveTo(bodyW * 0.84, 2.4);
+    ctx.quadraticCurveTo(bodyW * 0.93, 3.0, bodyW * 1.01, 2.0);
     ctx.stroke();
 
-    // 7. Rapid Fluttering Pectoral Fin
+    // 7. Rapid Fluttering Translucent Pectoral Fin
     ctx.save();
-    ctx.translate(2, 6);
-    ctx.rotate(Math.sin(this.finPhase * 1.5) * 0.4);
+    ctx.translate(bodyW * 0.14, bodyH * 0.22);
+    ctx.rotate(Math.sin(this.finPhase * 1.5) * 0.36);
     ctx.beginPath();
-    ctx.ellipse(0, 0, 7, 5, 0.4, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-5, 8, -11, 4.5);
+    ctx.quadraticCurveTo(-7, -1, 0, 0);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(232, 224, 205, 0.52)';
     ctx.fill();
     ctx.restore();
 

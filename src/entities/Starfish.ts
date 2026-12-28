@@ -99,17 +99,32 @@ export class Starfish {
     ctx.translate(this.pos.x, this.pos.y);
     ctx.scale(this.scale, this.scale * 0.62); // subtle flat perspective resting on sand!
 
-    const rOuter = 20;
-    const rInner = 6.8;
+    const rOuter = 20.5;
+    const rInner = 6.2;
     ctx.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const flex = Math.sin(this.phase + i * 0.9) * 1.1;
-      const ang = (i * Math.PI) / 5 - Math.PI / 2;
-      const r = (i % 2 === 0 ? rOuter + flex : rInner);
-      const px = Math.cos(ang) * r;
-      const py = Math.sin(ang) * r;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.quadraticCurveTo(px * 0.95, py * 0.95, px, py);
+    for (let i = 0; i < 5; i++) {
+      const a0 = (i * Math.PI * 2) / 5 - Math.PI / 2;
+      const aMid = a0 + Math.PI / 5;
+      const aNext = a0 + (Math.PI * 2) / 5;
+      const flex = Math.sin(this.phase + i * 1.1) * 1.2;
+      const tipR = rOuter + flex;
+      const tipX = Math.cos(a0) * tipR;
+      const tipY = Math.sin(a0) * tipR;
+      const valX = Math.cos(aMid) * rInner;
+      const valY = Math.sin(aMid) * rInner;
+      const nextFlex = Math.sin(this.phase + (i + 1) * 1.1) * 1.2;
+      const nextTipX = Math.cos(aNext) * (rOuter + nextFlex);
+      const nextTipY = Math.sin(aNext) * (rOuter + nextFlex);
+
+      const tOff = 0.22;
+      const c1x = Math.cos(a0 + tOff) * (tipR * 0.85);
+      const c1y = Math.sin(a0 + tOff) * (tipR * 0.85);
+      const c2x = Math.cos(aNext - tOff) * ((rOuter + nextFlex) * 0.85);
+      const c2y = Math.sin(aNext - tOff) * ((rOuter + nextFlex) * 0.85);
+
+      if (i === 0) ctx.moveTo(tipX, tipY);
+      ctx.quadraticCurveTo(c1x, c1y, valX, valY);
+      ctx.quadraticCurveTo(c2x, c2y, nextTipX, nextTipY);
     }
     ctx.closePath();
 
@@ -119,12 +134,15 @@ export class Starfish {
       grad.addColorStop(0.55, '#336599');
       grad.addColorStop(1, '#1d3b5c');
     } else {
-      grad.addColorStop(0, '#d6b894');
+      grad.addColorStop(0, '#d9bd99');
       grad.addColorStop(0.6, '#b08b63');
       grad.addColorStop(1, '#6e5138');
     }
     ctx.fillStyle = grad;
     ctx.fill();
+    ctx.strokeStyle = isBlue ? 'rgba(20, 44, 68, 0.35)' : 'rgba(68, 46, 28, 0.35)';
+    ctx.lineWidth = 0.85;
+    ctx.stroke();
 
     // Chocolate Chip dark tubercles along arms!
     if (!isBlue) {

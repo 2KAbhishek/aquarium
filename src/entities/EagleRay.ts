@@ -68,25 +68,27 @@ export class EagleRay {
     );
 
     // Wing flight wave propulsion
-    this.vel.x += this.facing * 0.025 * delta * 60;
-    this.vel.mult(0.98);
+    const dtScale = delta * 60;
+    this.vel.x += this.facing * 0.025 * dtScale;
+    this.vel.mult(Math.pow(0.98, dtScale));
 
     // Hover bounds
-    if (this.pos.y < 110) this.vel.y += 0.04;
-    if (this.pos.y > h - 130) this.vel.y -= 0.04;
+    if (this.pos.y < 110) this.vel.y += 0.04 * dtScale;
+    if (this.pos.y > h - 130) this.vel.y -= 0.04 * dtScale;
 
     const pad = 120 * this.scale;
     if (this.pos.x < pad) {
       this.targetFacing = 1;
-      this.vel.x += 0.06 * delta * 60;
+      this.vel.x += 0.06 * dtScale;
     } else if (this.pos.x > w - pad) {
       this.targetFacing = -1;
-      this.vel.x -= 0.06 * delta * 60;
+      this.vel.x -= 0.06 * dtScale;
     }
 
     this.vel.limit(1.6);
 
-    this.pos.add(this.vel);
+    this.pos.x += this.vel.x * dtScale;
+    this.pos.y += this.vel.y * dtScale;
 
     if (this.turnLockTimer > 0) this.turnLockTimer -= delta;
 
@@ -142,8 +144,8 @@ export class EagleRay {
     soundManager.playEat();
   }
 
-  public drawShadow(ctx: CanvasRenderingContext2D, tankHeight: number): void {
-    drawCreatureShadow(ctx, this.pos.x, this.pos.y, 75 * this.scale, tankHeight, 0.32, 10);
+  public drawShadow(ctx: CanvasRenderingContext2D, tankHeight: number, sandY?: number): void {
+    drawCreatureShadow(ctx, this.pos.x, this.pos.y, 75 * this.scale, tankHeight, 0.32, 10, sandY);
   }
 
   public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false): void {
@@ -185,26 +187,26 @@ export class EagleRay {
     ctx.fillStyle = '#283d52';
     ctx.fill();
 
-    // 3. Sculpted Diamond Body & Pectoral Wings
+    // 3. Sculpted Diamond Body, Pectoral Wings & Rounded Eagle-Ray Duckbill Snout
     ctx.beginPath();
-    ctx.moveTo(54, 0);
-    ctx.quadraticCurveTo(44, -12, 26, -16);
+    ctx.moveTo(52, 0);
+    ctx.bezierCurveTo(50, -9, 38, -14, 24, -16);
     ctx.quadraticCurveTo(8, -24 + wingWave * 0.6, -10, -44 + wingWave);
     ctx.quadraticCurveTo(-25, -18 + wingWave * 0.3, -44, 0);
     ctx.quadraticCurveTo(-25, 18 - wingWave * 0.3, -10, 44 - wingWave);
-    ctx.quadraticCurveTo(8, 24 - wingWave * 0.6, 26, 16);
-    ctx.quadraticCurveTo(44, 12, 54, 0);
+    ctx.quadraticCurveTo(8, 24 - wingWave * 0.6, 24, 16);
+    ctx.bezierCurveTo(38, 14, 50, 9, 52, 0);
     ctx.closePath();
 
     const rayGrad = ctx.createRadialGradient(4, -6, 6, 0, 0, 52);
-    rayGrad.addColorStop(0, '#3a5369');
+    rayGrad.addColorStop(0, '#3e5970');
     rayGrad.addColorStop(0.55, '#243647');
     rayGrad.addColorStop(1, '#14202c');
 
     ctx.fillStyle = rayGrad;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(220, 238, 248, 0.16)';
-    ctx.lineWidth = 1.0;
+    ctx.strokeStyle = 'rgba(218, 236, 246, 0.24)';
+    ctx.lineWidth = 1.2;
     ctx.stroke();
 
     // 4. Pearl-White Ocellated Spots

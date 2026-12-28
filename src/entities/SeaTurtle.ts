@@ -72,14 +72,15 @@ export class SeaTurtle {
     );
 
     // Propulsion impulse during downstroke (gentle & rhythmic for an ancient sea turtle)
-    this.vel.x += this.facing * flapPower * 0.025 * delta * 60;
-    this.vel.mult(0.975);
+    const dtScale = delta * 60;
+    this.vel.x += this.facing * flapPower * 0.025 * dtScale;
+    this.vel.mult(Math.pow(0.975, dtScale));
 
     // Surfacing behavior to breathe air
     this.breathTimer -= delta;
     if (this.breathTimer <= 0) {
       // Gentle ascent toward surface
-      this.vel.y += -0.025 * delta * 60;
+      this.vel.y += -0.025 * dtScale;
       if (this.pos.y <= 75) {
         // Reached surface! Take breath
         soundManager.playBubblePop();
@@ -88,24 +89,25 @@ export class SeaTurtle {
       }
     } else {
       // Gentle depth hover
-      if (this.pos.y < 120) this.vel.y += 0.02;
-      if (this.pos.y > h - 140) this.vel.y -= 0.03;
+      if (this.pos.y < 120) this.vel.y += 0.02 * dtScale;
+      if (this.pos.y > h - 140) this.vel.y -= 0.03 * dtScale;
     }
 
     // Boundaries & Guidance
     const pad = 110 * this.scale;
     if (this.pos.x < pad) {
       this.targetFacing = 1;
-      this.vel.x += 0.05 * delta * 60;
+      this.vel.x += 0.05 * dtScale;
     } else if (this.pos.x > w - pad) {
       this.targetFacing = -1;
-      this.vel.x -= 0.05 * delta * 60;
+      this.vel.x -= 0.05 * dtScale;
     }
 
     // Strict speed cap for serene, ancient turtle gliding
     this.vel.limit(1.25);
 
-    this.pos.add(this.vel);
+    this.pos.x += this.vel.x * dtScale;
+    this.pos.y += this.vel.y * dtScale;
 
     if (this.turnLockTimer > 0) this.turnLockTimer -= delta;
 
@@ -162,8 +164,8 @@ export class SeaTurtle {
     soundManager.playEat();
   }
 
-  public drawShadow(ctx: CanvasRenderingContext2D, tankHeight: number): void {
-    drawCreatureShadow(ctx, this.pos.x, this.pos.y, 65 * this.scale, tankHeight, 0.35, 12);
+  public drawShadow(ctx: CanvasRenderingContext2D, tankHeight: number, sandY?: number): void {
+    drawCreatureShadow(ctx, this.pos.x, this.pos.y, 65 * this.scale, tankHeight, 0.35, 12, sandY);
   }
 
   public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false): void {

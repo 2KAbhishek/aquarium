@@ -128,78 +128,102 @@ export class HermitCrab {
     ctx.translate(this.pos.x, this.pos.y);
     ctx.scale(this.facing * this.scale, this.scale);
 
-    // 1. Walking Legs
-    ctx.strokeStyle = '#b85b2c';
-    ctx.lineWidth = 2.2;
+    // 1. Multi-jointed Walking Legs (natural russet & cream bands)
     ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     for (let l = 0; l < 3; l++) {
-      const legWave = Math.sin(this.legPhase + l * 1.5) * 4;
-      const lx = 4 - l * 7;
+      const legWave = Math.sin(this.legPhase + l * 1.55) * 3.2;
+      const lx = 5 - l * 5.2;
+      ctx.strokeStyle = l === 1 ? '#8c3d28' : '#a84f32';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.moveTo(lx, 0);
-      ctx.lineTo(lx + 7, 7 + legWave);
-      ctx.lineTo(lx + 11, 11);
+      ctx.moveTo(lx, 1);
+      ctx.lineTo(lx + 4.5, 5.5 + legWave * 0.45);
+      ctx.lineTo(lx + 8.5, 11 + Math.max(-2, legWave * 0.35));
+      ctx.stroke();
+      ctx.strokeStyle = '#e0d3c0';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(lx + 3.2, 4.3);
+      ctx.lineTo(lx + 5.6, 6.6 + legWave * 0.45);
       ctx.stroke();
     }
 
-    // 2. Weathered Spiral Conch Shell
+    // 2. Sculpted Tapered Conical Spiral Conch Shell
     ctx.save();
-    ctx.translate(-9, -8);
+    ctx.translate(-6, -6);
+    ctx.rotate(-0.34);
     ctx.beginPath();
-    ctx.ellipse(0, 0, 15, 11, -0.22, 0, Math.PI * 2);
-    const shellGrad = ctx.createRadialGradient(-3, -3, 2, 0, 0, 14);
-    shellGrad.addColorStop(0, '#cfc2b2');
-    shellGrad.addColorStop(0.6, '#9c8672');
-    shellGrad.addColorStop(1, '#544336');
+    ctx.moveTo(9, -7);
+    ctx.quadraticCurveTo(2, -13, -10, -7);
+    ctx.quadraticCurveTo(-20, -2, -23, 2);
+    ctx.quadraticCurveTo(-16, 9, -2, 9);
+    ctx.quadraticCurveTo(8, 8, 9, -7);
+    ctx.closePath();
+
+    const shellGrad = ctx.createLinearGradient(-20, -8, 8, 8);
+    shellGrad.addColorStop(0, '#6e5744');
+    shellGrad.addColorStop(0.35, '#a8927c');
+    shellGrad.addColorStop(0.7, '#d1c2b0');
+    shellGrad.addColorStop(1, '#5d4a3a');
     ctx.fillStyle = shellGrad;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(42, 32, 26, 0.5)';
-    ctx.lineWidth = 1.0;
+    ctx.strokeStyle = 'rgba(42, 32, 24, 0.52)';
+    ctx.lineWidth = 0.9;
     ctx.stroke();
 
-    ctx.beginPath();
-    ctx.arc(0, 0, 7, 0, Math.PI * 1.4);
-    ctx.stroke();
+    // Realistic stepped whorl ridges across shell
+    ctx.strokeStyle = 'rgba(62, 46, 34, 0.42)';
+    ctx.lineWidth = 1.0;
+    for (const wx of [2, -4, -10, -15]) {
+      ctx.beginPath();
+      ctx.moveTo(wx, -9 + Math.abs(wx) * 0.25);
+      ctx.quadraticCurveTo(wx - 2.5, 0, wx + 1, 8 - Math.abs(wx) * 0.22);
+      ctx.stroke();
+    }
     ctx.restore();
 
-    // 3. Crab Body (Thorax)
+    // 3. Textured Rust-Coral Thorax
     ctx.beginPath();
-    ctx.ellipse(6, 0, 8, 6, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#e65100';
+    ctx.ellipse(5, 1, 7.5, 5.5, 0.1, 0, Math.PI * 2);
+    ctx.fillStyle = '#b34d2e';
     ctx.fill();
 
-    // 4. Stalk Eyes
-    ctx.strokeStyle = '#ff6d00';
-    ctx.lineWidth = 1.6;
+    // 4. Stalked Eyes
+    ctx.strokeStyle = '#c9623d';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(8, -2);
-    ctx.lineTo(13, -8);
-    ctx.moveTo(6, -2);
-    ctx.lineTo(9, -8);
+    ctx.lineTo(13, -8.5);
+    ctx.moveTo(5.5, -2.5);
+    ctx.lineTo(8.5, -8.8);
     ctx.stroke();
 
-    ctx.fillStyle = '#080808';
+    ctx.fillStyle = '#0c0d10';
     ctx.beginPath();
-    ctx.arc(13, -8, 1.8, 0, Math.PI * 2);
-    ctx.arc(9, -8, 1.8, 0, Math.PI * 2);
+    ctx.arc(13, -8.5, 1.75, 0, Math.PI * 2);
+    ctx.arc(8.5, -8.8, 1.65, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.beginPath();
+    ctx.arc(12.5, -9.0, 0.55, 0, Math.PI * 2);
+    ctx.arc(8.0, -9.3, 0.55, 0, Math.PI * 2);
     ctx.fill();
 
-    // Specular highlight on eyes
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(12.5, -8.5, 0.6, 0, Math.PI * 2);
-    ctx.arc(8.5, -8.5, 0.6, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 5. Pincers / Claws
+    // 5. Articulated Asymmetric Pincers / Claws
     ctx.save();
-    ctx.translate(14, 2);
+    ctx.translate(10, 2.5);
     ctx.rotate(this.clawPinch);
+    ctx.fillStyle = '#a33a27';
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(8, -6, 14, -2);
-    ctx.quadraticCurveTo(8, 2, 0, 0);
-    ctx.fillStyle = '#d50000';
+    ctx.quadraticCurveTo(6, -5.5, 12.5, -1.8);
+    ctx.quadraticCurveTo(6, 3.2, 0, 1.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#dfd2bf';
+    ctx.beginPath();
+    ctx.ellipse(9.5, -1.0, 2.2, 0.9, -0.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 

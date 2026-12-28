@@ -91,12 +91,13 @@ export class Jellyfish {
     const maxHeading = -Math.PI * 0.28;
 
     // Boundaries & Natural Guidance
+    const dtScale = delta * 60;
     const pad = 70;
     if (this.pos.x < pad) {
-      this.vel.x += 0.06;
+      this.vel.x += 0.06 * dtScale;
       this.heading = Math.min(maxHeading, Math.max(minHeading, this.heading + delta * 1.5));
     } else if (this.pos.x > w - pad) {
-      this.vel.x -= 0.06;
+      this.vel.x -= 0.06 * dtScale;
       this.heading = Math.max(minHeading, Math.min(maxHeading, this.heading - delta * 1.5));
     } else {
       // Gentle natural steering drift
@@ -106,26 +107,27 @@ export class Jellyfish {
 
     // Propulsion impulse during contraction phase
     if (rawPulse > 0.35 && this.pos.y > 90) {
-      const impulse = 0.52 * this.scale * delta * 60;
+      const impulse = 0.52 * this.scale * dtScale;
       this.vel.x += Math.cos(this.heading) * impulse * 0.08;
       this.vel.y += Math.sin(this.heading) * impulse * 0.08;
     } else {
       // Natural gentle negative buoyancy during relaxation: drifts slowly downward upright
-      this.vel.y += 0.014;
+      this.vel.y += 0.014 * dtScale;
     }
 
     // Water surface tension & bottom avoidance
     if (this.pos.y < 85) {
-      this.vel.y += 0.05; // Gently bob down from water surface
+      this.vel.y += 0.05 * dtScale; // Gently bob down from water surface
     }
     if (this.pos.y > h - 120) {
-      this.vel.y -= 0.05; // Gently rise from sand
+      this.vel.y -= 0.05 * dtScale; // Gently rise from sand
     }
 
     // Water drag
-    this.vel.mult(0.965);
+    this.vel.mult(Math.pow(0.965, dtScale));
 
-    this.pos.add(this.vel);
+    this.pos.x += this.vel.x * dtScale;
+    this.pos.y += this.vel.y * dtScale;
 
     // Soft clamp within tank
     this.pos.x = Math.max(pad * 0.6, Math.min(w - pad * 0.6, this.pos.x));
@@ -261,9 +263,9 @@ export class Jellyfish {
       ctx.stroke();
     }
 
-    // 4. Four Subtle Horseshoe Gonads
-    const gRadius = 5.5 * this.scale;
-    const gDist = 10 * this.scale;
+    // 4. Four Subtle Translucent Horseshoe Gonads
+    const gRadius = 5.2 * this.scale;
+    const gDist = 9.5 * this.scale;
     for (let a = 0; a < 4; a++) {
       const angle = (a * Math.PI) / 2 + Math.PI / 4;
       const gx = Math.cos(angle) * gDist;
@@ -271,8 +273,12 @@ export class Jellyfish {
 
       ctx.beginPath();
       ctx.arc(gx, gy, gRadius, angle, angle + Math.PI * 1.5);
-      ctx.strokeStyle = isBioluminescent ? 'rgba(195, 178, 235, 0.62)' : 'rgba(220, 198, 225, 0.48)';
-      ctx.lineWidth = 1.8 * this.scale;
+      ctx.strokeStyle = isGolden
+        ? 'rgba(225, 178, 120, 0.34)'
+        : isBioluminescent
+          ? 'rgba(195, 178, 235, 0.42)'
+          : 'rgba(220, 198, 225, 0.28)';
+      ctx.lineWidth = 1.35 * this.scale;
       ctx.stroke();
     }
 

@@ -101,22 +101,23 @@ export class Octopus {
     }
 
     // Gentle hover preference in lower-middle water column
-    if (this.pos.y < h * 0.28) this.vel.y += 0.022;
-    if (this.pos.y > h - 115) this.vel.y -= 0.028;
+    const dtScale = dt * 60;
+    if (this.pos.y < h * 0.28) this.vel.y += 0.022 * dtScale;
+    if (this.pos.y > h - 115) this.vel.y -= 0.028 * dtScale;
 
     const padX = 95 * this.scale;
     if (this.pos.x < padX) {
       this.targetFacing = 1;
-      this.vel.x += 0.045;
+      this.vel.x += 0.045 * dtScale;
     } else if (this.pos.x > w - padX) {
       this.targetFacing = -1;
-      this.vel.x -= 0.045;
+      this.vel.x -= 0.045 * dtScale;
     } else if (Math.abs(this.vel.x) > 0.22) {
       this.targetFacing = this.vel.x > 0 ? 1 : -1;
     }
 
     this.vel.limit(1.25);
-    this.vel.mult(0.978);
+    this.vel.mult(Math.pow(0.978, dtScale));
 
     this.pos.x += this.vel.x * dt * 52;
     this.pos.y += this.vel.y * dt * 52;
@@ -143,6 +144,32 @@ export class Octopus {
         const wave = Math.sin(this.pulsePhase * 1.4 + arm.phase - s * 0.55) * (2.6 + s * 0.45) * this.scale;
         const targetX = prev.x - forward * segLen * 0.92;
         const targetY = prev.y + arm.baseOffsetY * 0.14 + wave * 0.25;
+        const dx = curr.x - prev.x + (targetX - curr.x) * 0.35;
+        const dy = curr.y - prev.y + (targetY - curr.y) * 0.35;
+        const dist = Math.hypot(dx, dy) || 1;
+        curr.x = prev.x + (dx / dist) * segLen;
+        curr.y = prev.y + (dy / dist) * segLen;
+      }
+    }
+  }
+
+  public updatePreview(delta: number, anchorX: number, anchorY: number): void {
+    const dt = Math.min(0.05, delta);
+    this.pulsePhase += dt * 2.2;
+    this.facing = 1;
+    this.targetFacing = 1;
+    this.yaw = 0;
+    this.pos.set(anchorX, anchorY);
+    for (let a = 0; a < this.arms.length; a++) {
+      const arm = this.arms[a];
+      arm.pts[0].set(this.pos.x - 12 * this.scale, this.pos.y + arm.baseOffsetY * 0.65);
+      const segLen = arm.length / (arm.pts.length - 1);
+      for (let s = 1; s < arm.pts.length; s++) {
+        const prev = arm.pts[s - 1];
+        const curr = arm.pts[s];
+        const wave = Math.sin(this.pulsePhase * 1.4 + arm.phase - s * 0.55) * (2.6 + s * 0.45) * this.scale;
+        const targetX = prev.x - segLen * 0.92;
+        const targetY = prev.y + arm.baseOffsetY * 0.14 + wave * 0.35;
         const dx = curr.x - prev.x + (targetX - curr.x) * 0.35;
         const dy = curr.y - prev.y + (targetY - curr.y) * 0.35;
         const dist = Math.hypot(dx, dy) || 1;

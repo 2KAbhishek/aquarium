@@ -70,19 +70,20 @@ export class Squid {
       this.vel.y += (Math.random() - 0.5) * 0.22;
     }
 
+    const dtScale = dt * 60;
     const pad = 100 * this.scale;
     if (this.pos.x < pad) {
       this.targetFacing = 1;
-      this.vel.x += 0.08;
+      this.vel.x += 0.08 * dtScale;
     } else if (this.pos.x > w - pad) {
       this.targetFacing = -1;
-      this.vel.x -= 0.08;
+      this.vel.x -= 0.08 * dtScale;
     }
-    if (this.pos.y < 85) this.vel.y += 0.04;
-    if (this.pos.y > h * 0.68) this.vel.y -= 0.04;
+    if (this.pos.y < 85) this.vel.y += 0.04 * dtScale;
+    if (this.pos.y > h * 0.68) this.vel.y -= 0.04 * dtScale;
 
     this.vel.limit(1.55);
-    this.vel.mult(0.975);
+    this.vel.mult(Math.pow(0.975, dtScale));
     this.pos.x += this.vel.x * dt * 52;
     this.pos.y += this.vel.y * dt * 52;
 

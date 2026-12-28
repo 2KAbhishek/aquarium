@@ -68,29 +68,31 @@ export class Cuttlefish {
     );
 
     // Rhythmic siphon pulses
+    const dtScale = delta * 60;
     this.jetTimer += delta;
     if (this.jetTimer > 2.0) {
       this.jetTimer = 0;
       this.vel.x += this.facing * 0.4;
     }
-    this.vel.mult(0.975);
+    this.vel.mult(Math.pow(0.975, dtScale));
 
     // Hover bounds
-    if (this.pos.y < 120) this.vel.y += 0.04;
-    if (this.pos.y > h - 110) this.vel.y -= 0.04;
+    if (this.pos.y < 120) this.vel.y += 0.04 * dtScale;
+    if (this.pos.y > h - 110) this.vel.y -= 0.04 * dtScale;
 
     const pad = 95 * this.scale;
     if (this.pos.x < pad) {
       this.targetFacing = 1;
-      this.vel.x += 0.05 * delta * 60;
+      this.vel.x += 0.05 * dtScale;
     } else if (this.pos.x > w - pad) {
       this.targetFacing = -1;
-      this.vel.x -= 0.05 * delta * 60;
+      this.vel.x -= 0.05 * dtScale;
     }
 
     this.vel.limit(1.2);
 
-    this.pos.add(this.vel);
+    this.pos.x += this.vel.x * dtScale;
+    this.pos.y += this.vel.y * dtScale;
 
     // Hard boundary clamping & deflection
     const hitWallFacing = clampBoundaryX(
@@ -133,8 +135,8 @@ export class Cuttlefish {
     soundManager.playEat();
   }
 
-  public drawShadow(ctx: CanvasRenderingContext2D, tankHeight: number): void {
-    drawCreatureShadow(ctx, this.pos.x, this.pos.y, 42 * this.scale, tankHeight, 0.32, 10);
+  public drawShadow(ctx: CanvasRenderingContext2D, tankHeight: number, sandY?: number): void {
+    drawCreatureShadow(ctx, this.pos.x, this.pos.y, 42 * this.scale, tankHeight, 0.32, 10, sandY);
   }
 
   public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false): void {
@@ -146,82 +148,103 @@ export class Cuttlefish {
     const easedTurn = 0.28 + 0.72 * Math.pow(absTurn, 0.72);
     ctx.scale(signTurn * easedTurn * this.scale, this.scale);
 
-    // 1. Undulating Mantle Skirt Fin
+    // 1. Filled Translucent Undulating Mantle Skirt Fin
     ctx.save();
     for (const side of [-1, 1]) {
       ctx.beginPath();
-      ctx.moveTo(10, side * 14);
-      const steps = 10;
+      ctx.moveTo(11, side * 9);
+      const steps = 12;
       for (let s = 0; s <= steps; s++) {
-        const x = 10 - s * 4.8;
-        const wave = Math.sin(this.skirtPhase + s * 0.7) * 3.8;
-        const y = side * (15 + Math.sin((s / steps) * Math.PI) * 3.5 + wave);
+        const t = s / steps;
+        const x = 11 - t * 50;
+        const wave = Math.sin(this.skirtPhase + s * 0.75) * 3.0;
+        const y = side * (11.5 + Math.sin(t * Math.PI) * 5.2 + wave);
         ctx.lineTo(x, y);
       }
-      ctx.strokeStyle = 'rgba(130, 198, 208, 0.65)';
-      ctx.lineWidth = 2.0;
+      ctx.lineTo(-39, side * 4);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(138, 206, 214, 0.30)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(168, 224, 232, 0.56)';
+      ctx.lineWidth = 1.25;
       ctx.stroke();
     }
     ctx.restore();
 
-    // 2. Shield Mantle Body
+    // 2. Sculpted Shield Mantle Body
     ctx.beginPath();
-    ctx.moveTo(16, 0);
-    ctx.quadraticCurveTo(8, -15, -20, -13);
-    ctx.quadraticCurveTo(-38, -6, -42, 0);
-    ctx.quadraticCurveTo(-38, 6, -20, 13);
-    ctx.quadraticCurveTo(8, 15, 16, 0);
+    ctx.moveTo(15, -9);
+    ctx.bezierCurveTo(6, -15.5, -22, -14.5, -40, 0);
+    ctx.bezierCurveTo(-22, 14.5, 6, 15.5, 15, 9);
     ctx.closePath();
 
-    const mantleGrad = ctx.createLinearGradient(-42, 0, 16, 0);
-    mantleGrad.addColorStop(0, '#3e2e3d');
-    mantleGrad.addColorStop(0.5, '#5c4159');
-    mantleGrad.addColorStop(1, '#7a5970');
+    const mantleGrad = ctx.createLinearGradient(-40, 0, 15, 0);
+    mantleGrad.addColorStop(0, '#362735');
+    mantleGrad.addColorStop(0.55, '#593e56');
+    mantleGrad.addColorStop(1, '#78556c');
     ctx.fillStyle = mantleGrad;
     ctx.fill();
 
-    // 3. Subtle Chromatophore Ripple Bands
+    // 3. Clipped Chromatophore Ripple Bands & Dorsal Sheen
     ctx.save();
     ctx.clip();
-    for (let b = 0; b < 4; b++) {
-      const bx = -32 + b * 11 + Math.sin(this.colorShiftPhase + b) * 2.5;
+    for (let b = 0; b < 5; b++) {
+      const bx = -33 + b * 10.5 + Math.sin(this.colorShiftPhase + b) * 2.2;
       ctx.beginPath();
-      ctx.moveTo(bx, -12);
-      ctx.quadraticCurveTo(bx + 4, 0, bx, 12);
-      const pulse = 0.25 + 0.28 * Math.sin(this.colorShiftPhase * 1.4 + b * 1.2);
-      ctx.strokeStyle = b % 2 === 0 ? `rgba(198, 174, 114, ${pulse})` : `rgba(110, 178, 188, ${pulse})`;
-      ctx.lineWidth = 2.8;
+      ctx.moveTo(bx, -13);
+      ctx.quadraticCurveTo(bx + 4.5, 0, bx, 13);
+      const pulse = 0.24 + 0.26 * Math.sin(this.colorShiftPhase * 1.4 + b * 1.1);
+      ctx.strokeStyle = b % 2 === 0 ? `rgba(208, 182, 118, ${pulse})` : `rgba(116, 186, 198, ${pulse})`;
+      ctx.lineWidth = 2.6;
       ctx.stroke();
     }
+    ctx.fillStyle = 'rgba(255, 244, 232, 0.14)';
+    ctx.beginPath();
+    ctx.ellipse(-10, -6.5, 18, 4.2, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
 
-    // 4. Expressive Head & Arms
+    // 4. Sculpted Head & Draped Feeding Arms
+    const armWave = Math.sin(this.skirtPhase * 0.7) * 2.2;
+    ctx.lineCap = 'round';
+    for (let i = -2; i <= 2; i++) {
+      ctx.strokeStyle = i === 0 ? '#5c4158' : '#4a3347';
+      ctx.lineWidth = i === 0 ? 3.2 : 2.5;
+      ctx.beginPath();
+      ctx.moveTo(20, i * 2.6);
+      ctx.quadraticCurveTo(29, i * 2.8 + armWave * 0.6, 36 + (i === 0 ? 3 : 0), i * 1.8 + armWave);
+      ctx.stroke();
+    }
+
     ctx.beginPath();
-    ctx.moveTo(14, -7.5);
-    ctx.quadraticCurveTo(24, -9, 34, -2);
-    ctx.lineTo(36, 0);
-    ctx.lineTo(34, 2);
-    ctx.quadraticCurveTo(24, 9, 14, 7.5);
-    ctx.closePath();
-    ctx.fillStyle = '#4e374b';
+    ctx.ellipse(17, 0, 8.5, 8.2, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#533b4f';
     ctx.fill();
 
-    // 5. Large Eye with W-shaped Pupil
+    // 5. Large Expressive Eye with Amber-Gold Iris & W-shaped Pupil
+    ctx.fillStyle = 'rgba(32, 20, 30, 0.5)';
     ctx.beginPath();
-    ctx.arc(20, -5, 3.8, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffea00';
+    ctx.arc(19, -4.5, 4.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(19, -4.5, 3.6, 0, Math.PI * 2);
+    ctx.fillStyle = '#c8aa58';
     ctx.fill();
 
-    // W-shaped pupil
     ctx.beginPath();
-    ctx.moveTo(18, -5);
-    ctx.lineTo(19, -4);
-    ctx.lineTo(20, -6);
-    ctx.lineTo(21, -4);
-    ctx.lineTo(22, -5);
-    ctx.strokeStyle = '#080808';
-    ctx.lineWidth = 1.2;
+    ctx.moveTo(16.8, -4.5);
+    ctx.lineTo(17.9, -3.4);
+    ctx.lineTo(19, -5.6);
+    ctx.lineTo(20.1, -3.4);
+    ctx.lineTo(21.2, -4.5);
+    ctx.strokeStyle = '#0c0c0e';
+    ctx.lineWidth = 1.3;
     ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.beginPath();
+    ctx.arc(17.8, -5.8, 0.85, 0, Math.PI * 2);
+    ctx.fill();
 
     // Selection ring
     if (isSelected) {

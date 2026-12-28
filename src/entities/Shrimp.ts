@@ -130,99 +130,115 @@ export class CoralShrimp {
 
     // 1. Delicate Translucent Antennae
     ctx.save();
-    ctx.strokeStyle = 'rgba(235, 232, 224, 0.52)';
-    ctx.lineWidth = 0.9;
+    ctx.strokeStyle = 'rgba(238, 235, 228, 0.56)';
+    ctx.lineWidth = 0.85;
     for (let a = -1; a <= 1; a += 2) {
-      const antennaWave = Math.sin(this.antennaPhase + a) * 10;
+      const antennaWave = Math.sin(this.antennaPhase + a) * 8;
       ctx.beginPath();
-      ctx.moveTo(12, -5);
-      ctx.quadraticCurveTo(32, -24 + antennaWave, 58, -32 + antennaWave * 1.4 + a * 6);
+      ctx.moveTo(13, -4.5);
+      ctx.quadraticCurveTo(32, -22 + antennaWave, 58, -30 + antennaWave * 1.3 + a * 6);
       ctx.stroke();
     }
     ctx.restore();
 
-    // 2. Walking Legs
+    // 2. Delicate Walking Legs & Swimmerets
     ctx.strokeStyle = '#9e3e36';
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.25;
+    ctx.lineCap = 'round';
     for (let l = 0; l < 4; l++) {
-      const legWave = Math.sin(this.legPhase + l * 1.4) * 3.5;
-      const lx = 4 - l * 6;
+      const legWave = Math.sin(this.legPhase + l * 1.4) * 2.8;
+      const lx = 5 - l * 5.2;
       ctx.beginPath();
-      ctx.moveTo(lx, 2);
-      ctx.lineTo(lx + 4, 7 + legWave);
-      ctx.lineTo(lx + 7, 11);
+      ctx.moveTo(lx, 1.5);
+      ctx.lineTo(lx + 3.2, 6.2 + legWave * 0.5);
+      ctx.lineTo(lx + 6.0, 10.5);
       ctx.stroke();
     }
 
-    // 3. Segmented Abdomen Tail (Natural Russet & Ivory Bands)
-    ctx.save();
-    const segs = 5;
-    for (let s = 0; s < segs; s++) {
-      const sx = -s * 5.8;
-      const sy = -Math.sin((s / segs) * Math.PI * 0.7) * 3.8;
+    // 3. Continuous Smooth Arched Shrimp Body with Clipped Crimson & Ivory Bands
+    const traceShrimp = () => {
       ctx.beginPath();
-      ctx.ellipse(sx, sy, 4.3, 5.1, 0, 0, Math.PI * 2);
-      ctx.fillStyle = s % 2 === 0 ? '#a84239' : '#e6dfd3';
+      ctx.moveTo(15, -3);
+      ctx.bezierCurveTo(10, -8.5, -2, -9.5, -14, -6.5);
+      ctx.quadraticCurveTo(-24, -4, -30, -1);
+      ctx.lineTo(-30, 2);
+      ctx.quadraticCurveTo(-21, 1.5, -10, 3.2);
+      ctx.quadraticCurveTo(4, 5.2, 15, 0.5);
+      ctx.closePath();
+    };
+
+    traceShrimp();
+    ctx.fillStyle = '#e8dfd1';
+    ctx.fill();
+
+    ctx.save();
+    traceShrimp();
+    ctx.clip();
+    ctx.fillStyle = '#a83d33';
+    for (const bx of [8, -2, -11, -20, -27]) {
+      ctx.beginPath();
+      ctx.ellipse(bx, -2, 3.2, 9, 0.25, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.beginPath();
-    ctx.moveTo(-segs * 5.8, -2);
-    ctx.lineTo(-segs * 5.8 - 8, -5);
-    ctx.lineTo(-segs * 5.8 - 9, 0);
-    ctx.lineTo(-segs * 5.8 - 8, 5);
-    ctx.closePath();
-    ctx.fillStyle = '#a84239';
-    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 250, 242, 0.22)';
+    ctx.fillRect(-32, -9, 50, 4);
     ctx.restore();
 
-    // 4. Carapace Body
+    traceShrimp();
+    ctx.strokeStyle = 'rgba(84, 30, 24, 0.35)';
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+
+    // Translucent fanned tail uropods
+    ctx.fillStyle = 'rgba(168, 61, 51, 0.72)';
     ctx.beginPath();
-    ctx.ellipse(6, -2, 9.5, 5.6, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#a84239';
+    ctx.moveTo(-29, -0.5);
+    ctx.lineTo(-38, -5.5);
+    ctx.quadraticCurveTo(-39.5, 0.5, -38, 5.5);
+    ctx.lineTo(-29, 2);
+    ctx.closePath();
     ctx.fill();
 
+    // 4. Rostrum & Glossy Stalked Eye
+    ctx.strokeStyle = '#efe8dc';
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.ellipse(6, -2, 4.2, 5.6, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#e6dfd3';
-    ctx.fill();
-
-    // 5. Rostrum & Black Eye
-    ctx.beginPath();
-    ctx.moveTo(14, -4);
-    ctx.lineTo(20, -6);
-    ctx.lineTo(15, -2);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
+    ctx.moveTo(14, -3.2);
+    ctx.lineTo(21, -5.8);
+    ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(12, -5, 1.8, 0, Math.PI * 2);
-    ctx.fillStyle = '#080808';
+    ctx.arc(12.2, -4.6, 1.85, 0, Math.PI * 2);
+    ctx.fillStyle = '#0c0d10';
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.beginPath();
+    ctx.arc(11.7, -5.2, 0.55, 0, Math.PI * 2);
     ctx.fill();
 
-    // 6. Slender Banded Pincers (Chelipeds)
+    // 5. Slender Banded Chelipeds (Pincers)
     ctx.save();
-    ctx.strokeStyle = '#d50000';
-    ctx.lineWidth = 2.0;
+    ctx.strokeStyle = '#b03c32';
+    ctx.lineWidth = 1.7;
     ctx.beginPath();
-    ctx.moveTo(8, 0);
-    ctx.lineTo(20, 2);
-    ctx.lineTo(28, -2);
+    ctx.moveTo(9, 0.5);
+    ctx.lineTo(20, 2.2);
+    ctx.lineTo(28, -1.6);
     ctx.stroke();
 
-    // White band on claw
-    ctx.strokeStyle = '#ffffff';
+    ctx.strokeStyle = '#f0e9dd';
     ctx.beginPath();
-    ctx.moveTo(18, 2);
-    ctx.lineTo(24, 0);
+    ctx.moveTo(18, 1.9);
+    ctx.lineTo(23.5, 0.2);
     ctx.stroke();
 
-    // Pincer tip
+    ctx.strokeStyle = '#b03c32';
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
-    ctx.moveTo(28, -2);
-    ctx.lineTo(34, -4);
-    ctx.moveTo(28, -2);
-    ctx.lineTo(33, -1);
-    ctx.strokeStyle = '#d50000';
+    ctx.moveTo(28, -1.6);
+    ctx.lineTo(34, -3.8);
+    ctx.moveTo(28, -1.6);
+    ctx.lineTo(33.5, -0.4);
     ctx.stroke();
     ctx.restore();
 

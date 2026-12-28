@@ -121,6 +121,23 @@ export class Eel {
     }
   }
 
+  public updatePreview(delta: number, headX: number, centerY: number): void {
+    const dt = Math.min(0.05, delta);
+    this.wavePhase += dt * (this.species.id === 'ribbon-eel' ? 4.4 : 3.2);
+    this.facing = 1;
+    this.heading = 0;
+    const headY = centerY + Math.sin(this.wavePhase) * 3.5;
+    this.pos.set(headX, headY);
+    const amp = this.species.id === 'ribbon-eel' ? 11 : 7;
+    for (let i = 0; i < this.segs.length; i++) {
+      const frac = i / Math.max(1, this.segs.length - 1);
+      this.segs[i].set(
+        headX - i * this.segLen,
+        centerY + Math.sin(this.wavePhase - i * 0.55) * (amp * (0.25 + frac * 0.75))
+      );
+    }
+  }
+
   public isPointInside(x: number, y: number, tolerance: number = 0): boolean {
     return isPointInRadius(x, y, this.pos.x, this.pos.y, 32 * this.scale, tolerance);
   }
