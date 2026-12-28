@@ -53,7 +53,9 @@ export class AddFishModal {
             <h2>Add New Aquatic Life</h2>
             <p class="subtitle">Choose from 20 colorful tropical fishes, graceful sea turtles, rays, cuttlefish, and reef dwellers</p>
           </div>
-          <button class="icon-btn close-btn" id="closeAddFishBtn" title="Close">✕</button>
+          <button class="icon-btn close-btn" id="closeAddFishBtn" title="Close" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
         </div>
 
         <div class="modal-content-grid">
@@ -65,7 +67,7 @@ export class AddFishModal {
                   <div class="species-card-swatch" style="background: linear-gradient(135deg, ${sp.primaryColor}, ${sp.secondaryColor})"></div>
                   <div class="species-card-info">
                     <h4>${sp.name}</h4>
-                    <span class="species-badge">${sp.category.toUpperCase()} • ${sp.bodyShape}</span>
+                    <span class="species-badge">${sp.category} · ${sp.preferredDepth}</span>
                     <p class="species-desc">${sp.description}</p>
                   </div>
                 </div>
@@ -84,25 +86,25 @@ export class AddFishModal {
                 <label for="fishNameInput">Companion Name</label>
                 <div class="input-with-button">
                   <input type="text" id="fishNameInput" value="Finley" maxlength="24" />
-                  <button type="button" class="btn btn-secondary btn-sm" id="randomizeNameBtn">🎲 Random</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="randomizeNameBtn">Random</button>
                 </div>
               </div>
 
               <div class="control-group">
                 <div class="label-with-val">
-                  <label for="fishSizeSlider">Growth Size</label>
-                  <span id="fishSizeVal">Normal (1.0x)</span>
+                  <label for="fishSizeSlider">Size</label>
+                  <span id="fishSizeVal">Normal (1.0×)</span>
                 </div>
                 <input type="range" id="fishSizeSlider" min="0.6" max="1.5" step="0.1" value="1.0" />
               </div>
 
               <div class="preview-funfact-box" id="previewFunFact">
-                💡 <em>${SPECIES_CATALOG[this.selectedSpeciesId].funFact}</em>
+                <em>${SPECIES_CATALOG[this.selectedSpeciesId].funFact}</em>
               </div>
 
               <div class="modal-actions">
                 <button class="btn btn-secondary" id="cancelAddFishBtn">Cancel</button>
-                <button class="btn btn-primary" id="confirmAddFishBtn">🌊 Release into Aquarium</button>
+                <button class="btn btn-primary" id="confirmAddFishBtn">Add to Tank</button>
               </div>
             </div>
           </div>

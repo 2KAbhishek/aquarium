@@ -82,42 +82,44 @@ export class FishInspector {
             <h3 class="inspector-name" id="inspectorName">${name}</h3>
             <span class="inspector-species">${species.name} (<em>${species.scientificName}</em>)</span>
           </div>
-          <button class="icon-btn close-btn" id="closeInspectorBtn" title="Close Inspector">✕</button>
+          <button class="icon-btn close-btn" id="closeInspectorBtn" title="Close Inspector" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
         </div>
 
         <div class="inspector-body">
           <div class="inspector-stat-row">
-            <span class="stat-label">Mood:</span>
+            <span class="stat-label">Mood</span>
             <span class="stat-value mood-value">${this.capitalize(mood)}</span>
           </div>
 
           <div class="inspector-stat-row">
-            <span class="stat-label">Hunger:</span>
+            <span class="stat-label">Satiety</span>
             <div class="hunger-bar">
               <div class="hunger-fill" style="width: ${hunger}%"></div>
             </div>
           </div>
 
           <div class="inspector-stat-row">
-            <span class="stat-label">Category:</span>
+            <span class="stat-label">Group</span>
             <span class="stat-value">${this.capitalize(species.category)}</span>
           </div>
 
           <div class="inspector-stat-row">
-            <span class="stat-label">Temperament:</span>
+            <span class="stat-label">Temperament</span>
             <span class="stat-value">${this.capitalize(species.temperament)}</span>
           </div>
 
           <p class="inspector-fun-fact">
-            💡 <strong>Fun Fact:</strong> ${species.funFact}
+            ${species.funFact}
           </p>
 
           <div class="inspector-actions">
-            <button class="btn btn-secondary btn-sm" id="petCreatureBtn">💖 Pet</button>
-            ${this.currentEntity instanceof Pufferfish ? '<button class="btn btn-warning btn-sm" id="pokePufferBtn">🐡 Poke (Puff!)</button>' : ''}
-            <button class="btn btn-secondary btn-sm" id="feedTreatBtn">🍎 Give Treat</button>
-            <button class="btn btn-secondary btn-sm" id="renameFishBtn">✏️ Rename</button>
-            <button class="btn btn-danger btn-sm" id="releaseWildBtn">🌊 Release</button>
+            <button class="btn btn-secondary btn-sm" id="petCreatureBtn">Pet</button>
+            ${this.currentEntity instanceof Pufferfish ? '<button class="btn btn-warning btn-sm" id="pokePufferBtn">Puff</button>' : ''}
+            <button class="btn btn-secondary btn-sm" id="feedTreatBtn">Treat</button>
+            <button class="btn btn-secondary btn-sm" id="renameFishBtn">Rename</button>
+            <button class="btn btn-danger btn-sm" id="releaseWildBtn">Release</button>
           </div>
         </div>
       </div>
