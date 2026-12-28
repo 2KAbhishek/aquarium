@@ -274,23 +274,43 @@ export class SettingsPanel {
     // Sliders
     this.drawer.querySelectorAll<HTMLInputElement>('input[type="range"][data-setting]').forEach((input) => {
       input.addEventListener('input', () => {
-        const key = input.getAttribute('data-setting') as keyof AquariumSettings;
+        const key = input.getAttribute('data-setting') as
+          | 'brightness'
+          | 'godRayIntensity'
+          | 'causticIntensity'
+          | 'waterClarity'
+          | 'surfaceRipples'
+          | 'currentStrength'
+          | 'bubbleDensity'
+          | 'particleDensity'
+          | 'plantDensity'
+          | 'creatureScale'
+          | 'swimPace'
+          | 'ambientVolume';
         const val = parseFloat(input.value);
+        if (!Number.isFinite(val)) return;
         const valEl = this.drawer.querySelector(`#val-${key}`);
         if (valEl) valEl.textContent = this.formatValue(key, val);
         if (key === 'ambientVolume') {
           soundManager.init();
           soundManager.setMuted(val <= 0.001);
         }
-        settingsStore.update(key, val as any);
+        settingsStore.update(key, val);
       });
     });
 
     // Toggles
     this.drawer.querySelectorAll<HTMLInputElement>('input[type="checkbox"][data-toggle]').forEach((input) => {
       input.addEventListener('change', () => {
-        const key = input.getAttribute('data-toggle') as keyof AquariumSettings;
-        settingsStore.update(key, input.checked as any);
+        const key = input.getAttribute('data-toggle') as
+          | 'autoDayNight'
+          | 'showGlassFrame'
+          | 'showReflections'
+          | 'showShadows'
+          | 'autoHideUI'
+          | 'showHudStats'
+          | 'sfxEnabled';
+        settingsStore.update(key, input.checked);
       });
     });
 

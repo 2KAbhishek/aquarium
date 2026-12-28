@@ -8,13 +8,20 @@ export class SoundManager {
   private isInitialized: boolean = false;
 
   constructor() {
-    const savedMute = localStorage.getItem('aquarium_muted');
-    if (savedMute !== null) {
-      this.isMuted = savedMute === 'true';
-    }
-    const savedVol = localStorage.getItem('aquarium_volume');
-    if (savedVol !== null) {
-      this.volume = parseFloat(savedVol);
+    try {
+      const savedMute = localStorage.getItem('aquarium_muted');
+      if (savedMute !== null) {
+        this.isMuted = savedMute === 'true';
+      }
+      const savedVol = localStorage.getItem('aquarium_volume');
+      if (savedVol !== null) {
+        const parsed = parseFloat(savedVol);
+        if (Number.isFinite(parsed)) {
+          this.volume = Math.max(0, Math.min(1, parsed));
+        }
+      }
+    } catch {
+      // Ignore storage access errors in private/restricted browsers
     }
   }
 
@@ -235,8 +242,13 @@ export class SoundManager {
   }
 
   public setVolume(vol: number): void {
+    if (!Number.isFinite(vol)) return;
     this.volume = Math.max(0, Math.min(1, vol));
-    localStorage.setItem('aquarium_volume', this.volume.toString());
+    try {
+      localStorage.setItem('aquarium_volume', this.volume.toString());
+    } catch {
+      // Ignore storage access errors
+    }
     if (this.masterGain && this.ctx && !this.isMuted) {
       this.masterGain.gain.setValueAtTime(this.volume, this.ctx.currentTime);
     }
@@ -248,7 +260,11 @@ export class SoundManager {
 
   public toggleMute(): boolean {
     this.isMuted = !this.isMuted;
-    localStorage.setItem('aquarium_muted', this.isMuted.toString());
+    try {
+      localStorage.setItem('aquarium_muted', this.isMuted.toString());
+    } catch {
+      // Ignore storage access errors
+    }
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setValueAtTime(this.isMuted ? 0 : this.volume, this.ctx.currentTime);
     }
@@ -265,7 +281,11 @@ export class SoundManager {
 
   public setMuted(muted: boolean): void {
     this.isMuted = muted;
-    localStorage.setItem('aquarium_muted', this.isMuted.toString());
+    try {
+      localStorage.setItem('aquarium_muted', this.isMuted.toString());
+    } catch {
+      // Ignore storage access errors
+    }
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setValueAtTime(this.isMuted ? 0 : this.volume, this.ctx.currentTime);
     }

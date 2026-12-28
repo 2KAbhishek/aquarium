@@ -79,8 +79,8 @@ export class FishInspector {
         <div class="inspector-header">
           <div class="inspector-avatar" style="background: linear-gradient(135deg, ${species.primaryColor}, ${species.secondaryColor});"></div>
           <div class="inspector-title-group">
-            <h3 class="inspector-name" id="inspectorName">${name}</h3>
-            <span class="inspector-species">${species.name} (<em>${species.scientificName}</em>)</span>
+            <h3 class="inspector-name" id="inspectorName">${this.escapeHtml(name)}</h3>
+            <span class="inspector-species">${this.escapeHtml(species.name)} (<em>${this.escapeHtml(species.scientificName)}</em>)</span>
           </div>
           <button class="icon-btn close-btn" id="closeInspectorBtn" title="Close Inspector" aria-label="Close">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
@@ -111,7 +111,7 @@ export class FishInspector {
           </div>
 
           <p class="inspector-fun-fact">
-            ${species.funFact}
+            ${this.escapeHtml(species.funFact)}
           </p>
 
           <div class="inspector-actions">
@@ -130,9 +130,9 @@ export class FishInspector {
     });
 
     this.container.querySelector('#petCreatureBtn')?.addEventListener('click', () => {
-      if (this.currentEntity && 'heartTimer' in this.currentEntity) {
-        (this.currentEntity as any).heartTimer = 2.0;
-        (this.currentEntity as any).mood = 'happy';
+      if (this.currentEntity) {
+        this.currentEntity.heartTimer = 2.0;
+        this.currentEntity.mood = 'happy';
         soundManager.playBubblePop();
         this.update();
       }
@@ -151,9 +151,7 @@ export class FishInspector {
         soundManager.playWaterDrop();
         this.currentEntity.mood = 'happy';
         this.currentEntity.hunger = Math.min(100, this.currentEntity.hunger + 25);
-        if ('heartTimer' in this.currentEntity) {
-          (this.currentEntity as any).heartTimer = 2.0;
-        }
+        this.currentEntity.heartTimer = 2.0;
         this.update();
       }
     });
@@ -174,6 +172,15 @@ export class FishInspector {
         this.aquarium.removeEntity(this.currentEntity);
       }
     });
+  }
+
+  private escapeHtml(str: string): string {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   private capitalize(str: string): string {
