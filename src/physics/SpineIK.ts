@@ -10,6 +10,8 @@ export class FishSpine {
   public joints: SpineJoint[] = [];
   public segmentLengths: number[] = [];
   public totalLength: number;
+  private leftContour: Vector2D[] = [];
+  private rightContour: Vector2D[] = [];
 
   constructor(segmentCount: number = 10, totalLength: number = 60, widthProfile: number[] = []) {
     this.totalLength = totalLength;
@@ -24,6 +26,8 @@ export class FishSpine {
         angle: 0,
         width
       });
+      this.leftContour.push(new Vector2D(0, 0));
+      this.rightContour.push(new Vector2D(0, 0));
       if (i > 0) {
         this.segmentLengths.push(segLen);
       }
@@ -103,31 +107,19 @@ export class FishSpine {
 
   /**
    * Generates smooth contour polygon points [leftSidePoints, rightSidePoints]
+   * reusing pre-allocated arrays to avoid per-frame garbage collection.
    */
   public getContourPoints(): { left: Vector2D[]; right: Vector2D[] } {
-    const left: Vector2D[] = [];
-    const right: Vector2D[] = [];
-
     for (let i = 0; i < this.joints.length; i++) {
       const joint = this.joints[i];
       const normal = joint.angle + Math.PI / 2;
-      const halfW = joint.width * 0.5;
+      const nx = Math.cos(normal) * joint.width * 0.5;
+      const ny = Math.sin(normal) * joint.width * 0.5;
 
-      left.push(
-        new Vector2D(
-          joint.pos.x + Math.cos(normal) * halfW,
-          joint.pos.y + Math.sin(normal) * halfW
-        )
-      );
-
-      right.push(
-        new Vector2D(
-          joint.pos.x - Math.cos(normal) * halfW,
-          joint.pos.y - Math.sin(normal) * halfW
-        )
-      );
+      this.leftContour[i].set(joint.pos.x + nx, joint.pos.y + ny);
+      this.rightContour[i].set(joint.pos.x - nx, joint.pos.y - ny);
     }
 
-    return { left, right };
+    return { left: this.leftContour, right: this.rightContour };
   }
 }

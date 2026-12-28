@@ -166,6 +166,8 @@ export class BubbleManager {
           soundManager.playBubblePop();
         }
         this.bubbles.splice(i, 1);
+      } else if (b.x < -30 || b.x > tankWidth + 30) {
+        this.bubbles.splice(i, 1);
       }
     }
 

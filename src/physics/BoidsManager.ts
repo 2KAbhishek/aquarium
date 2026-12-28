@@ -168,29 +168,44 @@ export class BoidsManager {
 
   private static calculateFlock(fish: Fish, others: Fish[]): Vector2D {
     const sepDist = 50;
+    const sepDistSq = sepDist * sepDist;
     const neighborDist = 140;
+    const neighborDistSq = neighborDist * neighborDist;
 
-    const sepSteer = new Vector2D(0, 0);
-    const alignSteer = new Vector2D(0, 0);
-    const cohCenter = new Vector2D(0, 0);
+    let sepX = 0;
+    let sepY = 0;
+    let alignX = 0;
+    let alignY = 0;
+    let cohX = 0;
+    let cohY = 0;
 
     let sepCount = 0;
     let neighborCount = 0;
 
-    for (const other of others) {
-      if (other === fish) continue;
-      const d = fish.pos.dist(other.pos);
-      const isSameSpecies = other.species.id === fish.species.id;
+    const fx = fish.pos.x;
+    const fy = fish.pos.y;
+    const myId = fish.species.id;
 
-      if (d > 0 && d < sepDist) {
-        const diff = Vector2D.sub(fish.pos, other.pos).normalize().div(d);
-        sepSteer.add(diff);
+    for (let i = 0; i < others.length; i++) {
+      const other = others[i];
+      if (other === fish) continue;
+      const dx = fx - other.pos.x;
+      const dy = fy - other.pos.y;
+      const dSq = dx * dx + dy * dy;
+      if (dSq === 0 || dSq >= neighborDistSq) continue;
+
+      if (dSq < sepDistSq) {
+        const inv = 1 / dSq; // (dx / d) / d === dx / d^2
+        sepX += dx * inv;
+        sepY += dy * inv;
         sepCount++;
       }
 
-      if (isSameSpecies && d > 0 && d < neighborDist) {
-        alignSteer.add(other.vel);
-        cohCenter.add(other.pos);
+      if (other.species.id === myId) {
+        alignX += other.vel.x;
+        alignY += other.vel.y;
+        cohX += other.pos.x;
+        cohY += other.pos.y;
         neighborCount++;
       }
     }
@@ -198,38 +213,60 @@ export class BoidsManager {
     const netForce = new Vector2D(0, 0);
 
     if (sepCount > 0) {
-      sepSteer.div(sepCount).normalize().mult(1.7);
-      netForce.add(sepSteer);
+      const mag = Math.hypot(sepX, sepY);
+      if (mag > 0) {
+        netForce.x += (sepX / mag) * 1.7;
+        netForce.y += (sepY / mag) * 1.7;
+      }
     }
 
     if (neighborCount > 0) {
-      alignSteer.div(neighborCount).normalize().mult(1.2);
-      cohCenter.div(neighborCount);
-      const cohSteer = Vector2D.sub(cohCenter, fish.pos).normalize().mult(1.0);
-
-      netForce.add(alignSteer);
-      netForce.add(cohSteer);
+      const aMag = Math.hypot(alignX, alignY);
+      if (aMag > 0) {
+        netForce.x += (alignX / aMag) * 1.2;
+        netForce.y += (alignY / aMag) * 1.2;
+      }
+      const cx = cohX / neighborCount - fx;
+      const cy = cohY / neighborCount - fy;
+      const cMag = Math.hypot(cx, cy);
+      if (cMag > 0) {
+        netForce.x += (cx / cMag) * 1.0;
+        netForce.y += (cy / cMag) * 1.0;
+      }
     }
 
     return netForce;
   }
 
   private static calculateSeparation(fish: Fish, others: Fish[], minDist: number): Vector2D {
-    const steer = new Vector2D(0, 0);
+    const minDistSq = minDist * minDist;
+    let sx = 0;
+    let sy = 0;
     let count = 0;
+    const fx = fish.pos.x;
+    const fy = fish.pos.y;
 
-    for (const other of others) {
+    for (let i = 0; i < others.length; i++) {
+      const other = others[i];
       if (other === fish) continue;
-      const d = fish.pos.dist(other.pos);
-      if (d > 0 && d < minDist) {
-        const diff = Vector2D.sub(fish.pos, other.pos).normalize().div(d);
-        steer.add(diff);
+      const dx = fx - other.pos.x;
+      const dy = fy - other.pos.y;
+      const dSq = dx * dx + dy * dy;
+      if (dSq > 0 && dSq < minDistSq) {
+        const inv = 1 / dSq;
+        sx += dx * inv;
+        sy += dy * inv;
         count++;
       }
     }
 
+    const steer = new Vector2D(0, 0);
     if (count > 0) {
-      steer.div(count).normalize().mult(1.4);
+      const mag = Math.hypot(sx, sy);
+      if (mag > 0) {
+        steer.x = (sx / mag) * 1.4;
+        steer.y = (sy / mag) * 1.4;
+      }
     }
     return steer;
   }

@@ -101,9 +101,38 @@ export class CausticsRenderer {
     return this.tintedCanvas;
   }
 
+  private drawTiledLayer(
+    ctx: CanvasRenderingContext2D,
+    tile: HTMLCanvasElement,
+    xStart: number,
+    yStart: number,
+    width: number,
+    height: number,
+    scaleX: number,
+    scaleY: number,
+    ox: number,
+    oy: number
+  ): void {
+    const pattern = ctx.createPattern(tile, 'repeat');
+    if (!pattern) return;
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.scale(scaleX, scaleY);
+    ctx.fillStyle = pattern;
+    ctx.fillRect(
+      (xStart - ox) / scaleX,
+      (yStart - oy) / scaleY,
+      width / scaleX,
+      height / scaleY
+    );
+    ctx.restore();
+  }
+
+  private waterBandCanvas: HTMLCanvasElement | null = null;
+
   /**
    * Soft ambient caustic shimmer scattered through the upper water column.
-   * Uses non-integer scale ratios between layers to prevent repetitive honeycomb patterns.
+   * Uses non-integer scale ratios, seamless CanvasPattern repeat, and a soft vertical fade mask.
    */
   public drawWaterCaustics(
     ctx: CanvasRenderingContext2D,
@@ -119,39 +148,71 @@ export class CausticsRenderer {
 
     const tile = this.ensureTintedTile(color);
     const t = time * (0.42 + currentStrength * 0.24);
+    const bandH = Math.max(64, Math.min(Math.floor(height * 0.36), 220));
+    const bandW = Math.max(1, Math.floor(width));
+
+    if (!this.waterBandCanvas) {
+      this.waterBandCanvas = document.createElement('canvas');
+    }
+    if (this.waterBandCanvas.width !== bandW || this.waterBandCanvas.height !== bandH) {
+      this.waterBandCanvas.width = bandW;
+      this.waterBandCanvas.height = bandH;
+    }
+
+    const bctx = this.waterBandCanvas.getContext('2d');
+    if (!bctx) return;
+
+    bctx.clearRect(0, 0, bandW, bandH);
+    bctx.globalCompositeOperation = 'source-over';
+
+    bctx.globalAlpha = 0.72;
+    this.drawTiledLayer(
+      bctx,
+      tile,
+      0,
+      0,
+      bandW,
+      bandH,
+      420 / this.tileSize,
+      175 / this.tileSize,
+      t * 14,
+      Math.sin(t * 0.45) * 12
+    );
+
+    bctx.globalAlpha = 0.42;
+    this.drawTiledLayer(
+      bctx,
+      tile,
+      0,
+      0,
+      bandW,
+      bandH,
+      340 / this.tileSize,
+      132 / this.tileSize,
+      -t * 10.5,
+      Math.cos(t * 0.52) * 10
+    );
+
+    // Smooth vertical fade to zero so no horizontal cut line ever appears
+    bctx.globalAlpha = 1;
+    bctx.globalCompositeOperation = 'destination-in';
+    const mask = bctx.createLinearGradient(0, 0, 0, bandH);
+    mask.addColorStop(0, 'rgba(255,255,255,1)');
+    mask.addColorStop(0.55, 'rgba(255,255,255,0.42)');
+    mask.addColorStop(1, 'rgba(255,255,255,0)');
+    bctx.fillStyle = mask;
+    bctx.fillRect(0, 0, bandW, bandH);
+    bctx.globalCompositeOperation = 'source-over';
 
     ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-
-    // Clip to below waterline with soft fading rows
-    const bandH = Math.min(height * 0.42, 260);
-    const stepX1 = 360;
-    const stepY1 = 165;
-    const ox1 = ((t * 14) % stepX1) - stepX1;
-    const oy1 = Math.sin(t * 0.45) * 12;
-
-    for (let y = surfaceY + oy1 - 16; y < surfaceY + bandH; y += stepY1 * 0.72) {
-      const fade = Math.pow(Math.max(0, 1 - (y - surfaceY) / bandH), 1.4);
-      ctx.globalAlpha = alpha * 0.16 * fade;
-      for (let x = ox1; x < width; x += stepX1) {
-        ctx.drawImage(tile, x, y, stepX1 + 1, stepY1 + 1);
-      }
-    }
-
-    // Second layer uses mismatched scale + counter-drift to break regularity
-    const stepX2 = 278;
-    const stepY2 = 128;
-    const ox2 = (((-t * 10.5) % stepX2) + stepX2) % stepX2 - stepX2;
-    ctx.globalAlpha = alpha * 0.08;
-    for (let x = ox2; x < width; x += stepX2) {
-      ctx.drawImage(tile, x, surfaceY - 12 + Math.cos(t * 0.52) * 10, stepX2 + 1, stepY2 + 1);
-    }
-
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = alpha * 0.16;
+    ctx.drawImage(this.waterBandCanvas, 0, surfaceY - 4, width, bandH);
     ctx.restore();
   }
 
   /**
-   * Bright perspective-flattened caustic web projected seamlessly onto the contoured sand bed (zero horizontal band line!).
+   * Bright perspective-flattened caustic web projected seamlessly onto the contoured sand bed (zero tile seams!).
    */
   public drawSubstrateCaustics(
     ctx: CanvasRenderingContext2D,
@@ -170,15 +231,16 @@ export class CausticsRenderer {
     const t = time * (0.62 + currentStrength * 0.34);
 
     ctx.save();
-    ctx.globalCompositeOperation = 'screen';
+    ctx.globalCompositeOperation = 'lighter';
 
     // Clip strictly to the actual curved sand ridge contour (eliminates straight horizontal seam!)
     ctx.beginPath();
     ctx.moveTo(0, height);
     if (getSandY) {
-      for (let x = 0; x <= width; x += 18) {
+      for (let x = 0; x <= width; x += 24) {
         ctx.lineTo(x, getSandY(x) - 2);
       }
+      ctx.lineTo(width, getSandY(width) - 2);
     } else {
       ctx.lineTo(0, sandTopY);
       ctx.lineTo(width, sandTopY);
@@ -187,27 +249,36 @@ export class CausticsRenderer {
     ctx.closePath();
     ctx.clip();
 
-    const stepX1 = 260;
-    const stepY1 = 78;
-    const ox1 = ((t * 21) % stepX1) - stepX1;
-    const oy1 = Math.sin(t * 0.7) * 5;
-    ctx.globalAlpha = Math.min(0.62, alpha * 0.72);
-    for (let x = ox1; x < width; x += stepX1) {
-      for (let y = sandTopY - 40 + oy1; y < height; y += stepY1) {
-        ctx.drawImage(tile, x, y, stepX1, stepY1);
-      }
-    }
+    const regionY = sandTopY - 36;
+    const regionH = height - regionY;
 
-    const stepX2 = 194;
-    const stepY2 = 64;
-    const ox2 = (((-t * 14) % stepX2) + stepX2) % stepX2 - stepX2;
-    const oy2 = Math.cos(t * 0.55) * 4;
-    ctx.globalAlpha = Math.min(0.45, alpha * 0.46);
-    for (let x = ox2; x < width; x += stepX2) {
-      for (let y = sandTopY - 32 + oy2; y < height; y += stepY2) {
-        ctx.drawImage(tile, x, y, stepX2, stepY2);
-      }
-    }
+    ctx.globalAlpha = Math.min(0.46, alpha * 0.54);
+    this.drawTiledLayer(
+      ctx,
+      tile,
+      0,
+      regionY,
+      width,
+      regionH,
+      310 / this.tileSize,
+      84 / this.tileSize,
+      t * 21,
+      sandTopY + Math.sin(t * 0.7) * 5
+    );
+
+    ctx.globalAlpha = Math.min(0.30, alpha * 0.32);
+    this.drawTiledLayer(
+      ctx,
+      tile,
+      0,
+      regionY,
+      width,
+      regionH,
+      238 / this.tileSize,
+      72 / this.tileSize,
+      -t * 14,
+      sandTopY + Math.cos(t * 0.55) * 4
+    );
 
     ctx.restore();
   }
