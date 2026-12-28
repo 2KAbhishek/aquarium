@@ -18,7 +18,7 @@
     "web-audio"
   ],
   "author": "Abhishek",
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "devDependencies": {
     "@types/node": "^22.0.0",
     "typescript": "^5.8.0",

@@ -28,51 +28,27 @@
 
 ## ✨ Features
 
-- 🐟 **Lifelike Swimming & 3D Turning Physics**:
-  - **Fluid Swimming Mechanics**: Damped momentum and facing hysteresis eliminate erratic twitching, resulting in graceful curvilinear glides.
-  - **Upright biological posture**: Dorsal fins stay upright; gentle banking pitch ($\pm 20^\circ$) prevents upside-down disorientation.
-  - **3D Turning Transitions**: Fish smoothly turn towards or away from the camera when changing swim direction.
-  - **Burst-and-Coast (Kick-and-Glide)**: Natural biological stroke cycles—accelerating with tail kicks and coasting with stabilizing pectoral fins.
-  - **Dynamic Sand Bed Shadows**: Every swimming creature casts a soft, height-responsive shadow onto the dunes below.
-  - **Clownfish Symbiosis**: Clownfishes naturally seek out and snuggle within the swaying tentacles of living Sea Anemones.
-- 🎨 **20 Colorful & Distinct Marine Creatures**:
-  - **Ocellaris Clownfish**: Iconic orange with white bars and playful waddles.
-  - **Pacific Blue Tang**: Royal blue body with bold palette curve and neon yellow tail.
-  - **Yellow Tang**: Sun-yellow disc body with tall dorsal fin and tail scalpel.
-  - **Royal Gramma**: Electric magenta-purple transitioning into golden yellow.
-  - **Queen Angelfish**: Royal turquoise fin rims, cobalt crown, and trailing streamers.
-  - **Neon Tetra**: Iridescent cyan glow stripe, crimson belly, and synchronized schooling.
-  - **Veiltail Betta**: Billowing, gossamer multi-layered veil fins waving in water currents.
-  - **Turquoise Discus**: Amazonian disc silhouette with labyrinth turquoise ribbons.
-  - **Mandarin Dragonet**: Psychedelic swirls of emerald green, orange, and sapphire blue.
-  - **Moorish Idol**: Iconic reef icon with dramatic triangular silhouette, long dorsal pennant streamer, and yellow/black/white mask.
-  - **Porcupine Pufferfish**: Interactive inflation! Balloons into a spiky defensive sphere when startled or inspected, gently deflating over time.
-  - **Red Lionfish**: Regal predator with dramatic flared zebra spines, fan-like pectorals, and floating venomous majesty.
-  - **Flamboyant Cuttlefish**: Mesmerizing undulating skirt fin, dynamic chromatophore color-shifting waves, and siphon jet pulses.
-  - **Banded Coral Shrimp**: Crimson-banded translucent shell, ten delicate legs, long sweeping white antennae, and sand scavenging.
-  - **Blacktip Reef Shark**: Streamlined apex cruiser with iconic black-tipped dorsal fin and gill slits.
-  - **Green Sea Turtle**: Patterned carapace shell, paddling fore-flippers, and periodic surfacing for air.
-  - **Spotted Eagle Ray**: Broad diamond pectoral wings flying through water with a trailing whip tail.
-  - **Pacific Pygmy Seahorse**: Upright posture, curled prehensile tail, and rapid 20Hz fluttering dorsal fin.
-  - **Halloween Hermit Crab**: Bottom-dweller with a spiral conch shell scuttling across sand dunes and eating fallen food.
-  - **Moon Jellyfish**: Translucent pulsating dome bell, horseshoe gonads, and trailing tentacles.
-- 🍲 **Tactile Interactions**:
-  - **Feeding**: Click or drag to drop food flakes and pellets; hungry fish detect and rush to nibble them, producing floating crumb particles.
-  - **Glass Tapping & Poking**: Tap the aquarium glass to send shockwave ripples; startle fishes and watch pufferfishes inflate their defensive spiky spheres!
-  - **Hand / Pet**: Hover and play with friendly fishes or tickle them to trigger floating happiness hearts.
-  - **Inspector HUD**: Click any creature to inspect mood, hunger level, temperament, species fun facts, pet them, poke puffers, give treats, or rename them.
-- 🌅 **Dynamic Lighting Modes**:
-  - ☀️ **Tropical Noon**: Crisp Caribbean blue with bright water caustics.
-  - 🌅 **Sunset Glow**: Warm romantic amber and coral hues.
-  - 🌊 **Deep Twilight**: Moody oceanic indigo.
-  - 🌌 **Neon Bioluminescence**: Midnight oceanic darkness where tetras, jellyfish bells, and fluorescent patterns glow!
+- 🐟 **Lifelike Swimming, 3D Turning & Vegetation Physics**:
+  - **Damped 3D Yaw Turning**: Fish bank and yaw smoothly with curvature-coupled C-bend spine kinematics and gentle burst-and-coast glide cycles.
+  - **Frame-Rate-Independent Simulation**: Time-normalized motion, steering, and drag keep swimming calm and consistent across 60Hz and high-refresh displays.
+  - **Spring-Damper Vegetation Wake**: Swimmers softly part plants and sea anemones as they pass, with natural damped recovery.
+  - **Dynamic Sand Bed Shadows**: Height-responsive shadows projected onto the contoured sand dunes.
+- 🎨 **44 Distinct Aquatic Species**:
+  - Includes schooling tetras, tangs, angelfish, bettas, discus, dragonets, lionfish, puffers, seahorses, reef sharks, sea turtles, spotted eagle rays, octopuses, moray & ribbon eels, squid, cuttlefish, moon jellyfish, hermit crabs, coral shrimp, and sea stars.
+  - Filterable by category in the **Add New Aquatic Life** modal with live animated creature previews.
+- 🍲 **Tactile Interactions & Inspector**:
+  - **Feed**: Click or drag to drop pellets/flakes; hungry creatures seek and nibble food with floating crumb particles.
+  - **Play / Tap / Inspect**: Startle puffers into inflating, send glass-tap ripples, pet creatures for hearts, or open the Inspector card to rename, treat, or release them.
+- 🌅 **6 Top-Lit Lighting Themes & 3 Aquascapes**:
+  - **Lighting Themes**: Nature Planted, Tropical Reef, Golden Hour, Moonlight, Deep Ocean, and Bioluminescent (plus optional auto day/night cycling).
+  - **Aquascapes**: River (mangrove driftwood & river stones), Reef (coral plates & anemones), and Zen (minimalist Iwagumi stones).
+- 🎛️ **Customisable Tank Settings Drawer & Floating Pill Dock**:
+  - Frosted-glass 3-tab settings drawer (Lighting, Environment, Creatures & Audio) with live sliders for brightness, god rays, caustics, water clarity, surface ripples, current, bubbles, marine snow, plant density, creature scale, swim pace, and audio volume.
+  - Press `S` to toggle Settings and `Esc` to close modals/inspector or exit Zen Mode.
 - 🫧 **Living Environment**:
-  - **High-Performance 60 FPS Water Caustics**: GPU-accelerated harmonic vector wave ribbons without CPU tiling bottlenecks or stutter.
-  - **Living Vegetation & Corals**: 4 diverse botanical varieties (Vallisneria, Amazon Swords, Red Rotala, giant Kelp) plus swaying Sea Anemones with clownfish symbiosis.
-  - **Reef Sculptures**: Mangrove driftwood overgrown with Java moss, sea stars, and decorative sea shells resting on undulating sand dunes.
-  - **Volumetric God Rays & Aeration**: Dynamic light beams slicing through water depths and multi-tier bubble airstones with surface pop sounds.
-- 🔊 **Synthesized Web Audio**: Zero external audio dependencies—procedural underwater rumble, bubble pops, glass taps, and eating crunch sounds.
-- ✨ **Zen Screensaver Mode**: Auto-hides all controls for an ambient, relaxing aquarium screensaver.
+  - Precomputed tileable Voronoi water caustics projected onto both the upper water column and contoured sand bed, feathered volumetric god rays, offscreen-cached sloping grained sand, and layered marine snow.
+- 🔊 **Synthesized Web Audio**: Zero external audio dependencies—procedural underwater rumble, bubble pops, glass taps, and eating sounds.
+- ✨ **Zen View Mode**: Auto-hides all controls for an ambient, relaxing screensaver.
 
 ## ⚡ Setup
 
