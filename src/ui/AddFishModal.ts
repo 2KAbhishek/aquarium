@@ -10,13 +10,41 @@ import { HermitCrab } from '../entities/Crab.ts';
 import { Pufferfish } from '../entities/Pufferfish.ts';
 import { Cuttlefish } from '../entities/Cuttlefish.ts';
 import { CoralShrimp } from '../entities/Shrimp.ts';
+import { Octopus } from '../entities/Octopus.ts';
+import { Eel } from '../entities/Eel.ts';
+import { Squid } from '../entities/Squid.ts';
+import { Starfish } from '../entities/Starfish.ts';
 import { Vector2D } from '../physics/Vector2D.ts';
 import { soundManager } from '../audio/SoundManager.ts';
+
+type FilterGroup = 'all' | 'fish' | 'ceph' | 'eel' | 'large' | 'jelly' | 'bottom';
+
+const FILTER_DEFS: { id: FilterGroup; label: string }[] = [
+  { id: 'all', label: 'All (44)' },
+  { id: 'fish', label: 'Fish' },
+  { id: 'ceph', label: 'Octopus & Squid' },
+  { id: 'eel', label: 'Eels' },
+  { id: 'large', label: 'Sharks, Rays & Turtles' },
+  { id: 'jelly', label: 'Jellies' },
+  { id: 'bottom', label: 'Bottom Life' }
+];
+
+function matchesFilter(cat: string, filter: FilterGroup): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'fish') return cat === 'fish' || cat === 'puffer' || cat === 'seahorse';
+  if (filter === 'ceph') return cat === 'octopus' || cat === 'squid' || cat === 'cuttlefish';
+  if (filter === 'eel') return cat === 'eel';
+  if (filter === 'large') return cat === 'shark' || cat === 'ray' || cat === 'turtle';
+  if (filter === 'jelly') return cat === 'jellyfish';
+  if (filter === 'bottom') return cat === 'crab' || cat === 'shrimp' || cat === 'starfish';
+  return true;
+}
 
 export class AddFishModal {
   private modal: HTMLElement;
   private aquarium: AquariumCanvas;
   private selectedSpeciesId: FishSpeciesId = 'clownfish';
+  private activeFilter: FilterGroup = 'all';
   private selectedScale: number = 1.0;
   private previewCanvas: HTMLCanvasElement | null = null;
   private previewCtx: CanvasRenderingContext2D | null = null;
@@ -45,37 +73,66 @@ export class AddFishModal {
     }
   }
 
+  private renderSpeciesCards(): string {
+    return SPECIES_LIST.filter((sp) => matchesFilter(sp.category, this.activeFilter))
+      .map(
+        (sp) => `
+          <div class="species-card ${sp.id === this.selectedSpeciesId ? 'selected' : ''}" data-id="${sp.id}">
+            <div class="species-card-swatch" style="background: linear-gradient(135deg, ${sp.primaryColor}, ${sp.secondaryColor})"></div>
+            <div class="species-card-info">
+              <h4>${sp.name}</h4>
+              <span class="species-badge">${sp.category} · ${sp.preferredDepth}</span>
+              <p class="species-desc">${sp.description}</p>
+            </div>
+          </div>
+        `
+      )
+      .join('');
+  }
+
+  private bindCardClicks(): void {
+    const cards = this.modal.querySelectorAll('.species-card');
+    cards.forEach((card) => {
+      card.addEventListener('click', () => {
+        cards.forEach((c) => c.classList.remove('selected'));
+        card.classList.add('selected');
+        this.selectedSpeciesId = card.getAttribute('data-id') as FishSpeciesId;
+        this.updatePreviewEntity();
+
+        const factBox = this.modal.querySelector('#previewFunFact');
+        if (factBox) {
+          factBox.innerHTML = `<em>${SPECIES_CATALOG[this.selectedSpeciesId].funFact}</em>`;
+        }
+      });
+    });
+  }
+
   private render(): void {
     this.modal.innerHTML = `
       <div class="modal-dialog glass-panel">
         <div class="modal-header">
           <div class="modal-title-group">
             <h2>Add New Aquatic Life</h2>
-            <p class="subtitle">Choose from 20 colorful tropical fishes, graceful sea turtles, rays, cuttlefish, and reef dwellers</p>
+            <p class="subtitle">Choose from ${SPECIES_LIST.length} species including reef fish, octopuses, eels, squid, sea stars, turtles, rays & jellies</p>
           </div>
           <button class="icon-btn close-btn" id="closeAddFishBtn" title="Close" aria-label="Close">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
           </button>
         </div>
 
+        <div class="category-filter-bar" role="tablist">
+          ${FILTER_DEFS.map(
+            (f) => `<button class="filter-pill ${f.id === this.activeFilter ? 'active' : ''}" data-filter="${f.id}">${f.id === 'all' ? `All (${SPECIES_LIST.length})` : f.label}</button>`
+          ).join('')}
+        </div>
+
         <div class="modal-content-grid">
-          <!-- Left: Species catalog -->
           <div class="species-catalog-scroll">
             <div class="species-grid" id="speciesGrid">
-              ${SPECIES_LIST.map((sp) => `
-                <div class="species-card ${sp.id === this.selectedSpeciesId ? 'selected' : ''}" data-id="${sp.id}">
-                  <div class="species-card-swatch" style="background: linear-gradient(135deg, ${sp.primaryColor}, ${sp.secondaryColor})"></div>
-                  <div class="species-card-info">
-                    <h4>${sp.name}</h4>
-                    <span class="species-badge">${sp.category} · ${sp.preferredDepth}</span>
-                    <p class="species-desc">${sp.description}</p>
-                  </div>
-                </div>
-              `).join('')}
+              ${this.renderSpeciesCards()}
             </div>
           </div>
 
-          <!-- Right: Live Customization & Preview -->
           <div class="customizer-panel">
             <div class="preview-container">
               <canvas id="previewCanvas" width="280" height="180"></canvas>
@@ -115,23 +172,23 @@ export class AddFishModal {
     this.modal.querySelector('#closeAddFishBtn')?.addEventListener('click', () => this.close());
     this.modal.querySelector('#cancelAddFishBtn')?.addEventListener('click', () => this.close());
 
-    // Species card clicks
-    const cards = this.modal.querySelectorAll('.species-card');
-    cards.forEach((card) => {
-      card.addEventListener('click', () => {
-        cards.forEach((c) => c.classList.remove('selected'));
-        card.classList.add('selected');
-        this.selectedSpeciesId = card.getAttribute('data-id') as FishSpeciesId;
-        this.updatePreviewEntity();
-
-        const factBox = this.modal.querySelector('#previewFunFact');
-        if (factBox) {
-          factBox.innerHTML = `💡 <em>${SPECIES_CATALOG[this.selectedSpeciesId].funFact}</em>`;
+    // Filter pills
+    const filterPills = this.modal.querySelectorAll('.filter-pill');
+    filterPills.forEach((pill) => {
+      pill.addEventListener('click', () => {
+        filterPills.forEach((p) => p.classList.remove('active'));
+        pill.classList.add('active');
+        this.activeFilter = pill.getAttribute('data-filter') as FilterGroup;
+        const grid = this.modal.querySelector('#speciesGrid');
+        if (grid) {
+          grid.innerHTML = this.renderSpeciesCards();
+          this.bindCardClicks();
         }
       });
     });
 
-    // Size slider
+    this.bindCardClicks();
+
     const sizeSlider = this.modal.querySelector('#fishSizeSlider') as HTMLInputElement;
     const sizeVal = this.modal.querySelector('#fishSizeVal') as HTMLElement;
     sizeSlider?.addEventListener('input', () => {
@@ -140,17 +197,15 @@ export class AddFishModal {
         let label = 'Normal';
         if (this.selectedScale < 0.8) label = 'Baby / Fry';
         else if (this.selectedScale > 1.2) label = 'Grand Adult';
-        sizeVal.textContent = `${label} (${this.selectedScale.toFixed(1)}x)`;
+        sizeVal.textContent = `${label} (${this.selectedScale.toFixed(1)}×)`;
       }
       this.updatePreviewEntity();
     });
 
-    // Randomize name
     const randomNames = [
-      'Bubbles', 'Coral', 'Nemo', 'Dory', 'Ziggy', 'Marlin', 'Splash', 'Finley',
-      'Sunny', 'Pebble', 'Gill', 'Sparky', 'Echo', 'Tango', 'Marina', 'Rio', 'Pip',
-      'Velvet', 'Aurora', 'Neptune', 'Poseidon', 'Cleo', 'Pearl', 'Crush', 'Apollo',
-      'Pinchy', 'Barnaby', 'Shelly', 'Shadow', 'Blaze', 'Sunkist', 'Koa'
+      'Maris', 'Coral', 'Nori', 'Sol', 'Kai', 'Sora', 'Mina', 'Finley',
+      'Pearl', 'Indigo', 'Drift', 'Echo', 'Tango', 'Marina', 'Rio', 'Pip',
+      'Velvet', 'Aurora', 'Cove', 'Lago', 'Cleo', 'Azure', 'Koa', 'Saffron'
     ];
     this.modal.querySelector('#randomizeNameBtn')?.addEventListener('click', () => {
       const input = this.modal.querySelector('#fishNameInput') as HTMLInputElement;
@@ -159,7 +214,6 @@ export class AddFishModal {
       }
     });
 
-    // Confirm add button
     this.modal.querySelector('#confirmAddFishBtn')?.addEventListener('click', () => {
       const input = this.modal.querySelector('#fishNameInput') as HTMLInputElement;
       const customName = input?.value.trim() || undefined;
@@ -172,9 +226,8 @@ export class AddFishModal {
       this.aquarium.selectedEntity = entity;
       this.aquarium.onSelectEntity?.(entity);
 
-      this.aquarium.rippleManager.addRipple(this.aquarium.width * 0.5, 75, 150, false);
+      this.aquarium.rippleManager.addRipple(this.aquarium.width * 0.5, 75, 140, false);
       soundManager.playWaterDrop();
-
       this.close();
     });
 
@@ -190,20 +243,32 @@ export class AddFishModal {
     const cy = 90;
 
     switch (spec.category) {
+      case 'octopus':
+        this.previewEntity = new Octopus(spec, cx + 18, cy, { scale: this.selectedScale * 0.9 });
+        break;
+      case 'eel':
+        this.previewEntity = new Eel(spec, cx + 52, cy, { scale: this.selectedScale * 0.8 });
+        break;
+      case 'squid':
+        this.previewEntity = new Squid(spec, cx, cy, { scale: this.selectedScale * 1.15 });
+        break;
+      case 'starfish':
+        this.previewEntity = new Starfish(spec, cx, cy, { scale: this.selectedScale * 1.35 });
+        break;
       case 'turtle':
-        this.previewEntity = new SeaTurtle(spec, cx, cy, { scale: this.selectedScale * 0.85 });
+        this.previewEntity = new SeaTurtle(spec, cx, cy, { scale: this.selectedScale * 0.82 });
         break;
       case 'ray':
-        this.previewEntity = new EagleRay(spec, cx, cy, { scale: this.selectedScale * 0.85 });
+        this.previewEntity = new EagleRay(spec, cx, cy, { scale: this.selectedScale * 0.82 });
         break;
       case 'seahorse':
-        this.previewEntity = new Seahorse(spec, cx, cy, { scale: this.selectedScale * 1.1 });
+        this.previewEntity = new Seahorse(spec, cx, cy, { scale: this.selectedScale * 1.15 });
         break;
       case 'crab':
-        this.previewEntity = new HermitCrab(spec, cx, cy + 30, { scale: this.selectedScale * 1.1 });
+        this.previewEntity = new HermitCrab(spec, cx, cy + 28, { scale: this.selectedScale * 1.15 });
         break;
       case 'jellyfish':
-        this.previewEntity = new Jellyfish(spec, cx, cy - 10, { scale: this.selectedScale });
+        this.previewEntity = new Jellyfish(spec, cx, cy - 8, { scale: this.selectedScale });
         break;
       case 'puffer':
         this.previewEntity = new Pufferfish(spec, cx, cy, { scale: this.selectedScale * 0.95 });
@@ -212,14 +277,17 @@ export class AddFishModal {
         this.previewEntity = new Cuttlefish(spec, cx, cy, { scale: this.selectedScale * 0.9 });
         break;
       case 'shrimp':
-        this.previewEntity = new CoralShrimp(spec, cx, cy + 25, { scale: this.selectedScale * 1.1 });
+        this.previewEntity = new CoralShrimp(spec, cx, cy + 24, { scale: this.selectedScale * 1.15 });
         break;
       case 'shark':
       case 'fish':
       default: {
-        const fish = new Fish(spec, cx, cy, { scale: this.selectedScale * 0.9 });
+        const previewScale = spec.baseLength < 40 ? this.selectedScale * 1.45 : spec.baseLength > 120 ? this.selectedScale * 0.68 : this.selectedScale * 1.0;
+        const fish = new Fish(spec, cx, cy, { scale: previewScale });
         fish.vel.set(spec.swimSpeed.min, 0);
         fish.facing = 1;
+        fish.targetFacing = 1;
+        fish.yaw = 0;
         fish.turnScaleX = 1;
         this.previewEntity = fish;
         break;
@@ -243,65 +311,69 @@ export class AddFishModal {
 
         ctx.clearRect(0, 0, w, h);
 
-        // Preview background
         const grad = ctx.createLinearGradient(0, 0, 0, h);
-        grad.addColorStop(0, '#041d33');
-        grad.addColorStop(1, '#083959');
+        grad.addColorStop(0, '#1d626b');
+        grad.addColorStop(1, '#09242c');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
 
-        // Grid border
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(8, 8, w - 16, h - 16);
-
-        if (this.previewEntity instanceof Fish) {
-          this.previewEntity.swimPhase += delta * 5.0;
-          this.previewEntity.finPhase += delta * 6.0;
-          this.previewEntity.pos.set(w * 0.5, h * 0.5);
-          this.previewEntity.spine.update(
-            new Vector2D(0, 0),
-            0,
-            this.previewEntity.swimPhase,
-            0.9,
-            this.previewEntity.species.aspectRatio
-          );
-          this.previewEntity.draw(ctx, false, false);
-        } else if (this.previewEntity instanceof Jellyfish) {
-          this.previewEntity.pos.set(w * 0.5, h * 0.45);
-          this.previewEntity.update(delta, w, h);
-          this.previewEntity.draw(ctx, false, false);
-        } else if (this.previewEntity instanceof SeaTurtle) {
-          this.previewEntity.pos.set(w * 0.5, h * 0.5);
-          this.previewEntity.strokePhase += delta * 2.0;
-          this.previewEntity.draw(ctx, false);
-        } else if (this.previewEntity instanceof EagleRay) {
-          this.previewEntity.pos.set(w * 0.5, h * 0.5);
-          this.previewEntity.wingPhase += delta * 2.5;
-          this.previewEntity.draw(ctx, false);
-        } else if (this.previewEntity instanceof Seahorse) {
-          this.previewEntity.pos.set(w * 0.5, h * 0.5);
-          this.previewEntity.finFlutter += delta * 24.0;
-          this.previewEntity.tailCurlPhase += delta * 2.0;
-          this.previewEntity.draw(ctx, false);
-        } else if (this.previewEntity instanceof HermitCrab) {
-          this.previewEntity.pos.set(w * 0.5, h * 0.65);
-          this.previewEntity.legPhase += delta * 10.0;
-          this.previewEntity.draw(ctx, false);
-        } else if (this.previewEntity instanceof Pufferfish) {
-          this.previewEntity.pos.set(w * 0.5, h * 0.5);
-          this.previewEntity.finPhase += delta * 12.0;
-          this.previewEntity.draw(ctx, false);
-        } else if (this.previewEntity instanceof Cuttlefish) {
-          this.previewEntity.pos.set(w * 0.5, h * 0.5);
-          this.previewEntity.skirtPhase += delta * 6.5;
-          this.previewEntity.colorShiftPhase += delta * 2.5;
-          this.previewEntity.draw(ctx, false);
-        } else if (this.previewEntity instanceof CoralShrimp) {
-          this.previewEntity.pos.set(w * 0.5, h * 0.65);
-          this.previewEntity.antennaPhase += delta * 3.5;
-          this.previewEntity.legPhase += delta * 6.0;
-          this.previewEntity.draw(ctx, false);
+        const e = this.previewEntity;
+        if (e instanceof Fish) {
+          e.swimPhase += delta * 4.5;
+          e.finPhase += delta * 5.0;
+          e.gillPhase += delta * 2.8;
+          e.pos.set(w * 0.56, h * 0.5);
+          e.spine.update(new Vector2D(0, 0), 0, e.swimPhase, 0.85, e.species.aspectRatio, Math.sin(t * 0.0014) * 0.25);
+          e.draw(ctx, false, false);
+        } else if (e instanceof Jellyfish) {
+          e.pos.set(w * 0.5, h * 0.45);
+          e.update(delta, w, h);
+          e.draw(ctx, false, false);
+        } else if (e instanceof SeaTurtle) {
+          e.pos.set(w * 0.5, h * 0.5);
+          e.strokePhase += delta * 2.0;
+          e.draw(ctx, false);
+        } else if (e instanceof EagleRay) {
+          e.pos.set(w * 0.52, h * 0.5);
+          e.wingPhase += delta * 2.4;
+          e.draw(ctx, false);
+        } else if (e instanceof Seahorse) {
+          e.pos.set(w * 0.5, h * 0.5);
+          e.finFlutter += delta * 22.0;
+          e.tailCurlPhase += delta * 1.8;
+          e.draw(ctx, false);
+        } else if (e instanceof HermitCrab) {
+          e.pos.set(w * 0.5, h * 0.65);
+          e.legPhase += delta * 8.0;
+          e.draw(ctx, false);
+        } else if (e instanceof Pufferfish) {
+          e.pos.set(w * 0.5, h * 0.5);
+          e.finPhase += delta * 10.0;
+          e.draw(ctx, false);
+        } else if (e instanceof Cuttlefish) {
+          e.pos.set(w * 0.5, h * 0.5);
+          e.skirtPhase += delta * 6.0;
+          e.colorShiftPhase += delta * 2.4;
+          e.draw(ctx, false);
+        } else if (e instanceof CoralShrimp) {
+          e.pos.set(w * 0.5, h * 0.65);
+          e.antennaPhase += delta * 3.0;
+          e.legPhase += delta * 6.0;
+          e.draw(ctx, false);
+        } else if (e instanceof Octopus) {
+          e.update(delta, w, h);
+          e.pos.set(w * 0.58, h * 0.5);
+          e.draw(ctx, false, false);
+        } else if (e instanceof Eel) {
+          e.wavePhase += delta * 4.0;
+          e.draw(ctx, false, false);
+        } else if (e instanceof Squid) {
+          e.pulsePhase += delta * 4.5;
+          e.pos.set(w * 0.48, h * 0.5);
+          e.draw(ctx, false, false);
+        } else if (e instanceof Starfish) {
+          e.pos.set(w * 0.5, h * 0.52);
+          e.draw(ctx, false);
         }
       }
 
