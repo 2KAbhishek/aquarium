@@ -22,7 +22,7 @@ export class FishSpine {
       this.joints.push({
         pos: new Vector2D(-i * segLen, 0),
         angle: 0,
-        width: width
+        width
       });
       if (i > 0) {
         this.segmentLengths.push(segLen);
@@ -31,14 +31,17 @@ export class FishSpine {
   }
 
   /**
-   * Updates spine joints given head position, heading, wave phase, and speed amplitude
+   * Updates spine joints with traveling swimming wave PLUS curvature-coupled turn bend
+   * so the fish body organically flexes into a C-curve during turns instead of flipping flatly!
    */
   public update(
     headPos: Vector2D,
     heading: number,
     wavePhase: number,
     waveAmplitude: number = 1.0,
-    aspectRatio: number = 0.4
+    aspectRatio: number = 0.4,
+    turnBend: number = 0, // -1..1 organic C-curve lateral bend from turning/pitching
+    verticalArc: number = 0 // subtle vertical tail lag during ascending/descending arcs
   ): void {
     const head = this.joints[0];
     head.pos.set(headPos.x, headPos.y);
@@ -48,30 +51,43 @@ export class FishSpine {
     const normX = Math.cos(normalAngle);
     const normY = Math.sin(normalAngle);
 
+    // Subtle body-stiffness scaling: rigid deep-bodied disc fish bend less than sleek slender fish
+    const flexibility = Math.max(0.45, Math.min(1.45, 0.92 / Math.max(0.32, aspectRatio * 1.45)));
+
     for (let i = 1; i < this.joints.length; i++) {
       const prev = this.joints[i - 1];
       const curr = this.joints[i];
       const segLen = this.segmentLengths[i - 1];
 
-      // Traveling sine wave amplitude increases towards tail
       const progress = i / (this.joints.length - 1);
-      const waveFreq = 0.65;
+      const waveFreq = 0.72;
+
+      // Progressive traveling sine wave (carangiform / subcarangiform propulsion)
       const lateralWiggle =
         Math.sin(wavePhase - i * waveFreq) *
-        Math.pow(progress, 1.35) *
-        14 *
+        Math.pow(progress, 1.45) *
+        11.5 *
         waveAmplitude *
-        aspectRatio;
+        Math.min(1.2, aspectRatio * 2.1) *
+        flexibility;
 
-      // Desired position behind previous joint
-      const targetAngle = prev.angle;
-      const idealX = prev.pos.x - Math.cos(targetAngle) * segLen + normX * lateralWiggle;
-      const idealY = prev.pos.y - Math.sin(targetAngle) * segLen + normY * lateralWiggle;
+      // Curvature-coupled C-bend during turning (rear segments swing gracefully around the arc)
+      const cCurve =
+        turnBend *
+        Math.pow(progress, 1.55) *
+        (this.totalLength * 0.22) *
+        flexibility;
 
-      // Distance constraint back towards previous joint
+      // Subtle vertical arc drag when diving/surfacing
+      const vLag = verticalArc * Math.pow(progress, 1.65) * 6.5;
+
+      const targetAngle = prev.angle + turnBend * 0.085 * progress * flexibility;
+      const idealX = prev.pos.x - Math.cos(targetAngle) * segLen + normX * (lateralWiggle * 0.42 + cCurve * 0.08);
+      const idealY = prev.pos.y - Math.sin(targetAngle) * segLen + normY * (lateralWiggle + cCurve * 0.22 + vLag);
+
       const dx = idealX - prev.pos.x;
       const dy = idealY - prev.pos.y;
-      const dist = Math.sqrt(dx * dx + dy * dy);
+      const dist = Math.hypot(dx, dy);
 
       if (dist > 0.001) {
         curr.pos.x = prev.pos.x + (dx / dist) * segLen;
@@ -81,13 +97,12 @@ export class FishSpine {
         curr.pos.y = prev.pos.y - Math.sin(targetAngle) * segLen;
       }
 
-      // Calculate orientation of this segment
       curr.angle = Math.atan2(prev.pos.y - curr.pos.y, prev.pos.x - curr.pos.x);
     }
   }
 
   /**
-   * Generates contour polygon points [leftSidePoints, rightSidePoints]
+   * Generates smooth contour polygon points [leftSidePoints, rightSidePoints]
    */
   public getContourPoints(): { left: Vector2D[]; right: Vector2D[] } {
     const left: Vector2D[] = [];

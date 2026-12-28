@@ -127,40 +127,40 @@ export class BoidsManager {
 
   private static steerBoundaries(fish: Fish, w: number, h: number, surfaceY: number = 28): Vector2D {
     const steer = new Vector2D(0, 0);
-    const halfLen = fish.species.baseLength * fish.scale * 0.65;
-    const padX = Math.max(96, halfLen + 42);
-    const padTop = surfaceY + 52;
-    const padBottom = Math.max(112, h * 0.16);
+    const halfLen = fish.species.baseLength * fish.scale * 0.72;
+    const padX = Math.max(120, halfLen + 62);
+    const padTop = surfaceY + 56;
+    const padBottom = Math.max(118, h * 0.17);
 
-    const lookAheadX = fish.pos.x + fish.vel.x * 16;
-    const lookAheadY = fish.pos.y + fish.vel.y * 16;
+    const lookAheadX = fish.pos.x + fish.vel.x * 26;
+    const lookAheadY = fish.pos.y + fish.vel.y * 22;
 
     if (lookAheadX < padX) {
       const penetration = Math.max(0, (padX - lookAheadX) / padX);
-      steer.x += (penetration * penetration + penetration) * 2.0;
-      const vertBias = fish.pos.y < h * 0.5 ? 0.55 : -0.55;
-      steer.y += (fish.vel.y !== 0 ? Math.sign(fish.vel.y) * 0.45 : vertBias) * penetration;
+      steer.x += (penetration * penetration + penetration) * 1.45;
+      const vertBias = fish.pos.y < h * 0.5 ? 0.65 : -0.65;
+      steer.y += (Math.abs(fish.vel.y) > 0.05 ? Math.sign(fish.vel.y) * 0.5 : vertBias) * penetration;
     } else if (lookAheadX > w - padX) {
       const penetration = Math.max(0, (lookAheadX - (w - padX)) / padX);
-      steer.x -= (penetration * penetration + penetration) * 2.0;
-      const vertBias = fish.pos.y < h * 0.5 ? 0.55 : -0.55;
-      steer.y += (fish.vel.y !== 0 ? Math.sign(fish.vel.y) * 0.45 : vertBias) * penetration;
+      steer.x -= (penetration * penetration + penetration) * 1.45;
+      const vertBias = fish.pos.y < h * 0.5 ? 0.65 : -0.65;
+      steer.y += (Math.abs(fish.vel.y) > 0.05 ? Math.sign(fish.vel.y) * 0.5 : vertBias) * penetration;
     }
 
     if (fish.pos.x < padX) {
       const prox = (padX - fish.pos.x) / padX;
-      steer.x += (prox * prox + prox) * 1.4;
+      steer.x += (prox * prox + prox) * 1.1;
     } else if (fish.pos.x > w - padX) {
       const prox = (fish.pos.x - (w - padX)) / padX;
-      steer.x -= (prox * prox + prox) * 1.4;
+      steer.x -= (prox * prox + prox) * 1.1;
     }
 
     if (lookAheadY < padTop) {
       const penetration = Math.max(0, (padTop - lookAheadY) / padTop);
-      steer.y += (penetration * penetration + penetration) * 1.9;
+      steer.y += (penetration * penetration + penetration) * 1.6;
     } else if (lookAheadY > h - padBottom) {
       const penetration = Math.max(0, (lookAheadY - (h - padBottom)) / padBottom);
-      steer.y -= (penetration * penetration + penetration) * 1.9;
+      steer.y -= (penetration * penetration + penetration) * 1.6;
     }
 
     return steer;
