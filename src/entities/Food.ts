@@ -42,9 +42,12 @@ export class FoodManager {
     }
   }
 
-  public update(delta: number, tankHeight: number): void {
-    const sandFloor = tankHeight - 35;
-
+  public update(
+    delta: number,
+    tankHeight: number,
+    currentStrength: number = 0.85,
+    getSandY?: (x: number) => number
+  ): void {
     // 1. Sinking food
     for (let i = this.foods.length - 1; i >= 0; i--) {
       const f = this.foods[i];
@@ -55,18 +58,19 @@ export class FoodManager {
         continue;
       }
 
-      f.wobblePhase += delta * 3.5;
-      const lateralDrift = Math.sin(f.wobblePhase) * 0.45;
+      const sandFloor = (getSandY ? getSandY(f.x) : tankHeight - 58) + 2;
+      f.wobblePhase += delta * 3.0;
+      const lateralDrift = Math.sin(f.wobblePhase) * 0.35 + currentStrength * 0.14;
 
-      f.x += (f.vx + lateralDrift) * delta * 50;
-      f.y += f.vy * delta * 50;
+      f.x += (f.vx + lateralDrift) * delta * 45;
+      f.y += f.vy * delta * 42;
       f.vx *= 0.98;
 
       if (f.y >= sandFloor) {
         f.y = sandFloor;
         f.vy = 0;
         f.vx = 0;
-        f.radius -= delta * 0.4;
+        f.radius -= delta * 0.3;
         if (f.radius <= 0.5) {
           this.foods.splice(i, 1);
         }

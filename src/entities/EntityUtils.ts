@@ -1,8 +1,32 @@
 import { Vector2D } from '../physics/Vector2D.ts';
 import { FoodPellet } from '../types.ts';
 
+// Pre-rendered offscreen soft shadow sprite (eliminates 25+ createRadialGradient calls per frame!)
+let shadowSprite: HTMLCanvasElement | null = null;
+function getShadowSprite(): HTMLCanvasElement {
+  if (shadowSprite) return shadowSprite;
+  const w = 96;
+  const h = 36;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+  ctx.translate(w / 2, h / 2);
+  ctx.scale(1, h / w);
+  const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, w * 0.48);
+  grad.addColorStop(0, 'rgba(6, 16, 22, 0.72)');
+  grad.addColorStop(0.55, 'rgba(6, 16, 22, 0.28)');
+  grad.addColorStop(1, 'rgba(6, 16, 22, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(0, 0, w * 0.48, 0, Math.PI * 2);
+  ctx.fill();
+  shadowSprite = c;
+  return c;
+}
+
 /**
- * Renders an animated floating heart rising above an entity when loved or fed.
+ * Renders a soft animated floating heart rising above an entity when loved or fed.
  */
 export function drawFloatingHeart(
   ctx: CanvasRenderingContext2D,
@@ -14,12 +38,12 @@ export function drawFloatingHeart(
   if (heartTimer <= 0) return;
   ctx.save();
   ctx.translate(x, y - (2.0 - heartTimer) * 14);
-  const alpha = Math.min(1, heartTimer);
+  const alpha = Math.min(1, heartTimer) * 0.9;
   ctx.globalAlpha = alpha;
 
-  ctx.fillStyle = '#ff4081';
+  ctx.fillStyle = '#f28b82';
   ctx.beginPath();
-  const s = 0.85 * scale;
+  const s = 0.72 * scale;
   ctx.scale(s, s);
   ctx.moveTo(0, 0);
   ctx.bezierCurveTo(-10, -10, -15, 5, 0, 15);
@@ -30,7 +54,7 @@ export function drawFloatingHeart(
 }
 
 /**
- * Renders an animated high-tech glowing cyan dashed selection reticle around an entity.
+ * Renders a subtle, refined selection ring around an inspected creature (no loud sci-fi neon glow).
  */
 export function drawSelectionReticle(
   ctx: CanvasRenderingContext2D,
@@ -41,12 +65,10 @@ export function drawSelectionReticle(
   ctx.save();
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-  ctx.strokeStyle = '#00f0ff';
-  ctx.lineWidth = 2.0;
-  ctx.lineDashOffset = -performance.now() * 0.012;
-  ctx.setLineDash([7, 5]);
-  ctx.shadowColor = '#00f0ff';
-  ctx.shadowBlur = 8;
+  ctx.strokeStyle = 'rgba(235, 250, 248, 0.75)';
+  ctx.lineWidth = 1.4;
+  ctx.lineDashOffset = -performance.now() * 0.009;
+  ctx.setLineDash([6, 6]);
   ctx.stroke();
   ctx.restore();
 }
@@ -67,7 +89,6 @@ export function isPointInRadius(
 
 /**
  * Swimming creature food-seeking & eating behavior.
- * Finds the nearest uneaten pellet, steers velocity toward it, and triggers onEat when reached.
  */
 export function seekAndEatFood(
   pos: Vector2D,
@@ -113,7 +134,7 @@ export function seekAndEatFood(
 }
 
 /**
- * Bottom-scavenger ground food-seeking & eating behavior (e.g. crabs and shrimps on the sand floor).
+ * Bottom-scavenger ground food-seeking & eating behavior (crabs & shrimps on sand).
  */
 export function seekAndEatGroundFood(
   pos: Vector2D,
@@ -130,7 +151,7 @@ export function seekAndEatGroundFood(
 
   for (let i = 0; i < foods.length; i++) {
     const food = foods[i];
-    if (!food.eaten && food.y >= sandTop - 15) {
+    if (!food.eaten && food.y >= sandTop - 18) {
       const d = Math.abs(food.x - pos.x);
       if (d < minDist) {
         minDist = d;
@@ -180,13 +201,13 @@ export function clampBoundaryX(
 }
 
 /**
- * Smooth 3D turning animation scale transition with direction commit.
+ * Smooth 3D turning animation scale transition (clamps smoothly away from razor-thin sliver).
  */
 export function update3DTurning(
   currentScaleX: number,
   targetFacing: number,
   delta: number,
-  turnSpeed: number = 4.0
+  turnSpeed: number = 3.2
 ): { turnScaleX: number; facing: number } {
   let newScaleX = currentScaleX;
   if (newScaleX !== targetFacing) {
@@ -200,7 +221,7 @@ export function update3DTurning(
 }
 
 /**
- * Soft ground shadow projected onto the sandy substrate for swimming aquatic creatures.
+ * Soft ground shadow projected onto the sandy substrate using cached shadow sprite.
  */
 export function drawCreatureShadow(
   ctx: CanvasRenderingContext2D,
@@ -208,28 +229,28 @@ export function drawCreatureShadow(
   y: number,
   baseWidth: number,
   tankHeight: number,
-  aspectRatio: number = 0.32,
-  floorOffset: number = 10
+  aspectRatio: number = 0.3,
+  floorOffset: number = 6,
+  sandYOverride?: number
 ): void {
-  const sandFloor = tankHeight - 45;
+  const sandFloor = sandYOverride !== undefined ? sandYOverride : tankHeight - 58;
   const distToFloor = sandFloor - y;
-  if (distToFloor < 0) return;
+  if (distToFloor < -10) return;
 
-  const heightFactor = Math.max(0.1, 1 - distToFloor / (tankHeight * 0.85));
-  const shadowAlpha = 0.38 * heightFactor;
-  const shadowW = baseWidth * (0.5 + heightFactor * 0.5);
+  const heightFactor = Math.max(0.08, 1 - Math.max(0, distToFloor) / (tankHeight * 0.88));
+  const shadowAlpha = 0.32 * heightFactor;
+  const shadowW = baseWidth * (0.65 + (1 - heightFactor) * 0.65);
   const shadowH = shadowW * aspectRatio;
 
   ctx.save();
-  ctx.translate(x, sandFloor + floorOffset);
-  const grad = ctx.createRadialGradient(0, 0, 1, 0, 0, shadowW);
-  grad.addColorStop(0, `rgba(10, 20, 30, ${shadowAlpha})`);
-  grad.addColorStop(0.5, `rgba(10, 20, 30, ${shadowAlpha * 0.5})`);
-  grad.addColorStop(1, 'rgba(10, 20, 30, 0)');
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, shadowW, shadowH, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.globalAlpha = shadowAlpha;
+  ctx.drawImage(
+    getShadowSprite(),
+    x - shadowW,
+    sandFloor + floorOffset - shadowH,
+    shadowW * 2,
+    shadowH * 2
+  );
   ctx.restore();
 }
 
@@ -242,17 +263,16 @@ export function drawGroundShadow(
   y: number,
   shadowW: number,
   shadowH: number,
-  yOffset: number = 6
+  yOffset: number = 8
 ): void {
   ctx.save();
-  ctx.translate(x, y + yOffset);
-  const grad = ctx.createRadialGradient(0, 0, 1, 0, 0, shadowW);
-  grad.addColorStop(0, 'rgba(10, 20, 30, 0.45)');
-  grad.addColorStop(0.5, 'rgba(10, 20, 30, 0.2)');
-  grad.addColorStop(1, 'rgba(10, 20, 30, 0)');
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, shadowW, shadowH, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.globalAlpha = 0.55;
+  ctx.drawImage(
+    getShadowSprite(),
+    x - shadowW,
+    y + yOffset - shadowH,
+    shadowW * 2,
+    shadowH * 2
+  );
   ctx.restore();
 }

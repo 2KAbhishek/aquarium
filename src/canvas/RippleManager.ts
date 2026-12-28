@@ -40,16 +40,16 @@ export class RippleManager {
 
     ctx.save();
     for (const r of this.ripples) {
-      // Concentric refraction rings
+      // Soft concentric optical refraction rings
       for (let ring = 0; ring < 3; ring++) {
-        const ringRad = Math.max(0, r.radius - ring * 14);
+        const ringRad = Math.max(0, r.radius - ring * 16);
         if (ringRad <= 0) continue;
 
-        const ringAlpha = r.alpha * (1 - ring * 0.28);
+        const ringAlpha = r.alpha * (1 - ring * 0.32);
         ctx.beginPath();
         ctx.arc(r.x, r.y, ringRad, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(255, 255, 255, ${ringAlpha * 0.5})`;
-        ctx.lineWidth = 2.5 - ring * 0.6;
+        ctx.strokeStyle = `rgba(220, 248, 255, ${ringAlpha * 0.34})`;
+        ctx.lineWidth = Math.max(0.6, 1.8 - ring * 0.45);
         ctx.stroke();
       }
     }
