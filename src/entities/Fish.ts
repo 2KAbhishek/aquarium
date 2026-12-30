@@ -165,7 +165,7 @@ export class Fish {
       const maxX = w - minX;
       const dorsalClear = this.species.id === 'reef-shark' ? 30 : 0;
       const minY = surfaceY + 30 + dorsalClear + this.species.baseLength * this.scale * this.species.aspectRatio * 0.5;
-      const maxY = h - Math.max(82, h * 0.14);
+      const maxY = h - Math.max(132, h * 0.2);
 
       if (this.pos.x < minX) {
         this.pos.x = minX;

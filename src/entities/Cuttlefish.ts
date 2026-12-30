@@ -89,7 +89,7 @@ export class Cuttlefish {
     this.vel.mult(Math.pow(0.976, dtScale));
 
     if (this.pos.y < 120) this.vel.y += 0.04 * dtScale;
-    if (this.pos.y > h - 110) this.vel.y -= 0.04 * dtScale;
+    if (this.pos.y > h - 165) this.vel.y -= 0.04 * dtScale;
 
     const pad = 95 * this.scale;
     if (this.pos.x < pad) {
@@ -118,8 +118,8 @@ export class Cuttlefish {
     if (this.pos.y < 75) {
       this.pos.y = 75;
       this.vel.y = Math.abs(this.vel.y) * 0.5 + 0.1;
-    } else if (this.pos.y > h - 90) {
-      this.pos.y = h - 90;
+    } else if (this.pos.y > h - 145) {
+      this.pos.y = h - 145;
       this.vel.y = -Math.abs(this.vel.y) * 0.5 - 0.1;
     }
 

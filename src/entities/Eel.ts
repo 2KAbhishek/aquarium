@@ -83,7 +83,7 @@ export class Eel {
     // Smooth boundary arcing so the eel coils gracefully around tank walls!
     const padX = 110;
     const minY = h * 0.34;
-    const maxY = h - 98;
+    const maxY = h - 148;
     if (this.pos.x < padX) this.targetHeading = Math.atan2(this.pos.y < h * 0.65 ? 0.35 : -0.35, 1);
     else if (this.pos.x > w - padX) this.targetHeading = Math.atan2(this.pos.y < h * 0.65 ? 0.35 : -0.35, -1);
     if (this.pos.y < minY) this.targetHeading = Math.atan2(0.45, Math.cos(this.heading) >= 0 ? 1 : -1);
@@ -103,7 +103,7 @@ export class Eel {
     this.pos.x += this.vel.x * dt * 52;
     this.pos.y += this.vel.y * dt * 52;
     this.pos.x = Math.max(40, Math.min(w - 40, this.pos.x));
-    this.pos.y = Math.max(85, Math.min(h - 82, this.pos.y));
+    this.pos.y = Math.max(85, Math.min(h - 134, this.pos.y));
     this.facing = this.vel.x >= 0 ? 1 : -1;
 
     // Follow-the-leader vertebral spine with traveling anguilliform sine wave

@@ -81,7 +81,7 @@ export class Seahorse {
 
     // Prefer bottom-half depth near plants
     if (this.pos.y < h * 0.45) this.vel.y += 0.03 * dtScale;
-    if (this.pos.y > h - 85) this.vel.y -= 0.03 * dtScale;
+    if (this.pos.y > h - 165) this.vel.y -= 0.03 * dtScale;
 
     const pad = 80 * this.scale;
     if (this.pos.x < pad) {
@@ -112,8 +112,8 @@ export class Seahorse {
     if (this.pos.y < 90) {
       this.pos.y = 90;
       this.vel.y = Math.abs(this.vel.y) * 0.5 + 0.1;
-    } else if (this.pos.y > h - 75) {
-      this.pos.y = h - 75;
+    } else if (this.pos.y > h - 150) {
+      this.pos.y = h - 150;
       this.vel.y = -Math.abs(this.vel.y) * 0.5 - 0.1;
     }
 
