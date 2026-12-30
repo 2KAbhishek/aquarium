@@ -20,36 +20,41 @@
 <a href="https://github.com/2KAbhishek/aquarium/pulse">
 <img alt="Last Updated" src="https://img.shields.io/github/last-commit/2kabhishek/aquarium?style=flat&color=e06c75&label="> </a>
 
-<h3>A fun, realistic, and colorful interactive 2D canvas aquarium 🐠🌊</h3>
+<h3>Interactive 2D aquarium 🐠🦐</h3>
+
+<p><a href="https://2kabhishek.github.io/aquarium/"><strong>Live Demo</strong></a> · <a href="#-features">Features</a> · <a href="#-usage">Usage</a></p>
 
 <img alt="Aquarium showcase screenshot" src="docs/images/screenshot.png" width="100%">
 
 </div>
 
-**aquarium** is a vibrant, interactive underwater simulation built with TypeScript, modern Canvas 2D, and synthesized Web Audio. It brings colorful aquatic life to your browser with realistic multi-segment spine kinematics, schooling boids physics, feeding behaviors, water caustics, and full tank care.
+**aquarium** is a vibrant, interactive underwater simulation built with TypeScript, modern Canvas 2D, and synthesized Web Audio. It brings lifelike aquatic life to your browser with multi-segment spine kinematics, schooling boids physics, parallax depth layers, serene procedural music, water caustics, and full tank customization.
 
 ## ✨ Features
 
 - 🐟 **Lifelike Swimming, 3D Turning & Vegetation Physics**:
   - **Damped 3D Yaw Turning**: Fish bank and yaw smoothly with curvature-coupled C-bend spine kinematics and gentle burst-and-coast glide cycles.
-  - **Frame-Rate-Independent Simulation**: Time-normalized motion, steering, and drag keep swimming calm and consistent across 60Hz and high-refresh displays.
+  - **Synchronized Wingbeats**: Sea turtles, eagle rays, and manta rays glide with fluid, flexing wing waves and subtle buoyancy heave.
   - **Spring-Damper Vegetation Wake**: Swimmers softly part plants and sea anemones as they pass, with natural damped recovery.
-  - **Dynamic Sand Bed Shadows**: Height-responsive shadows projected onto the contoured sand dunes.
-- 🎨 **Diverse Aquatic Species**:
-  - Includes schooling tetras, tangs, angelfish, bettas, discus, dragonets, lionfish, puffers, seahorses, reef sharks, sea turtles, spotted eagle rays, octopuses, moray & ribbon eels, squid, cuttlefish, moon jellyfish, hermit crabs, coral shrimp, and sea stars.
-  - Filterable by category in the **Add New Aquatic Life** modal with live animated creature previews.
+  - **Dorsal Caustics & Ground Shadows**: Animated caustic light dapples across rays and sea turtle shells, alongside height-responsive shadows projected onto the contoured sand dunes.
+- 🎨 **Rich Marine & Freshwater Ecosystem**:
+  - Populated with schooling tetras, rasboras, damsels, tangs, angelfish, butterflyfish, triggerfish, cowfish, bettas, goldfish, koi, clown loaches, glass catfish, discus, dragonets, lionfish, puffers, seahorses, leafy sea dragons, blacktip reef sharks, sea turtles, axolotls, spotted eagle rays, manta rays, blue-spotted ribbontail rays, octopuses, chambered nautiluses, moray & ribbon eels, squid, cuttlefish, jellyfish, true crabs, hermit crabs, coral & mantis shrimp, nudibranchs, and sea stars.
+  - Organized scientifically in the **Add New Aquatic Life** modal with a **live search bar**, animated previews, and a one-click **Add Random Creature** button.
+  - Minimum swimmer and bottom-dweller population floors keep every fresh randomized tank lively from the first frame.
+- 🌊 **Multi-Plane Depth & Terraced Sand Bed**:
+  - Pointer-responsive parallax across a distant horizon silhouette, mid-distant rock ridge, atmospheric haze band, depth-layered fish and companions, three-tier terraced sand dunes, and soft-focus foreground corner foliage.
 - 🍲 **Tactile Interactions & Inspector**:
-  - **Feed**: Click or drag to drop pellets/flakes; hungry creatures seek and nibble food with floating crumb particles.
+  - **Feed**: Click or drag to drop pellets/flakes, or **double-tap Feed** on the dock to feed every creature in the tank (including targeted sinking drops for bottom dwellers).
   - **Play / Tap / Inspect**: Startle puffers into inflating, send glass-tap ripples, pet creatures for hearts, or open the Inspector card to rename, treat, or release them.
 - 🌅 **Top-Lit Lighting Themes & Aquascapes**:
   - **Lighting Themes**: Nature Planted, Tropical Reef, Golden Hour, Moonlight, Deep Ocean, and Bioluminescent (plus optional auto day/night cycling).
   - **Aquascapes**: River (mangrove driftwood & river stones), Reef (coral plates & anemones), and Zen (minimalist Iwagumi stones).
-- 🎛️ **Customisable Tank Settings Drawer & Floating Pill Dock**:
+- 🎛️ **Customisable Tank Settings & Shareable Links**:
   - Frosted-glass tabbed settings drawer (Lighting & Water, Ecosystem, Display & Audio) with live sliders for brightness, god rays, caustics, water clarity, surface ripples, current, bubbles, marine snow, plant density, creature scale, swim pace, and audio volume.
+  - **Share**: Copy a reproducible URL hash (`#seed=...&theme=...&scape=...`) to share your exact tank layout and mood.
   - Press `S` to toggle Settings and `Esc` to close modals/inspector or exit Zen Mode.
-- 🫧 **Living Environment**:
-  - Precomputed tileable Voronoi water caustics projected onto both the upper water column and contoured sand bed, feathered volumetric god rays, offscreen-cached sloping grained sand, and layered marine snow.
-- 🔊 **Synthesized Web Audio**: Zero external audio dependencies—procedural underwater rumble, bubble pops, glass taps, and eating sounds.
+- 🔊 **Serene Procedural Audio**:
+  - Zero external audio dependencies—cycle the 3-state dock toggle between **Music** (gentle D-Lydian ambient chords, glass-harp droplets & convolution reverb layered with water acoustics), **Ambient** (underwater rumble & subtle bubble/tap SFX), and **Muted**.
 - ✨ **Zen View Mode**: Auto-hides all controls for an ambient, relaxing screensaver.
 
 ## ⚡ Setup

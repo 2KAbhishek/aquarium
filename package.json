@@ -1,7 +1,7 @@
 {
   "name": "aquarium",
   "version": "1.0.0",
-  "description": "An interactive, realistic, and colorful 2D canvas aquarium with lifelike swimming physics, dynamic water effects, schooling behaviors, and fish care.",
+  "description": "Interactive 2D aquarium 🐠🦐",
   "type": "module",
   "scripts": {
     "dev": "vite",
