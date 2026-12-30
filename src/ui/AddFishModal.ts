@@ -135,6 +135,7 @@ export class AddFishModal {
   private aquarium: AquariumCanvas;
   private selectedSpeciesId: FishSpeciesId = 'clownfish';
   private activeFilter: TaxonClassId = 'all';
+  private searchQuery: string = '';
   private selectedScale: number = 1.0;
   private previewCanvas: HTMLCanvasElement | null = null;
   private previewCtx: CanvasRenderingContext2D | null = null;
@@ -186,9 +187,32 @@ export class AddFishModal {
     }
   }
 
+  private matchesSearch(sp: FishSpeciesDefinition): boolean {
+    const q = this.searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    const taxon = getTaxonForCategory(sp.category);
+    const haystack = [
+      sp.name,
+      sp.scientificName,
+      sp.category,
+      getOrderBadge(sp.category),
+      taxon.heading,
+      taxon.phylum,
+      sp.preferredDepth,
+      sp.description
+    ]
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(q);
+  }
+
   private getFilteredSpecies(): FishSpeciesDefinition[] {
-    if (this.activeFilter === 'all') return SPECIES_LIST;
-    return SPECIES_LIST.filter((sp) => getTaxonForCategory(sp.category).id === this.activeFilter);
+    return SPECIES_LIST.filter((sp) => {
+      if (this.activeFilter !== 'all' && getTaxonForCategory(sp.category).id !== this.activeFilter) {
+        return false;
+      }
+      return this.matchesSearch(sp);
+    });
   }
 
   private renderSpeciesCard(sp: FishSpeciesDefinition): string {
@@ -210,9 +234,11 @@ export class AddFishModal {
       ? TAXON_GROUPS
       : TAXON_GROUPS.filter((g) => g.id === this.activeFilter);
 
-    return groups
+    const sections = groups
       .map((group) => {
-        const items = SPECIES_LIST.filter((sp) => group.categories.includes(sp.category));
+        const items = SPECIES_LIST.filter(
+          (sp) => group.categories.includes(sp.category) && this.matchesSearch(sp)
+        );
         if (items.length === 0) return '';
         return `
           <section class="taxonomy-section">
@@ -227,6 +253,46 @@ export class AddFishModal {
         `;
       })
       .join('');
+
+    if (!sections) {
+      const safeQ = this.escapeHtml(this.searchQuery.trim());
+      return `
+        <div class="catalog-empty-state">
+          <p>No creatures match "<strong>${safeQ}</strong>".</p>
+          <button type="button" class="btn btn-secondary btn-sm" id="clearCatalogSearchBtn">Clear search</button>
+        </div>
+      `;
+    }
+    return sections;
+  }
+
+  private escapeHtml(str: string): string {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  private refreshCatalog(): void {
+    const container = this.modal.querySelector('#speciesCatalogScroll');
+    if (!container) return;
+    container.innerHTML = this.renderGroupedCatalog();
+    container.scrollTop = 0;
+    this.bindCardClicks();
+    this.modal.querySelector('#clearCatalogSearchBtn')?.addEventListener('click', () => {
+      this.setSearchQuery('');
+    });
+  }
+
+  private setSearchQuery(value: string): void {
+    this.searchQuery = value;
+    const input = this.modal.querySelector('#speciesSearchInput') as HTMLInputElement | null;
+    const clearBtn = this.modal.querySelector('#speciesSearchClear') as HTMLButtonElement | null;
+    if (input && input.value !== value) input.value = value;
+    if (clearBtn) clearBtn.classList.toggle('hidden', !value.trim());
+    this.refreshCatalog();
   }
 
   private bindCardClicks(): void {
@@ -254,9 +320,26 @@ export class AddFishModal {
             <h2>Add New Aquatic Life</h2>
             <p class="subtitle">Organized by biological class and order</p>
           </div>
-          <button class="icon-btn close-btn" id="closeAddFishBtn" title="Close" aria-label="Close">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-          </button>
+          <div class="modal-header-right">
+            <div class="species-search-wrap">
+              <svg class="species-search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+              <input
+                type="search"
+                id="speciesSearchInput"
+                class="species-search-input"
+                placeholder="Search name, species, or order..."
+                aria-label="Search creatures"
+                autocomplete="off"
+                value="${this.escapeHtml(this.searchQuery)}"
+              />
+              <button type="button" class="species-search-clear hidden" id="speciesSearchClear" title="Clear search" aria-label="Clear search">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
+            <button class="icon-btn close-btn" id="closeAddFishBtn" title="Close" aria-label="Close">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
         </div>
 
         <div class="category-filter-bar" role="tablist">
@@ -315,18 +398,25 @@ export class AddFishModal {
     this.modal.querySelector('#closeAddFishBtn')?.addEventListener('click', () => this.close());
     this.modal.querySelector('#cancelAddFishBtn')?.addEventListener('click', () => this.close());
 
+    const searchInput = this.modal.querySelector('#speciesSearchInput') as HTMLInputElement | null;
+    const searchClear = this.modal.querySelector('#speciesSearchClear') as HTMLButtonElement | null;
+    searchInput?.addEventListener('input', () => {
+      this.searchQuery = searchInput.value;
+      searchClear?.classList.toggle('hidden', !this.searchQuery.trim());
+      this.refreshCatalog();
+    });
+    searchClear?.addEventListener('click', () => {
+      this.setSearchQuery('');
+      searchInput?.focus();
+    });
+
     const filterPills = this.modal.querySelectorAll('.filter-pill');
     filterPills.forEach((pill) => {
       pill.addEventListener('click', () => {
         filterPills.forEach((p) => p.classList.remove('active'));
         pill.classList.add('active');
         this.activeFilter = pill.getAttribute('data-filter') as TaxonClassId;
-        const container = this.modal.querySelector('#speciesCatalogScroll');
-        if (container) {
-          container.innerHTML = this.renderGroupedCatalog();
-          container.scrollTop = 0;
-          this.bindCardClicks();
-        }
+        this.refreshCatalog();
       });
     });
 

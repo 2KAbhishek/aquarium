@@ -831,6 +831,92 @@ input[type="range"]::-moz-range-thumb {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.modal-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.species-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.species-search-icon {
+  position: absolute;
+  left: 11px;
+  color: var(--color-text-muted);
+  pointer-events: none;
+  opacity: 0.78;
+}
+
+.species-search-input {
+  width: 248px;
+  max-width: 56vw;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--color-glass-border);
+  border-radius: var(--radius-pill);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  padding: 7px 30px 7px 32px;
+  outline: none;
+  transition: border-color 0.16s var(--ease-out), background 0.16s var(--ease-out);
+}
+
+.species-search-input::placeholder {
+  color: var(--color-text-muted);
+  opacity: 0.7;
+}
+
+.species-search-input:focus {
+  border-color: var(--color-accent);
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.species-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.species-search-clear {
+  position: absolute;
+  right: 8px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.species-search-clear:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: var(--color-text);
+}
+
+.species-search-clear.hidden {
+  display: none;
+}
+
+.catalog-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 56px 16px;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  text-align: center;
 }
 
 .category-filter-bar {
