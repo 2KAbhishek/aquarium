@@ -294,17 +294,21 @@ export class Fish {
     const visualScale = globalScale * this.scale * depthScale;
 
     const midTurn = Math.abs(Math.sin(this.yaw)); // 0 = full side profile, 1 = turning head-on
-    const effectivePitch = this.pitch * (this.targetFacing >= 0 ? 1 : -1) * (1 - midTurn * 0.45);
+    const bankArc = this.turnVerticalBias * midTurn * 0.16;
+    const effectivePitch = this.pitch * (this.targetFacing >= 0 ? 1 : -1) * (1 - midTurn * 0.4) + bankArc;
     const rawTurn = this.turnScaleX;
     const turnSign = rawTurn >= 0 ? 1 : -1;
-    const easedTurn = 0.30 + 0.70 * Math.pow(Math.abs(rawTurn), 0.78);
+    // Smooth cosine-eased yaw compression with organic minimum silhouette width
+    const easedTurn = 0.22 + 0.78 * Math.pow(Math.abs(rawTurn), 0.74);
     const breathY = 1.0 + Math.sin(this.gillPhase) * 0.012;
-    const verticalPersp = (1.0 + midTurn * 0.07) * breathY;
+    const verticalPersp = (1.0 + midTurn * 0.10) * breathY;
+    // Subtle vertical body skew simulating curved S-flex into the turn
+    const turnSkewY = this.turnBend * 0.14 * (0.35 + midTurn * 0.65);
 
     ctx.save();
     ctx.translate(this.pos.x, this.pos.y);
     ctx.rotate(effectivePitch);
-    ctx.scale(turnSign * easedTurn * visualScale, visualScale * verticalPersp);
+    ctx.transform(turnSign * easedTurn * visualScale, turnSkewY * visualScale * 0.55, 0, visualScale * verticalPersp, 0, 0);
 
     // Subtle atmospheric depth attenuation (far fish fade softly into tank water!)
     if (this.depthLayer === 0) {
@@ -318,7 +322,7 @@ export class Fish {
     // 1. Live animated caudal tail fin (hinged cleanly at the real muscular peduncle!)
     this.drawLiveTailFin(ctx, sprite.peduncleX, sprite.peduncleHalfH, isBioluminescent, midTurn);
 
-    // 2. Back pectoral fin (visible peeking out slightly when banking/turning)
+    // 2. Back pectoral fin (flares symmetrically for braking & pivot leverage mid-turn)
     this.drawLivePectoralFin(ctx, sprite.pecX, sprite.pecY, -1, midTurn);
 
     // 3. Cached high-res anatomical fish body, dorsal/anal fins, stripes, scales, eye & mouth (1 blit!)
@@ -329,6 +333,26 @@ export class Fish {
       sprite.logicalW,
       sprite.logicalH
     );
+
+    // 3b. Head-on curved flank shading / specular sheen glint peaking near yaw ≈ ±PI/2
+    if (midTurn > 0.15) {
+      const glintAlpha = midTurn * midTurn * 0.22;
+      ctx.save();
+      ctx.globalAlpha *= glintAlpha;
+      const bodyHalfL = this.species.baseLength * 0.44;
+      const flankGrad = ctx.createRadialGradient(
+        bodyHalfL * 0.25, -sprite.bodyHalfH * 0.28, 1,
+        0, 0, bodyHalfL * 0.95
+      );
+      flankGrad.addColorStop(0, 'rgba(235, 248, 255, 0.9)');
+      flankGrad.addColorStop(0.55, 'rgba(180, 218, 232, 0.18)');
+      flankGrad.addColorStop(1, 'rgba(12, 32, 48, 0.65)');
+      ctx.fillStyle = flankGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, bodyHalfL, sprite.bodyHalfH * 0.88, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     // 4. Front live fluttering pectoral & subtle pelvic fin
     this.drawLivePelvicFin(ctx, sprite.pelvX, sprite.pelvY);
@@ -376,15 +400,16 @@ export class Fish {
     const finLen = L * (isFlow ? 0.68 : isLyre ? 0.48 : sp.finType === 'heterocercal' ? 0.52 : isKoi ? 0.34 : 0.36);
     const finHalfH = Math.max(pedH * 2.2, L * (isFlow ? 0.46 : isLyre ? 0.42 : isKoi ? 0.24 : 0.30));
 
-    // Realistic side-view tail propulsion: lateral 3D sweep appears as subtle foreshortening + slight vertical tip billow
-    const kickAmp = this.isKicking ? 0.24 : 0.11;
+    // Realistic side-view tail propulsion: lateral 3D sweep appears as subtle foreshortening + pronounced lag during turns
+    const kickAmp = this.isKicking ? 0.25 : 0.12;
     const wave = Math.sin(this.swimPhase);
-    const stretchX = 1.0 - Math.abs(wave) * kickAmp * 0.45;
-    const tipSweepY = wave * finHalfH * (isFlow ? 0.22 : 0.10) + this.turnBend * finHalfH * 0.14;
+    const stretchX = 1.0 - Math.abs(wave) * kickAmp * 0.45 - midTurn * 0.14;
+    const tipSweepY = wave * finHalfH * (isFlow ? 0.22 : 0.10) - this.turnBend * finHalfH * 0.26;
 
     ctx.save();
     ctx.translate(pedX + 2.2, 0);
-    ctx.scale(stretchX * (1.0 - midTurn * 0.1), 1);
+    ctx.rotate(-this.turnBend * 0.16);
+    ctx.scale(stretchX, 1);
 
     ctx.beginPath();
     ctx.moveTo(0, -pedH * 0.92);
