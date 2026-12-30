@@ -1,6 +1,6 @@
 import { AquariumCanvas, AquaticEntity } from '../canvas/AquariumCanvas.ts';
 import { SPECIES_CATALOG, SPECIES_LIST } from '../species/SpeciesRegistry.ts';
-import { FishSpeciesId } from '../types.ts';
+import { CreatureCategory, FishSpeciesDefinition, FishSpeciesId } from '../types.ts';
 import { Fish } from '../entities/Fish.ts';
 import { Jellyfish } from '../entities/Jellyfish.ts';
 import { SeaTurtle } from '../entities/SeaTurtle.ts';
@@ -14,37 +14,127 @@ import { Octopus } from '../entities/Octopus.ts';
 import { Eel } from '../entities/Eel.ts';
 import { Squid } from '../entities/Squid.ts';
 import { Starfish } from '../entities/Starfish.ts';
+import { MantisShrimp } from '../entities/MantisShrimp.ts';
+import { TrueCrab } from '../entities/TrueCrab.ts';
+import { Nautilus } from '../entities/Nautilus.ts';
+import { SeaDragon } from '../entities/SeaDragon.ts';
+import { Nudibranch } from '../entities/Nudibranch.ts';
+import { nameRegistry } from '../config/NameGenerator.ts';
 import { Vector2D } from '../physics/Vector2D.ts';
 import { soundManager } from '../audio/SoundManager.ts';
 
-type FilterGroup = 'all' | 'fish' | 'ceph' | 'eel' | 'large' | 'jelly' | 'bottom';
+type TaxonClassId =
+  | 'all'
+  | 'actinopterygii'
+  | 'chondrichthyes'
+  | 'cephalopoda'
+  | 'malacostraca'
+  | 'gastropoda'
+  | 'asteroidea'
+  | 'cnidaria'
+  | 'reptilia';
 
-const FILTER_DEFS: { id: FilterGroup; label: string }[] = [
-  { id: 'all', label: 'All (44)' },
-  { id: 'fish', label: 'Fish' },
-  { id: 'ceph', label: 'Octopus & Squid' },
-  { id: 'eel', label: 'Eels' },
-  { id: 'large', label: 'Sharks, Rays & Turtles' },
-  { id: 'jelly', label: 'Jellies' },
-  { id: 'bottom', label: 'Bottom Life' }
+interface TaxonGroupDef {
+  id: Exclude<TaxonClassId, 'all'>;
+  label: string;
+  heading: string;
+  phylum: string;
+  categories: readonly CreatureCategory[];
+}
+
+const TAXON_GROUPS: readonly TaxonGroupDef[] = [
+  {
+    id: 'actinopterygii',
+    label: 'Actinopterygii',
+    heading: 'Class Actinopterygii',
+    phylum: 'Chordata · Ray-Finned Fishes',
+    categories: ['fish', 'puffer', 'eel', 'seahorse', 'seadragon']
+  },
+  {
+    id: 'chondrichthyes',
+    label: 'Chondrichthyes',
+    heading: 'Class Chondrichthyes',
+    phylum: 'Chordata · Cartilaginous Fishes',
+    categories: ['shark', 'ray']
+  },
+  {
+    id: 'reptilia',
+    label: 'Reptilia',
+    heading: 'Class Reptilia',
+    phylum: 'Chordata · Marine Reptiles',
+    categories: ['turtle']
+  },
+  {
+    id: 'cephalopoda',
+    label: 'Cephalopoda',
+    heading: 'Class Cephalopoda',
+    phylum: 'Mollusca · Cephalopods',
+    categories: ['octopus', 'cuttlefish', 'squid', 'nautilus']
+  },
+  {
+    id: 'gastropoda',
+    label: 'Gastropoda',
+    heading: 'Class Gastropoda',
+    phylum: 'Mollusca · Nudibranchs',
+    categories: ['nudibranch']
+  },
+  {
+    id: 'malacostraca',
+    label: 'Malacostraca',
+    heading: 'Class Malacostraca',
+    phylum: 'Arthropoda · Crustaceans',
+    categories: ['crab', 'true-crab', 'shrimp', 'mantis-shrimp']
+  },
+  {
+    id: 'asteroidea',
+    label: 'Asteroidea',
+    heading: 'Class Asteroidea',
+    phylum: 'Echinodermata · Sea Stars',
+    categories: ['starfish']
+  },
+  {
+    id: 'cnidaria',
+    label: 'Scyphozoa',
+    heading: 'Class Scyphozoa',
+    phylum: 'Cnidaria · True Jellyfish',
+    categories: ['jellyfish']
+  }
 ];
 
-function matchesFilter(cat: string, filter: FilterGroup): boolean {
-  if (filter === 'all') return true;
-  if (filter === 'fish') return cat === 'fish' || cat === 'puffer' || cat === 'seahorse';
-  if (filter === 'ceph') return cat === 'octopus' || cat === 'squid' || cat === 'cuttlefish';
-  if (filter === 'eel') return cat === 'eel';
-  if (filter === 'large') return cat === 'shark' || cat === 'ray' || cat === 'turtle';
-  if (filter === 'jelly') return cat === 'jellyfish';
-  if (filter === 'bottom') return cat === 'crab' || cat === 'shrimp' || cat === 'starfish';
-  return true;
+function getTaxonForCategory(cat: CreatureCategory): TaxonGroupDef {
+  return TAXON_GROUPS.find((g) => g.categories.includes(cat)) || TAXON_GROUPS[0];
+}
+
+function getOrderBadge(cat: CreatureCategory): string {
+  const map: Record<CreatureCategory, string> = {
+    fish: 'Teleostei',
+    puffer: 'Tetraodontiformes',
+    eel: 'Anguilliformes',
+    seahorse: 'Syngnathiformes',
+    seadragon: 'Syngnathiformes',
+    shark: 'Carcharhiniformes',
+    ray: 'Myliobatiformes',
+    turtle: 'Testudines',
+    octopus: 'Octopoda',
+    cuttlefish: 'Sepiida',
+    squid: 'Teuthida',
+    nautilus: 'Nautilida',
+    nudibranch: 'Nudibranchia',
+    crab: 'Decapoda · Anomura',
+    'true-crab': 'Decapoda · Brachyura',
+    shrimp: 'Decapoda · Caridea',
+    'mantis-shrimp': 'Stomatopoda',
+    starfish: 'Valvatida',
+    jellyfish: 'Semaeostomeae'
+  };
+  return map[cat] || cat;
 }
 
 export class AddFishModal {
   private modal: HTMLElement;
   private aquarium: AquariumCanvas;
   private selectedSpeciesId: FishSpeciesId = 'clownfish';
-  private activeFilter: FilterGroup = 'all';
+  private activeFilter: TaxonClassId = 'all';
   private selectedScale: number = 1.0;
   private previewCanvas: HTMLCanvasElement | null = null;
   private previewCtx: CanvasRenderingContext2D | null = null;
@@ -64,7 +154,6 @@ export class AddFishModal {
     this.modal.className = 'modal-backdrop hidden';
     document.body.appendChild(this.modal);
 
-    // Close when clicking the backdrop outside the dialog
     this.modal.addEventListener('click', (e) => {
       if (e.target === this.modal) {
         this.close();
@@ -91,22 +180,52 @@ export class AddFishModal {
       cancelAnimationFrame(this.previewAnimFrame);
       this.previewAnimFrame = 0;
     }
+    if (this.previewEntity) {
+      nameRegistry.release(this.previewEntity.name);
+      this.previewEntity = null;
+    }
   }
 
-  private renderSpeciesCards(): string {
-    return SPECIES_LIST.filter((sp) => matchesFilter(sp.category, this.activeFilter))
-      .map(
-        (sp) => `
-          <div class="species-card ${sp.id === this.selectedSpeciesId ? 'selected' : ''}" data-id="${sp.id}">
-            <div class="species-card-swatch" style="background: linear-gradient(135deg, ${sp.primaryColor}, ${sp.secondaryColor})"></div>
-            <div class="species-card-info">
-              <h4>${sp.name}</h4>
-              <span class="species-badge">${sp.category} · ${sp.preferredDepth}</span>
-              <p class="species-desc">${sp.description}</p>
+  private getFilteredSpecies(): FishSpeciesDefinition[] {
+    if (this.activeFilter === 'all') return SPECIES_LIST;
+    return SPECIES_LIST.filter((sp) => getTaxonForCategory(sp.category).id === this.activeFilter);
+  }
+
+  private renderSpeciesCard(sp: FishSpeciesDefinition): string {
+    return `
+      <div class="species-card ${sp.id === this.selectedSpeciesId ? 'selected' : ''}" data-id="${sp.id}">
+        <div class="species-card-swatch" style="background: linear-gradient(135deg, ${sp.primaryColor}, ${sp.secondaryColor})"></div>
+        <div class="species-card-info">
+          <h4>${sp.name}</h4>
+          <span class="species-sci-name"><em>${sp.scientificName}</em></span>
+          <span class="species-badge">${getOrderBadge(sp.category)} · ${sp.preferredDepth}</span>
+          <p class="species-desc">${sp.description}</p>
+        </div>
+      </div>
+    `;
+  }
+
+  private renderGroupedCatalog(): string {
+    const groups = this.activeFilter === 'all'
+      ? TAXON_GROUPS
+      : TAXON_GROUPS.filter((g) => g.id === this.activeFilter);
+
+    return groups
+      .map((group) => {
+        const items = SPECIES_LIST.filter((sp) => group.categories.includes(sp.category));
+        if (items.length === 0) return '';
+        return `
+          <section class="taxonomy-section">
+            <div class="taxonomy-heading">
+              <span class="taxonomy-class">${group.heading}</span>
+              <span class="taxonomy-phylum">${group.phylum}</span>
             </div>
-          </div>
-        `
-      )
+            <div class="species-grid">
+              ${items.map((sp) => this.renderSpeciesCard(sp)).join('')}
+            </div>
+          </section>
+        `;
+      })
       .join('');
   }
 
@@ -133,7 +252,7 @@ export class AddFishModal {
         <div class="modal-header">
           <div class="modal-title-group">
             <h2>Add New Aquatic Life</h2>
-            <p class="subtitle">Choose from ${SPECIES_LIST.length} species including reef fish, octopuses, eels, squid, sea stars, turtles, rays & jellies</p>
+            <p class="subtitle">Organized by biological class and order</p>
           </div>
           <button class="icon-btn close-btn" id="closeAddFishBtn" title="Close" aria-label="Close">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
@@ -141,16 +260,15 @@ export class AddFishModal {
         </div>
 
         <div class="category-filter-bar" role="tablist">
-          ${FILTER_DEFS.map(
-            (f) => `<button class="filter-pill ${f.id === this.activeFilter ? 'active' : ''}" data-filter="${f.id}">${f.id === 'all' ? `All (${SPECIES_LIST.length})` : f.label}</button>`
+          <button class="filter-pill ${this.activeFilter === 'all' ? 'active' : ''}" data-filter="all">All</button>
+          ${TAXON_GROUPS.map(
+            (g) => `<button class="filter-pill ${g.id === this.activeFilter ? 'active' : ''}" data-filter="${g.id}" title="${g.phylum}">${g.label}</button>`
           ).join('')}
         </div>
 
         <div class="modal-content-grid">
-          <div class="species-catalog-scroll">
-            <div class="species-grid" id="speciesGrid">
-              ${this.renderSpeciesCards()}
-            </div>
+          <div class="species-catalog-scroll" id="speciesCatalogScroll">
+            ${this.renderGroupedCatalog()}
           </div>
 
           <div class="customizer-panel">
@@ -162,7 +280,7 @@ export class AddFishModal {
               <div class="control-group">
                 <label for="fishNameInput">Companion Name</label>
                 <div class="input-with-button">
-                  <input type="text" id="fishNameInput" value="Finley" maxlength="24" />
+                  <input type="text" id="fishNameInput" value="" placeholder="Auto-assign unique name" maxlength="24" />
                   <button type="button" class="btn btn-secondary btn-sm" id="randomizeNameBtn">Random</button>
                 </div>
               </div>
@@ -179,6 +297,11 @@ export class AddFishModal {
                 <em>${SPECIES_CATALOG[this.selectedSpeciesId].funFact}</em>
               </div>
 
+              <button type="button" class="btn btn-secondary modal-random-btn" id="addRandomCreatureBtn" title="Add a random creature from the current class filter">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+                <span>Add Random Creature</span>
+              </button>
+
               <div class="modal-actions">
                 <button class="btn btn-secondary" id="cancelAddFishBtn">Cancel</button>
                 <button class="btn btn-primary" id="confirmAddFishBtn">Add to Tank</button>
@@ -192,16 +315,16 @@ export class AddFishModal {
     this.modal.querySelector('#closeAddFishBtn')?.addEventListener('click', () => this.close());
     this.modal.querySelector('#cancelAddFishBtn')?.addEventListener('click', () => this.close());
 
-    // Filter pills
     const filterPills = this.modal.querySelectorAll('.filter-pill');
     filterPills.forEach((pill) => {
       pill.addEventListener('click', () => {
         filterPills.forEach((p) => p.classList.remove('active'));
         pill.classList.add('active');
-        this.activeFilter = pill.getAttribute('data-filter') as FilterGroup;
-        const grid = this.modal.querySelector('#speciesGrid');
-        if (grid) {
-          grid.innerHTML = this.renderSpeciesCards();
+        this.activeFilter = pill.getAttribute('data-filter') as TaxonClassId;
+        const container = this.modal.querySelector('#speciesCatalogScroll');
+        if (container) {
+          container.innerHTML = this.renderGroupedCatalog();
+          container.scrollTop = 0;
           this.bindCardClicks();
         }
       });
@@ -222,16 +345,28 @@ export class AddFishModal {
       this.updatePreviewEntity();
     });
 
-    const randomNames = [
-      'Maris', 'Coral', 'Nori', 'Sol', 'Kai', 'Sora', 'Mina', 'Finley',
-      'Pearl', 'Indigo', 'Drift', 'Echo', 'Tango', 'Marina', 'Rio', 'Pip',
-      'Velvet', 'Aurora', 'Cove', 'Lago', 'Cleo', 'Azure', 'Koa', 'Saffron'
-    ];
     this.modal.querySelector('#randomizeNameBtn')?.addEventListener('click', () => {
       const input = this.modal.querySelector('#fishNameInput') as HTMLInputElement;
       if (input) {
-        input.value = randomNames[Math.floor(Math.random() * randomNames.length)];
+        const temp = nameRegistry.claim(undefined);
+        nameRegistry.release(temp);
+        input.value = temp;
       }
+    });
+
+    // Spawn a brand-new random creature (respecting active taxonomic filter) with a unique name
+    this.modal.querySelector('#addRandomCreatureBtn')?.addEventListener('click', () => {
+      const pool = this.getFilteredSpecies();
+      const pick = pool[Math.floor(Math.random() * pool.length)] || SPECIES_LIST[0];
+      const randomScale = Math.round((0.85 + Math.random() * 0.4) * 10) / 10;
+
+      const entity = this.aquarium.addEntity(pick.id, { scale: randomScale });
+      this.aquarium.selectedEntity = entity;
+      this.aquarium.onSelectEntity?.(entity);
+
+      this.aquarium.rippleManager.addRipple(this.aquarium.width * 0.5, 75, 140, false);
+      soundManager.playWaterDrop();
+      this.close();
     });
 
     this.modal.querySelector('#confirmAddFishBtn')?.addEventListener('click', () => {
@@ -243,6 +378,7 @@ export class AddFishModal {
         scale: this.selectedScale
       });
 
+      if (input) input.value = '';
       this.aquarium.selectedEntity = entity;
       this.aquarium.onSelectEntity?.(entity);
 
@@ -258,13 +394,35 @@ export class AddFishModal {
   }
 
   private updatePreviewEntity(): void {
+    if (this.previewEntity) {
+      nameRegistry.release(this.previewEntity.name);
+      this.previewEntity = null;
+    }
+
     const spec = SPECIES_CATALOG[this.selectedSpeciesId];
     const cx = 140;
     const cy = 90;
 
     switch (spec.category) {
       case 'octopus':
-        this.previewEntity = new Octopus(spec, cx + 18, cy, { scale: this.selectedScale * 0.9 });
+        this.previewEntity = new Octopus(spec, cx + (spec.id === 'dumbo-octopus' ? 0 : 18), cy, {
+          scale: this.selectedScale * (spec.id === 'dumbo-octopus' ? 1.25 : 0.9)
+        });
+        break;
+      case 'nautilus':
+        this.previewEntity = new Nautilus(spec, cx + 4, cy, { scale: this.selectedScale * 1.1 });
+        break;
+      case 'seadragon':
+        this.previewEntity = new SeaDragon(spec, cx, cy, { scale: this.selectedScale * 1.05 });
+        break;
+      case 'mantis-shrimp':
+        this.previewEntity = new MantisShrimp(spec, cx, cy + 20, { scale: this.selectedScale * 1.15 });
+        break;
+      case 'true-crab':
+        this.previewEntity = new TrueCrab(spec, cx, cy + 16, { scale: this.selectedScale * 1.18 });
+        break;
+      case 'nudibranch':
+        this.previewEntity = new Nudibranch(spec, cx, cy + 18, { scale: this.selectedScale * 1.45 });
         break;
       case 'eel':
         this.previewEntity = new Eel(spec, cx + 52, cy, { scale: this.selectedScale * 0.8 });
@@ -276,16 +434,18 @@ export class AddFishModal {
         this.previewEntity = new Starfish(spec, cx, cy, { scale: this.selectedScale * 1.35 });
         break;
       case 'turtle':
-        this.previewEntity = new SeaTurtle(spec, cx, cy, { scale: this.selectedScale * 0.82 });
+        this.previewEntity = new SeaTurtle(spec, cx, cy, { scale: this.selectedScale * 0.92 });
         break;
       case 'ray':
-        this.previewEntity = new EagleRay(spec, cx, cy, { scale: this.selectedScale * 0.82 });
+        this.previewEntity = new EagleRay(spec, cx + 4, cy, {
+          scale: this.selectedScale * (spec.id === 'manta-ray' ? 0.72 : 0.82)
+        });
         break;
       case 'seahorse':
         this.previewEntity = new Seahorse(spec, cx, cy, { scale: this.selectedScale * 1.15 });
         break;
       case 'crab':
-        this.previewEntity = new HermitCrab(spec, cx, cy + 28, { scale: this.selectedScale * 1.15 });
+        this.previewEntity = new HermitCrab(spec, cx, cy + 24, { scale: this.selectedScale * 1.3 });
         break;
       case 'jellyfish':
         this.previewEntity = new Jellyfish(spec, cx, cy - 8, { scale: this.selectedScale });
@@ -294,10 +454,10 @@ export class AddFishModal {
         this.previewEntity = new Pufferfish(spec, cx, cy, { scale: this.selectedScale * 0.95 });
         break;
       case 'cuttlefish':
-        this.previewEntity = new Cuttlefish(spec, cx, cy, { scale: this.selectedScale * 0.9 });
+        this.previewEntity = new Cuttlefish(spec, cx, cy, { scale: this.selectedScale * 1.05 });
         break;
       case 'shrimp':
-        this.previewEntity = new CoralShrimp(spec, cx, cy + 24, { scale: this.selectedScale * 1.15 });
+        this.previewEntity = new CoralShrimp(spec, cx, cy + 24, { scale: this.selectedScale * 1.25 });
         break;
       case 'shark':
       case 'fish':
@@ -313,6 +473,11 @@ export class AddFishModal {
         break;
       }
     }
+
+    if (this.previewEntity && 'facing' in this.previewEntity) this.previewEntity.facing = 1;
+    if (this.previewEntity && 'targetFacing' in this.previewEntity) this.previewEntity.targetFacing = 1;
+    if (this.previewEntity && 'turnScaleX' in this.previewEntity) this.previewEntity.turnScaleX = 1;
+    if (this.previewEntity && 'yaw' in this.previewEntity) this.previewEntity.yaw = 0;
   }
 
   private startPreviewAnimation(): void {
@@ -355,25 +520,49 @@ export class AddFishModal {
           e.draw(ctx, false);
         } else if (e instanceof EagleRay) {
           e.pos.set(w * 0.52, h * 0.5);
-          e.wingPhase += delta * 2.4;
+          e.wingPhase += delta * 2.2;
           e.draw(ctx, false);
         } else if (e instanceof Seahorse) {
           e.pos.set(w * 0.5, h * 0.5);
           e.finFlutter += delta * 22.0;
           e.tailCurlPhase += delta * 1.8;
           e.draw(ctx, false);
+        } else if (e instanceof SeaDragon) {
+          e.pos.set(w * 0.5, h * 0.52);
+          e.finFlutter += delta * 24.0;
+          e.driftPhase += delta * 1.4;
+          e.draw(ctx, false);
+        } else if (e instanceof Nautilus) {
+          e.pos.set(w * 0.52, h * 0.5);
+          e.cirriPhase += delta * 2.2;
+          e.draw(ctx, false);
+        } else if (e instanceof MantisShrimp) {
+          e.pos.set(w * 0.5, h * 0.62);
+          e.legPhase += delta * 7.5;
+          e.eyeScanPhase += delta * 2.4;
+          e.draw(ctx, false);
+        } else if (e instanceof TrueCrab) {
+          e.pos.set(w * 0.5, h * 0.62);
+          e.legPhase += delta * 6.5;
+          e.draw(ctx, false);
+        } else if (e instanceof Nudibranch) {
+          e.pos.set(w * 0.5, h * 0.6);
+          e.crawlPhase += delta * 3.8;
+          e.draw(ctx, false);
         } else if (e instanceof HermitCrab) {
           e.pos.set(w * 0.5, h * 0.65);
           e.legPhase += delta * 8.0;
+          e.antennaPhase += delta * 3.0;
           e.draw(ctx, false);
         } else if (e instanceof Pufferfish) {
+          e.age += delta;
           e.pos.set(w * 0.5, h * 0.5);
           e.finPhase += delta * 10.0;
           e.draw(ctx, false);
         } else if (e instanceof Cuttlefish) {
           e.pos.set(w * 0.5, h * 0.5);
-          e.skirtPhase += delta * 6.0;
-          e.colorShiftPhase += delta * 2.4;
+          e.skirtPhase += delta * 6.2;
+          e.colorShiftPhase += delta * 2.1;
           e.draw(ctx, false);
         } else if (e instanceof CoralShrimp) {
           e.pos.set(w * 0.5, h * 0.65);
@@ -381,7 +570,7 @@ export class AddFishModal {
           e.legPhase += delta * 6.0;
           e.draw(ctx, false);
         } else if (e instanceof Octopus) {
-          e.updatePreview(delta, w * 0.62, h * 0.5);
+          e.updatePreview(delta, e.species.id === 'dumbo-octopus' ? w * 0.5 : w * 0.62, h * 0.5);
           e.draw(ctx, false, false);
         } else if (e instanceof Eel) {
           e.updatePreview(delta, w * 0.72, h * 0.5);

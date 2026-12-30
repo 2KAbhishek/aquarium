@@ -139,7 +139,7 @@ export class SettingsPanel {
           ${this.sliderRow('swimPace', 'Swimming Pace', 0.4, 1.8, 0.05, s.swimPace, (v) => v < 0.65 ? 'Calm' : v > 1.3 ? 'Lively' : `${v.toFixed(2)}×`)}
 
           <div class="setting-hint">
-            Tip: Click anywhere in the tank to drop food in <strong>Feed</strong> mode, or switch to <strong>Inspect</strong> to rename or add treats to any creature.
+            Tip: Click anywhere in the tank to drop food in <strong>Feed</strong> mode, double-tap <strong>Feed</strong> to feed all creatures, or use <strong>Inspect</strong> to rename them.
           </div>
         </section>
 
@@ -153,7 +153,16 @@ export class SettingsPanel {
 
           <div class="setting-divider"></div>
 
-          ${this.sliderRow('ambientVolume', 'Ambient Water Volume', 0, 1, 0.02, s.ambientVolume, (v) => `${Math.round(v * 100)}%`)}
+          <div class="setting-block">
+            <span class="setting-label">Audio Mode</span>
+            <div class="seg-group" id="soundModeGroup">
+              <button class="seg-btn ${s.soundMode === 'off' ? 'active' : ''}" data-sound-mode="off">Muted</button>
+              <button class="seg-btn ${s.soundMode === 'ambient' ? 'active' : ''}" data-sound-mode="ambient">Ambient</button>
+              <button class="seg-btn ${s.soundMode === 'music' ? 'active' : ''}" data-sound-mode="music">Music</button>
+            </div>
+          </div>
+
+          ${this.sliderRow('ambientVolume', 'Master Volume', 0, 1, 0.02, s.ambientVolume, (v) => `${Math.round(v * 100)}%`)}
           ${this.toggleRow('sfxEnabled', 'Interaction Sounds', 'Bubble pops, feeding & taps', s.sfxEnabled)}
         </section>
       </div>
@@ -271,6 +280,15 @@ export class SettingsPanel {
       });
     });
 
+    // 3-state Audio Mode
+    this.drawer.querySelectorAll<HTMLElement>('[data-sound-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-sound-mode') as AquariumSettings['soundMode'];
+        soundManager.setSoundMode(mode);
+        settingsStore.update('soundMode', mode);
+      });
+    });
+
     // Sliders
     this.drawer.querySelectorAll<HTMLInputElement>('input[type="range"][data-setting]').forEach((input) => {
       input.addEventListener('input', () => {
@@ -293,7 +311,7 @@ export class SettingsPanel {
         if (valEl) valEl.textContent = this.formatValue(key, val);
         if (key === 'ambientVolume') {
           soundManager.init();
-          soundManager.setMuted(val <= 0.001);
+          soundManager.setVolume(val);
         }
         settingsStore.update(key, val);
       });
@@ -341,6 +359,9 @@ export class SettingsPanel {
     });
     this.drawer.querySelectorAll<HTMLElement>('[data-stock]').forEach((btn) => {
       btn.classList.toggle('active', btn.getAttribute('data-stock') === s.presetStock);
+    });
+    this.drawer.querySelectorAll<HTMLElement>('[data-sound-mode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-sound-mode') === s.soundMode);
     });
 
     this.drawer.querySelectorAll<HTMLInputElement>('input[type="range"][data-setting]').forEach((input) => {

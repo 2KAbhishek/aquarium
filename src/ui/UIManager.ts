@@ -4,7 +4,7 @@ import { AddFishModal } from './AddFishModal.ts';
 import { SettingsPanel } from './SettingsPanel.ts';
 import { settingsStore } from '../config/SettingsStore.ts';
 import { THEME_ORDER, THEMES } from '../config/Themes.ts';
-import { ToolMode } from '../types.ts';
+import { SoundMode, ToolMode } from '../types.ts';
 import { soundManager } from '../audio/SoundManager.ts';
 
 const ICONS = {
@@ -14,10 +14,29 @@ const ICONS = {
   inspect: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`,
   add: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`,
   light: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`,
-  soundOn: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`,
+  soundMusic: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
+  soundAmbient: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`,
   soundOff: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`,
   zen: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>`,
   settings: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/></svg>`
+};
+
+const SOUND_STATE_META: Record<SoundMode, { icon: string; label: string; title: string }> = {
+  music: {
+    icon: ICONS.soundMusic,
+    label: 'Music',
+    title: 'Audio: Serene Music + Ambient (click for Ambient Only)'
+  },
+  ambient: {
+    icon: ICONS.soundAmbient,
+    label: 'Ambient',
+    title: 'Audio: Ambient Water Only (click to Mute)'
+  },
+  off: {
+    icon: ICONS.soundOff,
+    label: 'Muted',
+    title: 'Audio: Muted (click for Serene Music + Ambient)'
+  }
 };
 
 export class UIManager {
@@ -33,6 +52,7 @@ export class UIManager {
 
   private isZenMode: boolean = false;
   private idleTimer: number = 0;
+  private lastFeedTapAt: number = 0;
 
   constructor(aquarium: AquariumCanvas) {
     this.aquarium = aquarium;
@@ -70,10 +90,8 @@ export class UIManager {
       if (statsEl) statsEl.classList.toggle('hidden', !s.showHudStats);
       const themePill = this.cornerPill.querySelector('#themeLabel');
       if (themePill) themePill.textContent = THEMES[s.lightingMode].name;
-      if (key === 'ambientVolume' || !key) {
-        const iconWrap = this.dock.querySelector('#audioIconWrap');
-        const muted = soundManager.getIsMuted() || s.ambientVolume <= 0.001;
-        if (iconWrap) iconWrap.innerHTML = muted ? ICONS.soundOff : ICONS.soundOn;
+      if (key === 'ambientVolume' || key === 'soundMode' || !key) {
+        this.syncAudioButton(s.ambientVolume <= 0.001 ? 'off' : s.soundMode);
       }
       if (!s.autoHideUI && !this.isZenMode) {
         this.revealUI();
@@ -94,6 +112,20 @@ export class UIManager {
 
   private applyAccent(mode: keyof typeof THEMES): void {
     document.documentElement.style.setProperty('--color-accent', THEMES[mode].accentHex);
+  }
+
+  private syncAudioButton(mode: SoundMode): void {
+    const btn = this.dock?.querySelector('#audioToggleBtn') as HTMLButtonElement | null;
+    const iconWrap = this.dock?.querySelector('#audioIconWrap');
+    const labelEl = this.dock?.querySelector('#audioLabel');
+    const meta = SOUND_STATE_META[mode];
+    if (iconWrap) iconWrap.innerHTML = meta.icon;
+    if (labelEl) labelEl.textContent = meta.label;
+    if (btn) {
+      btn.title = meta.title;
+      btn.setAttribute('aria-label', meta.title);
+      btn.setAttribute('data-sound-mode', mode);
+    }
   }
 
   private createCornerPill(): void {
@@ -118,11 +150,12 @@ export class UIManager {
     this.dock = document.createElement('nav');
     this.dock.className = 'floating-dock glass-panel';
     this.dock.setAttribute('aria-label', 'Aquarium Controls');
-    const isMuted = soundManager.getIsMuted();
+    const mode = soundManager.getSoundMode();
+    const meta = SOUND_STATE_META[mode];
 
     this.dock.innerHTML = `
       <div class="dock-group" role="group" aria-label="Interaction Tools">
-        <button class="dock-btn active" data-tool="feed" title="Feed — Click or drag to drop food">
+        <button class="dock-btn active" data-tool="feed" id="feedToolBtn" title="Feed — Click to drop food · Double-tap to feed all">
           ${ICONS.feed}
           <span>Feed</span>
         </button>
@@ -151,9 +184,9 @@ export class UIManager {
           ${ICONS.light}
           <span>Light</span>
         </button>
-        <button class="dock-btn" id="audioToggleBtn" title="Toggle Ambient Audio">
-          <span id="audioIconWrap">${isMuted ? ICONS.soundOff : ICONS.soundOn}</span>
-          <span>Sound</span>
+        <button class="dock-btn" id="audioToggleBtn" data-sound-mode="${mode}" title="${meta.title}" aria-label="${meta.title}">
+          <span id="audioIconWrap">${meta.icon}</span>
+          <span id="audioLabel">${meta.label}</span>
         </button>
         <button class="dock-btn" id="zenModeBtn" title="Zen View — Hide controls (Esc to exit)">
           ${ICONS.zen}
@@ -170,12 +203,43 @@ export class UIManager {
 
     // Tool switching
     const toolBtns = this.dock.querySelectorAll<HTMLElement>('.dock-btn[data-tool]');
+    let lastFeedAllAt = 0;
+    const triggerFeedAll = (btn: HTMLElement) => {
+      const now = performance.now();
+      if (now - lastFeedAllAt < 450) return;
+      lastFeedAllAt = now;
+      this.aquarium.feedAll();
+      btn.classList.remove('feed-pulse');
+      void btn.offsetWidth; // Restart keyframe animation cleanly
+      btn.classList.add('feed-pulse');
+    };
+
     toolBtns.forEach((btn) => {
+      const tool = btn.getAttribute('data-tool') as ToolMode;
       btn.addEventListener('click', () => {
         toolBtns.forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
-        this.aquarium.toolMode = btn.getAttribute('data-tool') as ToolMode;
+        this.aquarium.toolMode = tool;
+
+        // Support rapid double-tap on touchscreens as well as mouse double-click
+        if (tool === 'feed') {
+          const now = performance.now();
+          if (now - this.lastFeedTapAt < 340) {
+            triggerFeedAll(btn);
+            this.lastFeedTapAt = 0;
+          } else {
+            this.lastFeedTapAt = now;
+          }
+        }
       });
+
+      if (tool === 'feed') {
+        btn.addEventListener('dblclick', (e) => {
+          e.preventDefault();
+          triggerFeedAll(btn);
+          this.lastFeedTapAt = 0;
+        });
+      }
     });
 
     // Add creature modal
@@ -191,12 +255,16 @@ export class UIManager {
       settingsStore.update('lightingMode', next);
     });
 
-    // Sound mute toggle
-    const audioIconWrap = this.dock.querySelector('#audioIconWrap');
+    // 3-state sound cycle: Music + Ambient -> Ambient Only -> Muted -> Music + Ambient
     this.dock.querySelector('#audioToggleBtn')?.addEventListener('click', () => {
-      soundManager.init();
-      const muted = soundManager.toggleMute();
-      if (audioIconWrap) audioIconWrap.innerHTML = muted ? ICONS.soundOff : ICONS.soundOn;
+      const nextMode = soundManager.cycleSoundMode();
+      // Restore sensible volume if cycling out of muted with volume at 0
+      if (nextMode !== 'off' && settingsStore.get().ambientVolume <= 0.001) {
+        soundManager.setVolume(0.42);
+        settingsStore.update('ambientVolume', 0.42);
+      }
+      settingsStore.update('soundMode', nextMode);
+      this.syncAudioButton(nextMode);
     });
 
     // Zen mode

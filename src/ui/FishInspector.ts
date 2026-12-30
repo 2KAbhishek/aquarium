@@ -1,6 +1,7 @@
 import { AquariumCanvas, AquaticEntity } from '../canvas/AquariumCanvas.ts';
 import { Pufferfish } from '../entities/Pufferfish.ts';
 import { soundManager } from '../audio/SoundManager.ts';
+import { nameRegistry } from '../config/NameGenerator.ts';
 
 export class FishInspector {
   private container: HTMLElement;
@@ -102,7 +103,7 @@ export class FishInspector {
 
           <div class="inspector-stat-row">
             <span class="stat-label">Group</span>
-            <span class="stat-value">${this.capitalize(species.category)}</span>
+            <span class="stat-value">${this.formatCategory(species.category)}</span>
           </div>
 
           <div class="inspector-stat-row">
@@ -160,7 +161,8 @@ export class FishInspector {
       if (!this.currentEntity) return;
       const newName = prompt('Enter a new name for your creature:', this.currentEntity.name);
       if (newName && newName.trim()) {
-        this.currentEntity.name = newName.trim();
+        nameRegistry.release(this.currentEntity.name);
+        this.currentEntity.name = nameRegistry.claim(newName.trim(), this.currentEntity.species.name);
         const title = this.container.querySelector('#inspectorName');
         if (title) title.textContent = this.currentEntity.name;
       }
@@ -181,6 +183,17 @@ export class FishInspector {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  private formatCategory(category: string): string {
+    const map: Record<string, string> = {
+      'mantis-shrimp': 'Mantis Shrimp',
+      'true-crab': 'Crab',
+      crab: 'Hermit Crab',
+      seadragon: 'Sea Dragon',
+      nudibranch: 'Sea Slug'
+    };
+    return map[category] || this.capitalize(category.replace(/-/g, ' '));
   }
 
   private capitalize(str: string): string {
