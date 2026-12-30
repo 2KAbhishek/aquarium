@@ -1,4 +1,4 @@
-import { AquariumSettings, AquascapeStyle, DEFAULT_SETTINGS, LightingMode } from '../types.ts';
+import { AquariumSettings, AquascapeStyle, DEFAULT_SETTINGS, LightingMode, SoundMode } from '../types.ts';
 
 const STORAGE_KEY = 'aquarium_settings_v2';
 
@@ -9,6 +9,7 @@ const VALID_SCAPES: ReadonlySet<string> = new Set<AquascapeStyle>(['river', 'ree
 const VALID_STOCK: ReadonlySet<string> = new Set<AquariumSettings['presetStock']>([
   'balanced', 'reef', 'planted', 'serene'
 ]);
+const VALID_SOUND_MODES: ReadonlySet<string> = new Set<SoundMode>(['off', 'ambient', 'music']);
 
 function clampNum(val: unknown, fallback: number, min: number, max: number): number {
   return typeof val === 'number' && Number.isFinite(val) ? Math.min(max, Math.max(min, val)) : fallback;
@@ -48,7 +49,10 @@ function sanitizeSettings(raw: Partial<Record<keyof AquariumSettings, unknown>>)
     showHudStats: boolOr(raw.showHudStats, d.showHudStats),
     autoHideUI: boolOr(raw.autoHideUI, d.autoHideUI),
     ambientVolume: clampNum(raw.ambientVolume, d.ambientVolume, 0, 1),
-    sfxEnabled: boolOr(raw.sfxEnabled, d.sfxEnabled)
+    sfxEnabled: boolOr(raw.sfxEnabled, d.sfxEnabled),
+    soundMode: typeof raw.soundMode === 'string' && VALID_SOUND_MODES.has(raw.soundMode)
+      ? (raw.soundMode as SoundMode)
+      : d.soundMode
   };
 }
 
