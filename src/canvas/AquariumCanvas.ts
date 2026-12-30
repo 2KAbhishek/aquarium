@@ -514,17 +514,39 @@ export class AquariumCanvas {
       return copy.slice(0, Math.min(count, copy.length));
     };
 
+    // Guarantee a lush, lively aquarium on every preset & random init (never sparse!)
     const list: FishSpeciesId[] = [];
+    const MIN_SWIMMERS = 16;
+    const MIN_BOTTOM = 6;
+    const ALL_BOTTOM_IDS: FishSpeciesId[] = [
+      'blue-sea-star', 'choc-chip-star', 'hermit-crab', 'coral-shrimp', 'cleaner-shrimp',
+      'peacock-mantis-shrimp', 'blue-crab', 'pom-pom-crab', 'red-reef-crab',
+      'blue-nudibranch', 'spanish-dancer'
+    ];
+    const ALL_SWIMMER_FALLBACKS: FishSpeciesId[] = [
+      'neon-tetra', 'cardinal-tetra', 'rummy-nose-tetra', 'harlequin-rasbora',
+      'clownfish', 'blue-tang', 'yellow-tang', 'lyretail-anthias', 'bannerfish',
+      'banggai-cardinal', 'royal-gramma', 'firefish-goby', 'discus', 'pearl-gourami'
+    ];
+    const bottomSet = new Set<FishSpeciesId>(ALL_BOTTOM_IDS);
+    let swimmerCount = 0;
+    let bottomCount = 0;
+    const pushId = (id: FishSpeciesId) => {
+      list.push(id);
+      if (bottomSet.has(id)) bottomCount++;
+      else swimmerCount++;
+    };
+
     const addSchools = (pool: FishSpeciesId[], speciesCount: number, minSize: number, maxSize: number) => {
       for (const id of pickShuffled(pool, speciesCount)) {
         const n = randInt(minSize, maxSize);
-        for (let i = 0; i < n; i++) list.push(id);
+        for (let i = 0; i < n; i++) pushId(id);
       }
     };
     const addSingles = (pool: FishSpeciesId[], count: number, maxPerSpecies = 1) => {
       for (const id of pickShuffled(pool, count)) {
         const n = maxPerSpecies > 1 ? randInt(1, maxPerSpecies) : 1;
-        for (let i = 0; i < n; i++) list.push(id);
+        for (let i = 0; i < n; i++) pushId(id);
       }
     };
 
@@ -533,11 +555,14 @@ export class AquariumCanvas {
         const schools: FishSpeciesId[] = [
           'neon-tetra', 'cardinal-tetra', 'rummy-nose-tetra', 'harlequin-rasbora', 'cherry-barb'
         ];
-        const features: FishSpeciesId[] = ['discus', 'pearl-gourami', 'kohaku-koi', 'betta', 'leafy-sea-dragon'];
-        const bottom: FishSpeciesId[] = ['coral-shrimp', 'cleaner-shrimp', 'hermit-crab', 'pom-pom-crab', 'blue-nudibranch'];
-        addSchools(schools, randInt(1, 2), 4, 6);
-        addSingles(features, randInt(2, 4), 2);
-        addSingles(bottom, randInt(2, 3));
+        const features: FishSpeciesId[] = ['discus', 'pearl-gourami', 'kohaku-koi', 'betta', 'leafy-sea-dragon', 'seahorse'];
+        const bottom: FishSpeciesId[] = [
+          'coral-shrimp', 'cleaner-shrimp', 'hermit-crab', 'pom-pom-crab',
+          'red-reef-crab', 'blue-nudibranch', 'spanish-dancer', 'blue-sea-star'
+        ];
+        addSchools(schools, randInt(2, 3), 4, 6);
+        addSingles(features, randInt(3, 5), 2);
+        addSingles(bottom, randInt(6, 7));
         break;
       }
       case 'reef': {
@@ -552,27 +577,26 @@ export class AquariumCanvas {
           'dumbo-octopus', 'chambered-nautilus', 'leafy-sea-dragon',
           'ribbon-eel', 'moray-eel', 'reef-squid', 'cuttlefish'
         ];
-        const bottom: FishSpeciesId[] = [
-          'blue-sea-star', 'choc-chip-star', 'coral-shrimp', 'cleaner-shrimp',
-          'hermit-crab', 'peacock-mantis-shrimp', 'blue-crab', 'pom-pom-crab',
-          'red-reef-crab', 'blue-nudibranch', 'spanish-dancer'
-        ];
-        addSchools(schools, randInt(1, 2), 3, 4);
-        addSingles(swimmers, randInt(5, 7));
+        const bottom: FishSpeciesId[] = [...ALL_BOTTOM_IDS];
+        addSchools(schools, randInt(2, 3), 3, 4);
+        addSingles(swimmers, randInt(6, 8));
         addSingles(specials, randInt(3, 5));
-        addSingles(bottom, randInt(3, 5));
+        addSingles(bottom, randInt(6, 8));
         break;
       }
       case 'serene': {
         const schools: FishSpeciesId[] = ['rummy-nose-tetra', 'cardinal-tetra', 'neon-tetra'];
         const calm: FishSpeciesId[] = [
           'moon-jellyfish', 'golden-jellyfish', 'sea-turtle', 'spotted-eagle-ray', 'manta-ray',
-          'seahorse', 'leafy-sea-dragon', 'chambered-nautilus', 'dumbo-octopus', 'kohaku-koi'
+          'seahorse', 'leafy-sea-dragon', 'chambered-nautilus', 'dumbo-octopus', 'kohaku-koi', 'pearl-gourami'
         ];
-        const bottom: FishSpeciesId[] = ['blue-sea-star', 'choc-chip-star', 'blue-nudibranch', 'spanish-dancer', 'pom-pom-crab'];
-        addSchools(schools, 1, 4, 6);
-        addSingles(calm, randInt(3, 5));
-        addSingles(bottom, randInt(1, 2));
+        const bottom: FishSpeciesId[] = [
+          'blue-sea-star', 'choc-chip-star', 'blue-nudibranch', 'spanish-dancer',
+          'pom-pom-crab', 'cleaner-shrimp', 'hermit-crab'
+        ];
+        addSchools(schools, 2, 4, 6);
+        addSingles(calm, randInt(5, 6));
+        addSingles(bottom, randInt(6, 7));
         break;
       }
       case 'balanced':
@@ -592,16 +616,26 @@ export class AquariumCanvas {
           'reef-octopus', 'blue-ring-octopus', 'dumbo-octopus', 'chambered-nautilus', 'leafy-sea-dragon',
           'ribbon-eel', 'moray-eel', 'reef-squid', 'cuttlefish', 'seahorse'
         ];
-        const bottom: FishSpeciesId[] = [
-          'blue-sea-star', 'choc-chip-star', 'hermit-crab', 'coral-shrimp', 'cleaner-shrimp',
-          'peacock-mantis-shrimp', 'blue-crab', 'pom-pom-crab', 'red-reef-crab',
-          'blue-nudibranch', 'spanish-dancer'
-        ];
-        addSchools(schools, randInt(1, 2), 3, 5);
-        addSingles(swimmers, randInt(5, 8));
+        const bottom: FishSpeciesId[] = [...ALL_BOTTOM_IDS];
+        addSchools(schools, randInt(2, 3), 3, 5);
+        addSingles(swimmers, randInt(6, 9));
         addSingles(specials, randInt(3, 5));
-        addSingles(bottom, randInt(3, 4));
+        addSingles(bottom, randInt(6, 8));
         break;
+      }
+    }
+
+    // Hard safety floors in case any randomized combination ever falls short
+    if (bottomCount < MIN_BOTTOM) {
+      const missing = pickShuffled(ALL_BOTTOM_IDS.filter((id) => !list.includes(id)), MIN_BOTTOM - bottomCount);
+      for (const id of missing) pushId(id);
+      while (bottomCount < MIN_BOTTOM) {
+        pushId(ALL_BOTTOM_IDS[Math.floor(Math.random() * ALL_BOTTOM_IDS.length)]);
+      }
+    }
+    if (swimmerCount < MIN_SWIMMERS) {
+      while (swimmerCount < MIN_SWIMMERS) {
+        pushId(ALL_SWIMMER_FALLBACKS[Math.floor(Math.random() * ALL_SWIMMER_FALLBACKS.length)]);
       }
     }
 
@@ -963,6 +997,8 @@ export class AquariumCanvas {
     this.decorRenderer.updateFlora(delta, this.wakesBuffer);
   }
 
+  private parallaxX: number = 0;
+
   private render(): void {
     const ctx = this.ctx;
     const w = this.width;
@@ -971,7 +1007,13 @@ export class AquariumCanvas {
     const s = this.settings;
     const isBio = this.lightingMode === 'bioluminescent';
     const surfaceY = this.decorRenderer.getSurfaceY(h);
-    const sandApproxTop = h - Math.max(72, h * 0.12);
+    const sandApproxTop = h - Math.max(128, h * 0.195);
+
+    // Subtle damped viewer parallax (-1..1): follows pointer or gently breathes while idle
+    const targetParallax = this.mousePos
+      ? ((this.mousePos.x / Math.max(1, w)) - 0.5) * 2
+      : Math.sin(this.totalTime * 0.18) * 0.35;
+    this.parallaxX += (targetParallax - this.parallaxX) * 0.04;
 
     // 1. Physically Accurate Top-Lit Water Depth Gradient (cached per resize/theme)
     const bgKey = `${w}x${h}_${surfaceY}_${theme.id}`;
@@ -987,8 +1029,16 @@ export class AquariumCanvas {
     ctx.fillStyle = this.cachedBgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // 2. Far Distant Aquascape Silhouette (instant 3D tank depth!)
-    this.decorRenderer.drawBackSilhouette(ctx);
+    // 2. Plane 0 — Distant hazy horizon silhouette & kelp/coral pillars
+    this.decorRenderer.drawBackSilhouette(ctx, this.parallaxX * -14);
+
+    // 2b. Subtle aerial perspective mist veil separating far horizon from midground ridge
+    const [hr, hg, hb] = theme.hazeColor;
+    ctx.fillStyle = `rgba(${hr}, ${hg}, ${hb}, ${isBio ? 0.09 : 0.13})`;
+    ctx.fillRect(0, surfaceY, w, h - surfaceY);
+
+    // 2c. Plane 1 — Mid-distant recessed rock ridge & coral shelves
+    this.decorRenderer.drawMidRidge(ctx, this.parallaxX * -7);
 
     // 3. Soft Feathered Volumetric God Rays
     this.godRaysRenderer.draw(
@@ -1029,12 +1079,11 @@ export class AquariumCanvas {
     // 8. Atmospheric Water Haze Band (controlled by Water Clarity slider!)
     const turbidity = Math.max(0, Math.min(0.45, (1 - s.waterClarity) * 0.48 + theme.hazeAlpha * 0.25));
     if (turbidity > 0.01) {
-      const [hr, hg, hb] = theme.hazeColor;
       ctx.fillStyle = `rgba(${hr}, ${hg}, ${hb}, ${turbidity})`;
       ctx.fillRect(0, surfaceY, w, h - surfaceY);
     }
 
-    // 9. Offscreen-Cached Sloping Sand Bed, Rocks, Driftwood & Airstones
+    // 9. Offscreen-Cached Sloping Sand Bed (3 terraced planes), Rocks, Driftwood & Airstones
     this.decorRenderer.drawSandAndHardscape(ctx);
 
     // 10. Perspective-Flattened Dancing Caustics RIGHT ON the Sand & Lower Rocks!
@@ -1112,6 +1161,9 @@ export class AquariumCanvas {
 
     // 16. Foreground Anemones & Lush Plant Clusters (smooth spring-damper wake!)
     this.decorRenderer.drawForegroundPlants(ctx, this.totalTime, [], s.currentStrength, isBio);
+
+    // 16b. Subtle soft-focus foreground corner foliage framing (depth parallax!)
+    this.decorRenderer.drawForegroundFrame(ctx, this.parallaxX * 8);
 
     // 17. Foreground Bubbles & Sunlit Marine Snow Motes
     this.bubbleManager.drawBubbles(ctx, 1, isBio);

@@ -25,6 +25,8 @@ export class DecorRenderer {
 
   private substrateCanvas: HTMLCanvasElement;
   private backgroundRockCanvas: HTMLCanvasElement;
+  private midRidgeCanvas: HTMLCanvasElement;
+  private foregroundFrameCanvas: HTMLCanvasElement;
   private cachedKey = '';
   private width = 0;
   private height = 0;
@@ -46,22 +48,25 @@ export class DecorRenderer {
   constructor() {
     this.substrateCanvas = document.createElement('canvas');
     this.backgroundRockCanvas = document.createElement('canvas');
+    this.midRidgeCanvas = document.createElement('canvas');
+    this.foregroundFrameCanvas = document.createElement('canvas');
   }
 
   /**
    * Computes exact foreground sand height at any x so crabs, shrimp, airstones & shadows sit naturally on dunes.
    */
   public getSandY(x: number, height: number = this.height, width: number = this.width): number {
-    if (width <= 0) return height - 60;
+    if (width <= 0) return height - 114;
     const t = Math.max(0, Math.min(1, x / width));
-    const baseDepth = Math.max(58, Math.min(96, height * 0.105));
+    // Deep-substrate Nature Aquarium height so bottom creatures sit cleanly above the bottom dock (~68px)
+    const baseDepth = Math.max(114, Math.min(152, height * 0.165));
     const sandBase = height - baseDepth;
-    // Gentle asymmetric Nature-Aquarium slope randomized per layoutSeed
-    const valley = Math.sin(t * Math.PI) * this.sandValleyAmp;
+    // Gentle asymmetric slope curving slightly higher at the sides, staying clear of the dock in the middle
+    const valley = Math.sin(t * Math.PI) * (this.sandValleyAmp * 0.45) - 6;
     const dune =
-      Math.sin(t * Math.PI * 3.1 + this.sandPhase1) * 7 +
-      Math.cos(t * Math.PI * 6.2 + this.sandPhase2) * 2.5;
-    return sandBase - (1 - t) * this.sandSlope + valley + dune;
+      Math.sin(t * Math.PI * 3.1 + this.sandPhase1) * 5.5 +
+      Math.cos(t * Math.PI * 6.2 + this.sandPhase2) * 2.0;
+    return sandBase - (1 - t) * (this.sandSlope * 0.7) + valley + dune;
   }
 
   /**
@@ -70,7 +75,16 @@ export class DecorRenderer {
   private getBackSandY(x: number, height: number = this.height, width: number = this.width): number {
     const t = Math.max(0, Math.min(1, x / Math.max(1, width)));
     const front = this.getSandY(x, height, width);
-    return front - 26 - Math.sin(t * Math.PI * 2.4 + 1.1 + this.sandPhase2) * 10;
+    return front - 28 - Math.sin(t * Math.PI * 2.4 + 1.1 + this.sandPhase2) * 11;
+  }
+
+  /**
+   * Intermediate sand terrace between back shelf and front glass edge.
+   */
+  private getMidSandY(x: number, height: number = this.height, width: number = this.width): number {
+    const t = Math.max(0, Math.min(1, x / Math.max(1, width)));
+    const front = this.getSandY(x, height, width);
+    return front - 14 - Math.cos(t * Math.PI * 2.8 + this.sandPhase1) * 5;
   }
 
   public getSurfaceY(height: number): number {
@@ -92,10 +106,16 @@ export class DecorRenderer {
     this.width = width;
     this.height = height;
 
-    this.substrateCanvas.width = Math.max(1, Math.floor(width));
-    this.substrateCanvas.height = Math.max(1, Math.floor(height));
-    this.backgroundRockCanvas.width = Math.max(1, Math.floor(width));
-    this.backgroundRockCanvas.height = Math.max(1, Math.floor(height));
+    const cw = Math.max(1, Math.floor(width));
+    const ch = Math.max(1, Math.floor(height));
+    this.substrateCanvas.width = cw;
+    this.substrateCanvas.height = ch;
+    this.backgroundRockCanvas.width = cw;
+    this.backgroundRockCanvas.height = ch;
+    this.midRidgeCanvas.width = cw;
+    this.midRidgeCanvas.height = ch;
+    this.foregroundFrameCanvas.width = cw;
+    this.foregroundFrameCanvas.height = ch;
 
     const rand = this.makeRand(layoutSeed);
     this.sandSlope = (rand() - 0.5) * 32;
@@ -104,7 +124,9 @@ export class DecorRenderer {
     this.sandPhase2 = rand() * Math.PI * 2;
 
     this.renderBackSilhouette(theme, style, rand);
+    this.renderMidRidge(theme, style, rand);
     this.renderSubstrateAndHardscape(theme, style, rand);
+    this.renderForegroundFrame(theme, style, rand);
     this.populateFlora(width, height, style, plantDensity, rand);
   }
 
@@ -114,54 +136,177 @@ export class DecorRenderer {
     const h = this.height;
     ctx.clearRect(0, 0, w, h);
 
-    // Distant hazy aquascape ridge / far reef silhouette (randomized per tank init!)
+    // Distant hazy canyon / deep reef horizon silhouette (plane 0 — furthest back!)
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(0, h);
-    const steps = 28;
-    const baseY = h * (style === 'zen' ? 0.80 : style === 'reef' ? 0.72 : 0.75);
-    const m1 = 0.14 + rand() * 0.16;
-    const m2 = 0.68 + rand() * 0.18;
-    const m3 = 0.42 + rand() * 0.18;
-    const h1 = (style === 'zen' ? 68 : style === 'reef' ? 115 : 92) + rand() * 65;
-    const h2 = (style === 'zen' ? 46 : style === 'reef' ? 95 : 68) + rand() * 60;
-    const h3 = style === 'reef' ? 30 + rand() * 48 : rand() * 28;
+    ctx.moveTo(-24, h);
+    const steps = 32;
+    const baseY = h * (style === 'zen' ? 0.72 : style === 'reef' ? 0.62 : 0.66);
+    const m1 = 0.12 + rand() * 0.18;
+    const m2 = 0.70 + rand() * 0.20;
+    const m3 = 0.40 + rand() * 0.20;
+    const h1 = (style === 'zen' ? 95 : style === 'reef' ? 148 : 124) + rand() * 75;
+    const h2 = (style === 'zen' ? 70 : style === 'reef' ? 128 : 98) + rand() * 68;
+    const h3 = (style === 'reef' ? 52 : 34) + rand() * 44;
     const ridgePhase = rand() * Math.PI * 2;
 
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
-      const x = t * w;
+      const x = -24 + t * (w + 48);
       const mound =
-        Math.exp(-Math.pow((t - m1) / 0.19, 2)) * h1 +
-        Math.exp(-Math.pow((t - m2) / 0.18, 2)) * h2 +
-        Math.exp(-Math.pow((t - m3) / 0.14, 2)) * h3;
-      const jag = Math.sin(i * 1.9 + ridgePhase) * 8 + Math.cos(i * 3.7 - ridgePhase) * 4;
+        Math.exp(-Math.pow((t - m1) / 0.21, 2)) * h1 +
+        Math.exp(-Math.pow((t - m2) / 0.20, 2)) * h2 +
+        Math.exp(-Math.pow((t - m3) / 0.15, 2)) * h3;
+      const jag = Math.sin(i * 1.7 + ridgePhase) * 9 + Math.cos(i * 3.4 - ridgePhase) * 4.5;
       ctx.lineTo(x, baseY - mound + jag);
     }
-    ctx.lineTo(w, h);
+    ctx.lineTo(w + 24, h);
     ctx.closePath();
 
     const [hr, hg, hb] = theme.hazeColor;
-    const farGrad = ctx.createLinearGradient(0, baseY - 160, 0, h);
-    farGrad.addColorStop(0, `rgba(${Math.max(0, hr - 12)}, ${Math.max(0, hg - 14)}, ${Math.max(0, hb - 12)}, 0.42)`);
-    farGrad.addColorStop(1, `rgba(${Math.max(0, hr - 24)}, ${Math.max(0, hg - 26)}, ${Math.max(0, hb - 22)}, 0.72)`);
+    const farGrad = ctx.createLinearGradient(0, baseY - 210, 0, h);
+    farGrad.addColorStop(0, `rgba(${Math.max(0, hr - 8)}, ${Math.max(0, hg - 10)}, ${Math.max(0, hb - 8)}, 0.24)`);
+    farGrad.addColorStop(0.55, `rgba(${Math.max(0, hr - 18)}, ${Math.max(0, hg - 20)}, ${Math.max(0, hb - 16)}, 0.42)`);
+    farGrad.addColorStop(1, `rgba(${Math.max(0, hr - 28)}, ${Math.max(0, hg - 30)}, ${Math.max(0, hb - 24)}, 0.62)`);
     ctx.fillStyle = farGrad;
     ctx.fill();
 
-    // Soft far reef mound layer behind main hardscape
-    if (style === 'reef') {
-      ctx.fillStyle = `rgba(${Math.max(0, hr - 22)}, ${Math.max(0, hg - 24)}, ${Math.max(0, hb - 18)}, 0.35)`;
-      const count = 3 + Math.floor(rand() * 3);
-      for (let i = 0; i < count; i++) {
-        const mr = rand() < 0.5 ? 0.1 + rand() * 0.28 : 0.62 + rand() * 0.28;
-        const mx = w * mr;
-        const my = baseY - 22 - rand() * 62;
+    // Faint distant sunlit crest rim along horizon mountains
+    ctx.strokeStyle = `rgba(${Math.min(255, theme.rayColor[0])}, ${Math.min(255, theme.rayColor[1])}, ${Math.min(255, theme.rayColor[2])}, 0.09)`;
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+
+    // Distant hazy kelp / coral pillar silhouettes rising softly out of the mist
+    if (style !== 'zen') {
+      const pillarCount = style === 'reef' ? 5 : 4;
+      for (let i = 0; i < pillarCount; i++) {
+        const px = w * (rand() < 0.5 ? 0.05 + rand() * 0.28 : 0.67 + rand() * 0.28);
+        const py = baseY + 10 + rand() * 26;
+        const ph = 55 + rand() * 88;
+        ctx.fillStyle = `rgba(${Math.max(0, hr - 22)}, ${Math.max(0, hg - 24)}, ${Math.max(0, hb - 20)}, 0.22)`;
         ctx.beginPath();
-        ctx.ellipse(mx, my, 42 + rand() * 44, 24 + rand() * 22, 0, 0, Math.PI * 2);
+        ctx.moveTo(px - 22, py + 40);
+        ctx.quadraticCurveTo(px - 10, py - ph * 0.6, px + (rand() - 0.5) * 14, py - ph);
+        ctx.quadraticCurveTo(px + 12, py - ph * 0.55, px + 26, py + 40);
+        ctx.closePath();
         ctx.fill();
       }
     }
 
+    ctx.restore();
+  }
+
+  private renderMidRidge(theme: TankThemeConfig, style: AquascapeStyle, rand: () => number): void {
+    const ctx = this.midRidgeCanvas.getContext('2d')!;
+    const w = this.width;
+    const h = this.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // Mid-distant recessed rock ridge & cave valley (plane 1 — sits behind far fish haze!)
+    const [hr, hg, hb] = theme.hazeColor;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(-18, h);
+    const steps = 28;
+    const baseY = h * (style === 'zen' ? 0.81 : style === 'reef' ? 0.74 : 0.77);
+    const m1 = 0.16 + rand() * 0.16;
+    const m2 = 0.68 + rand() * 0.16;
+    const h1 = (style === 'zen' ? 58 : style === 'reef' ? 98 : 80) + rand() * 48;
+    const h2 = (style === 'zen' ? 42 : style === 'reef' ? 88 : 64) + rand() * 44;
+    const phase = rand() * Math.PI * 2;
+
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const x = -18 + t * (w + 36);
+      const mound =
+        Math.exp(-Math.pow((t - m1) / 0.16, 2)) * h1 +
+        Math.exp(-Math.pow((t - m2) / 0.16, 2)) * h2;
+      const jag = Math.sin(i * 2.2 + phase) * 7 + Math.cos(i * 4.1 + phase) * 3.2;
+      ctx.lineTo(x, baseY - mound + jag);
+    }
+    ctx.lineTo(w + 18, h);
+    ctx.closePath();
+
+    const midGrad = ctx.createLinearGradient(0, baseY - 135, 0, h);
+    midGrad.addColorStop(0, `rgba(${Math.max(0, hr - 16)}, ${Math.max(0, hg - 18)}, ${Math.max(0, hb - 14)}, 0.44)`);
+    midGrad.addColorStop(0.65, `rgba(${Math.max(0, hr - 28)}, ${Math.max(0, hg - 30)}, ${Math.max(0, hb - 22)}, 0.68)`);
+    midGrad.addColorStop(1, `rgba(${Math.max(0, hr - 34)}, ${Math.max(0, hg - 36)}, ${Math.max(0, hb - 28)}, 0.85)`);
+    ctx.fillStyle = midGrad;
+    ctx.fill();
+
+    // Subtle sunlit top rim on mid ridge
+    ctx.strokeStyle = `rgba(${Math.min(255, theme.causticColor[0])}, ${Math.min(255, theme.causticColor[1])}, ${Math.min(255, theme.causticColor[2])}, 0.10)`;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Recessed rocky shelves / distant coral tables for Reef & River depth
+    if (style !== 'zen') {
+      const shelfCount = style === 'reef' ? 4 : 2;
+      for (let i = 0; i < shelfCount; i++) {
+        const side = i % 2 === 0 ? 0.08 + rand() * 0.2 : 0.72 + rand() * 0.2;
+        const sx = w * side;
+        const sy = baseY - (20 + rand() * 54);
+        const sw = 44 + rand() * 48;
+        ctx.fillStyle = `rgba(${Math.max(0, hr - 20)}, ${Math.max(0, hg - 22)}, ${Math.max(0, hb - 16)}, 0.36)`;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, sw, 9 + rand() * 6, (rand() - 0.5) * 0.18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(${Math.min(255, theme.causticColor[0])}, ${Math.min(255, theme.causticColor[1])}, ${Math.min(255, theme.causticColor[2])}, 0.08)`;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy - 2.5, sw * 0.82, 4, (rand() - 0.5) * 0.18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Subtle recessed bottom ambient cave gloom behind sand ridge
+    const gloom = ctx.createLinearGradient(0, h * 0.72, 0, h);
+    gloom.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    gloom.addColorStop(1, 'rgba(2, 10, 14, 0.30)');
+    ctx.fillStyle = gloom;
+    ctx.fillRect(0, h * 0.72, w, h * 0.28);
+    ctx.restore();
+  }
+
+  private renderForegroundFrame(theme: TankThemeConfig, style: AquascapeStyle, rand: () => number): void {
+    const ctx = this.foregroundFrameCanvas.getContext('2d')!;
+    const w = this.width;
+    const h = this.height;
+    ctx.clearRect(0, 0, w, h);
+
+    if (style === 'zen') return;
+
+    // Subtle dark soft-focus foreground foliage silhouettes hugging extreme bottom-left & bottom-right glass corners
+    ctx.save();
+    ctx.fillStyle = 'rgba(4, 14, 18, 0.28)';
+    for (const isLeft of [true, false]) {
+      const bladeCount = 3 + Math.floor(rand() * 2);
+      for (let i = 0; i < bladeCount; i++) {
+        const bx = isLeft ? -8 + i * 24 + rand() * 14 : w + 8 - i * 24 - rand() * 14;
+        const bh = 85 + rand() * 95;
+        const lean = isLeft ? 22 + rand() * 34 : -(22 + rand() * 34);
+        const bw = 14 + rand() * 10;
+        ctx.beginPath();
+        ctx.moveTo(bx - bw * 0.5, h + 10);
+        ctx.quadraticCurveTo(bx + lean * 0.35 - bw * 0.3, h - bh * 0.55, bx + lean, h - bh);
+        ctx.quadraticCurveTo(bx + lean * 0.45 + bw * 0.45, h - bh * 0.5, bx + bw * 0.5, h + 10);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // Subtle tinted edge wash matching tank depth
+    const [hr, hg, hb] = theme.hazeColor;
+    const cornerL = ctx.createRadialGradient(0, h, 8, 0, h, 180);
+    cornerL.addColorStop(0, `rgba(${Math.max(0, hr - 24)}, ${Math.max(0, hg - 26)}, ${Math.max(0, hb - 22)}, 0.16)`);
+    cornerL.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = cornerL;
+    ctx.fillRect(0, h - 180, 180, 180);
+
+    const cornerR = ctx.createRadialGradient(w, h, 8, w, h, 180);
+    cornerR.addColorStop(0, `rgba(${Math.max(0, hr - 24)}, ${Math.max(0, hg - 26)}, ${Math.max(0, hb - 22)}, 0.16)`);
+    cornerR.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = cornerR;
+    ctx.fillRect(w - 180, h - 180, 180, 180);
     ctx.restore();
   }
 
@@ -186,6 +331,35 @@ export class DecorRenderer {
     backGrad.addColorStop(1, theme.sandDarkColor);
     ctx.fillStyle = backGrad;
     ctx.fill();
+    ctx.restore();
+
+    // 1b. Intermediate sand terrace (creates unmistakable 3-step receding floor depth!)
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    for (let x = 0; x <= w; x += 20) {
+      ctx.lineTo(x, this.getMidSandY(x, h, w));
+    }
+    ctx.lineTo(w, this.getMidSandY(w, h, w));
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    const midSandGrad = ctx.createLinearGradient(0, h - 120, 0, h);
+    midSandGrad.addColorStop(0, theme.sandMidColor);
+    midSandGrad.addColorStop(1, theme.sandDarkColor);
+    ctx.fillStyle = midSandGrad;
+    ctx.globalAlpha = 0.72;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    // Soft rim highlight catching overhead light on mid terrace edge
+    ctx.strokeStyle = 'rgba(255, 250, 238, 0.12)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let x = 0; x <= w; x += 20) {
+      const y = this.getMidSandY(x, h, w) + 0.5;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
     ctx.restore();
 
     // 2. Hardscape formations (sculpted asymmetrically & randomized per tank init)
@@ -276,7 +450,7 @@ export class DecorRenderer {
     ctx.lineTo(w, h);
     ctx.closePath();
 
-    const sandTopMin = h - 130;
+    const sandTopMin = h - Math.max(185, h * 0.25);
     const sandGrad = ctx.createLinearGradient(0, sandTopMin, 0, h);
     sandGrad.addColorStop(0, theme.sandTopColor);
     sandGrad.addColorStop(0.45, theme.sandMidColor);
@@ -287,12 +461,12 @@ export class DecorRenderer {
     // Clip to sand bed for rich procedural grain, ripples & glass cross-section
     ctx.clip();
 
-    // Subtle horizontal sand ripple strata
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    // Subtle horizontal sand ripple strata across the deeper glass cross-section
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.075)';
     ctx.lineWidth = 1.6;
-    for (let row = 0; row < 4; row++) {
+    for (let row = 0; row < 6; row++) {
       ctx.beginPath();
-      const offset = 12 + row * 16;
+      const offset = 12 + row * 19;
       for (let x = 0; x <= w; x += 24) {
         const y = this.getSandY(x, h, w) + offset + Math.sin(x * 0.03 + row) * 2.5;
         if (x === 0) ctx.moveTo(x, y);
@@ -673,9 +847,21 @@ export class DecorRenderer {
     }
   }
 
-  public drawBackSilhouette(ctx: CanvasRenderingContext2D): void {
+  public drawBackSilhouette(ctx: CanvasRenderingContext2D, offsetX: number = 0): void {
     if (this.backgroundRockCanvas.width > 1 && this.backgroundRockCanvas.height > 1) {
-      ctx.drawImage(this.backgroundRockCanvas, 0, 0, this.width, this.height);
+      ctx.drawImage(this.backgroundRockCanvas, offsetX, 0, this.width, this.height);
+    }
+  }
+
+  public drawMidRidge(ctx: CanvasRenderingContext2D, offsetX: number = 0): void {
+    if (this.midRidgeCanvas.width > 1 && this.midRidgeCanvas.height > 1) {
+      ctx.drawImage(this.midRidgeCanvas, offsetX, 0, this.width, this.height);
+    }
+  }
+
+  public drawForegroundFrame(ctx: CanvasRenderingContext2D, offsetX: number = 0): void {
+    if (this.foregroundFrameCanvas.width > 1 && this.foregroundFrameCanvas.height > 1) {
+      ctx.drawImage(this.foregroundFrameCanvas, offsetX, 0, this.width, this.height);
     }
   }
 
