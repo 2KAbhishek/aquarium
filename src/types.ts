@@ -55,7 +55,19 @@ export type FishSpeciesId =
   | 'reef-squid'
   | 'blue-sea-star'
   | 'choc-chip-star'
-  | 'golden-jellyfish';
+  | 'golden-jellyfish'
+  // Unique Invertebrates, Crabs, Rays & Sea Dragons
+  | 'manta-ray'
+  | 'peacock-mantis-shrimp'
+  | 'blue-crab'
+  | 'pom-pom-crab'
+  | 'red-reef-crab'
+  | 'chambered-nautilus'
+  | 'leafy-sea-dragon'
+  | 'blue-nudibranch'
+  | 'spanish-dancer'
+  | 'cleaner-shrimp'
+  | 'dumbo-octopus';
 
 export type BodyShape =
   | 'torpedo'
@@ -77,7 +89,12 @@ export type BodyShape =
   | 'octopus'
   | 'eel'
   | 'squid'
-  | 'starfish';
+  | 'starfish'
+  | 'mantis-shrimp'
+  | 'true-crab'
+  | 'nautilus'
+  | 'seadragon'
+  | 'nudibranch';
 
 export type FinType =
   | 'rounded'
@@ -137,7 +154,12 @@ export type CreatureCategory =
   | 'octopus'
   | 'eel'
   | 'squid'
-  | 'starfish';
+  | 'starfish'
+  | 'mantis-shrimp'
+  | 'true-crab'
+  | 'nautilus'
+  | 'seadragon'
+  | 'nudibranch';
 
 export type PreferredDepth = 'top' | 'middle' | 'bottom' | 'all' | 'sand';
 
@@ -287,8 +309,11 @@ export interface AquariumSettings {
   autoHideUI: boolean;
   ambientVolume: number; // 0 to 1
   sfxEnabled: boolean;
+  soundMode: SoundMode;
   presetStock: 'balanced' | 'reef' | 'planted' | 'serene';
 }
+
+export type SoundMode = 'off' | 'ambient' | 'music';
 
 export const DEFAULT_SETTINGS: AquariumSettings = {
   lightingMode: 'planted',
@@ -312,5 +337,6 @@ export const DEFAULT_SETTINGS: AquariumSettings = {
   autoHideUI: true,
   ambientVolume: 0.42,
   sfxEnabled: true,
+  soundMode: 'music',
   presetStock: 'balanced'
 };
