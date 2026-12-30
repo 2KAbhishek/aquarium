@@ -557,10 +557,18 @@ export class AquariumCanvas {
       return copy.slice(0, Math.min(count, copy.length));
     };
 
-    // Guarantee a lush, lively aquarium on every preset & random init (never sparse!)
+    // Scale initial population smoothly by viewport size so mobile isn't cramped and ultrawide isn't sparse
+    const refArea = 1280 * 720;
+    const vw = Math.max(320, this.width);
+    const vh = Math.max(320, this.height);
+    const areaScale = Math.max(0.48, Math.min(1.7, Math.sqrt((vw * vh) / refArea)));
+    const widthScale = Math.max(0.46, Math.min(1.7, vw / 1280));
+    const scaledInt = (min: number, max: number, factor: number, floor = 1) =>
+      Math.max(floor, Math.round(randInt(min, max) * factor));
+
     const list: FishSpeciesId[] = [];
-    const MIN_SWIMMERS = 16;
-    const MIN_BOTTOM = 6;
+    const MIN_SWIMMERS = Math.max(7, Math.round(16 * areaScale));
+    const MIN_BOTTOM = Math.max(3, Math.round(6 * widthScale));
     const ALL_BOTTOM_IDS: FishSpeciesId[] = [
       'blue-sea-star', 'choc-chip-star', 'red-knobbed-star', 'hermit-crab', 'coral-shrimp', 'cleaner-shrimp',
       'peacock-mantis-shrimp', 'blue-crab', 'pom-pom-crab', 'red-reef-crab',
@@ -594,6 +602,9 @@ export class AquariumCanvas {
       }
     };
 
+    const schoolMin = Math.max(2, Math.round(3 * Math.min(1.25, areaScale)));
+    const schoolMax = Math.max(3, Math.round(5 * Math.min(1.25, areaScale)));
+
     switch (preset) {
       case 'planted': {
         const schools: FishSpeciesId[] = [
@@ -608,9 +619,9 @@ export class AquariumCanvas {
           'coral-shrimp', 'cleaner-shrimp', 'hermit-crab', 'pom-pom-crab',
           'red-reef-crab', 'blue-nudibranch', 'spanish-dancer', 'blue-sea-star', 'red-knobbed-star'
         ];
-        addSchools(schools, randInt(2, 3), 4, 6);
-        addSingles(features, randInt(3, 5), 2);
-        addSingles(bottom, randInt(6, 7));
+        addSchools(schools, scaledInt(2, 3, areaScale), schoolMin + 1, schoolMax + 1);
+        addSingles(features, scaledInt(3, 5, areaScale), 2);
+        addSingles(bottom, scaledInt(6, 7, widthScale, MIN_BOTTOM));
         break;
       }
       case 'reef': {
@@ -631,10 +642,10 @@ export class AquariumCanvas {
           'leafy-sea-dragon', 'ribbon-eel', 'moray-eel', 'reef-squid', 'cuttlefish'
         ];
         const bottom: FishSpeciesId[] = [...ALL_BOTTOM_IDS];
-        addSchools(schools, randInt(2, 3), 3, 4);
-        addSingles(swimmers, randInt(6, 8));
-        addSingles(specials, randInt(3, 5));
-        addSingles(bottom, randInt(6, 8));
+        addSchools(schools, scaledInt(2, 3, areaScale), schoolMin, Math.max(schoolMin, schoolMax - 1));
+        addSingles(swimmers, scaledInt(6, 8, areaScale));
+        addSingles(specials, scaledInt(3, 5, areaScale));
+        addSingles(bottom, scaledInt(6, 8, widthScale, MIN_BOTTOM));
         break;
       }
       case 'serene': {
@@ -648,9 +659,9 @@ export class AquariumCanvas {
           'blue-sea-star', 'choc-chip-star', 'red-knobbed-star', 'blue-nudibranch', 'spanish-dancer',
           'pom-pom-crab', 'cleaner-shrimp', 'hermit-crab'
         ];
-        addSchools(schools, 2, 4, 6);
-        addSingles(calm, randInt(5, 6));
-        addSingles(bottom, randInt(6, 7));
+        addSchools(schools, scaledInt(2, 2, areaScale), schoolMin + 1, schoolMax + 1);
+        addSingles(calm, scaledInt(5, 6, areaScale));
+        addSingles(bottom, scaledInt(6, 7, widthScale, MIN_BOTTOM));
         break;
       }
       case 'balanced':
@@ -675,15 +686,15 @@ export class AquariumCanvas {
           'reef-squid', 'cuttlefish', 'seahorse'
         ];
         const bottom: FishSpeciesId[] = [...ALL_BOTTOM_IDS];
-        addSchools(schools, randInt(2, 3), 3, 5);
-        addSingles(swimmers, randInt(6, 9));
-        addSingles(specials, randInt(3, 5));
-        addSingles(bottom, randInt(6, 8));
+        addSchools(schools, scaledInt(2, 3, areaScale), schoolMin, schoolMax);
+        addSingles(swimmers, scaledInt(6, 9, areaScale));
+        addSingles(specials, scaledInt(3, 5, areaScale));
+        addSingles(bottom, scaledInt(6, 8, widthScale, MIN_BOTTOM));
         break;
       }
     }
 
-    // Hard safety floors in case any randomized combination ever falls short
+    // Hard safety floors scaled to the current viewport size
     if (bottomCount < MIN_BOTTOM) {
       const missing = pickShuffled(ALL_BOTTOM_IDS.filter((id) => !list.includes(id)), MIN_BOTTOM - bottomCount);
       for (const id of missing) pushId(id);
@@ -731,14 +742,92 @@ export class AquariumCanvas {
     );
   }
 
+  private pickSpacedBottomX(minFrac: number, maxFrac: number, minRadius: number): number {
+    const pad = Math.max(64, this.width * minFrac);
+    const maxX = Math.max(pad + 20, this.width * maxFrac);
+    const existingXs: number[] = [];
+    for (const c of this.crabs) existingXs.push(c.pos.x);
+    for (const c of this.trueCrabs) existingXs.push(c.pos.x);
+    for (const s of this.shrimps) existingXs.push(s.pos.x);
+    for (const m of this.mantisShrimps) existingXs.push(m.pos.x);
+    for (const n of this.nudibranchs) existingXs.push(n.pos.x);
+    for (const st of this.starfishes) existingXs.push(st.pos.x);
+
+    let bestX = pad + Math.random() * (maxX - pad);
+    let bestClear = -1;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const cx = pad + Math.random() * (maxX - pad);
+      let nearest = Infinity;
+      for (let i = 0; i < existingXs.length; i++) {
+        const d = Math.abs(cx - existingXs[i]);
+        if (d < nearest) nearest = d;
+      }
+      if (nearest > minRadius * 2.15) return cx;
+      if (nearest > bestClear) {
+        bestClear = nearest;
+        bestX = cx;
+      }
+    }
+    return bestX;
+  }
+
+  private pickSpacedSwimmerPoint(
+    padX: number,
+    yMin: number,
+    yMax: number,
+    estRadius: number
+  ): { x: number; y: number } {
+    const spanX = Math.max(60, this.width - padX * 2);
+    const spanY = Math.max(60, yMax - yMin);
+    const swimmers = [
+      ...this.fishes,
+      ...this.jellyfishes,
+      ...this.turtles,
+      ...this.axolotls,
+      ...this.rays,
+      ...this.seahorses,
+      ...this.seaDragons,
+      ...this.nautiluses,
+      ...this.puffers,
+      ...this.cuttlefishes,
+      ...this.octopuses,
+      ...this.eels,
+      ...this.squids
+    ];
+
+    let bestX = padX + Math.random() * spanX;
+    let bestY = yMin + Math.random() * spanY;
+    let bestClear = -1;
+
+    for (let attempt = 0; attempt < 18; attempt++) {
+      const cx = padX + Math.random() * spanX;
+      const cy = yMin + Math.random() * spanY;
+      let nearest = Infinity;
+      for (let i = 0; i < swimmers.length; i++) {
+        const other = swimmers[i];
+        const otherR = other.species.baseLength * other.scale * 0.45;
+        const d = Math.hypot(cx - other.pos.x, cy - other.pos.y) - otherR;
+        if (d < nearest) nearest = d;
+      }
+      if (nearest > estRadius * 1.45) return { x: cx, y: cy };
+      if (nearest > bestClear) {
+        bestClear = nearest;
+        bestX = cx;
+        bestY = cy;
+      }
+    }
+    return { x: bestX, y: bestY };
+  }
+
   public addEntity(speciesId: FishSpeciesId, options?: { name?: string; scale?: number }): AquaticEntity {
     const spec = SPECIES_CATALOG[speciesId];
     const surfaceY = this.decorRenderer.getSurfaceY(this.height);
     const padX = Math.max(90, this.width * 0.12);
-    const x = padX + Math.random() * Math.max(60, this.width - padX * 2);
     const yMin = surfaceY + 70;
-    const yMax = Math.max(yMin + 60, this.height - Math.max(120, this.height * 0.2));
-    const y = yMin + Math.random() * (yMax - yMin);
+    const yMax = Math.max(yMin + 60, this.height - Math.max(132, this.height * 0.21));
+    const spawnPt = this.pickSpacedSwimmerPoint(padX, yMin, yMax, spec.baseLength * 0.55);
+    const x = spawnPt.x;
+    const y = spawnPt.y;
 
     let entity: AquaticEntity;
 
@@ -764,21 +853,21 @@ export class AquariumCanvas {
         break;
       }
       case 'mantis-shrimp': {
-        const mx = this.width * (0.22 + Math.random() * 0.56);
+        const mx = this.pickSpacedBottomX(0.12, 0.88, 36);
         const mantis = new MantisShrimp(spec, mx, this.decorRenderer.getSandY(mx, this.height, this.width), options);
         this.mantisShrimps.push(mantis);
         entity = mantis;
         break;
       }
       case 'true-crab': {
-        const cx = this.width * (0.18 + Math.random() * 0.64);
+        const cx = this.pickSpacedBottomX(0.1, 0.9, 34);
         const tcrab = new TrueCrab(spec, cx, this.decorRenderer.getSandY(cx, this.height, this.width), options);
         this.trueCrabs.push(tcrab);
         entity = tcrab;
         break;
       }
       case 'nudibranch': {
-        const nx = this.width * (0.2 + Math.random() * 0.6);
+        const nx = this.pickSpacedBottomX(0.12, 0.88, 28);
         const nudi = new Nudibranch(spec, nx, this.decorRenderer.getSandY(nx, this.height, this.width), options);
         this.nudibranchs.push(nudi);
         entity = nudi;
@@ -798,7 +887,7 @@ export class AquariumCanvas {
         break;
       }
       case 'starfish': {
-        const sx = this.width * (0.14 + Math.random() * 0.72);
+        const sx = this.pickSpacedBottomX(0.1, 0.9, 30);
         const star = new Starfish(spec, sx, this.decorRenderer.getSandY(sx, this.height, this.width) + 8, options);
         this.starfishes.push(star);
         entity = star;
@@ -817,7 +906,7 @@ export class AquariumCanvas {
         break;
       }
       case 'shrimp': {
-        const sx = this.width * (0.28 + Math.random() * 0.44);
+        const sx = this.pickSpacedBottomX(0.12, 0.88, 30);
         const shrimp = new CoralShrimp(spec, sx, this.decorRenderer.getSandY(sx, this.height, this.width), options);
         this.shrimps.push(shrimp);
         entity = shrimp;
@@ -852,7 +941,7 @@ export class AquariumCanvas {
         break;
       }
       case 'crab': {
-        const cx = this.width * (0.3 + Math.random() * 0.42);
+        const cx = this.pickSpacedBottomX(0.12, 0.88, 32);
         const crab = new HermitCrab(spec, cx, this.decorRenderer.getSandY(cx, this.height, this.width), options);
         this.crabs.push(crab);
         entity = crab;
@@ -1047,6 +1136,9 @@ export class AquariumCanvas {
       star.update(delta, this.width, this.height, this.foodManager.foods, this.getSandYBound);
     }
 
+    // Gentle cross-species separation keeps creatures from piling on top of one another
+    this.resolveSoftOverlaps(delta, companions);
+
     // Collect smooth velocity-coupled wake emitters from ALL swimmers so vegetation sways organically!
     let wakeIdx = 0;
     const pushWake = (entity: { pos: Vector2D; vel: Vector2D; species: { baseLength: number }; scale: number }) => {
@@ -1070,6 +1162,134 @@ export class AquariumCanvas {
     }
     this.wakesBuffer.length = wakeIdx;
     this.decorRenderer.updateFlora(delta, this.wakesBuffer);
+  }
+
+  private resolveSoftOverlaps(
+    delta: number,
+    companionGroups: { pos: Vector2D; vel: Vector2D; species: { baseLength: number }; scale: number; depthLayer: number }[][]
+  ): void {
+    const dtScale = Math.min(2.0, delta * 60);
+    const w = this.width;
+    const h = this.height;
+    const minY = this.decorRenderer.getSurfaceY(h) + 48;
+    const maxSwimmerY = h - Math.max(122, h * 0.19);
+
+    // 1. Swimmers on the same depth layer (fish + pelagic companions)
+    const swimmers: { pos: Vector2D; vel: Vector2D; radius: number; depthLayer: number }[] = [];
+    for (let i = 0; i < this.fishes.length; i++) {
+      const f = this.fishes[i];
+      swimmers.push({
+        pos: f.pos,
+        vel: f.vel,
+        radius: Math.max(18, f.species.baseLength * f.scale * this.settings.creatureScale * 0.44),
+        depthLayer: f.depthLayer
+      });
+    }
+    for (let g = 0; g < companionGroups.length; g++) {
+      const group = companionGroups[g];
+      for (let i = 0; i < group.length; i++) {
+        const e = group[i];
+        swimmers.push({
+          pos: e.pos,
+          vel: e.vel,
+          radius: Math.max(22, e.species.baseLength * e.scale * 0.46),
+          depthLayer: e.depthLayer
+        });
+      }
+    }
+
+    for (let i = 0; i < swimmers.length; i++) {
+      const a = swimmers[i];
+      for (let j = i + 1; j < swimmers.length; j++) {
+        const b = swimmers[j];
+        if (a.depthLayer !== b.depthLayer) continue;
+
+        let dx = a.pos.x - b.pos.x;
+        let dy = a.pos.y - b.pos.y;
+        const minDist = (a.radius + b.radius) * 0.9;
+        const dSq = dx * dx + dy * dy;
+        if (dSq >= minDist * minDist) continue;
+
+        const dist = Math.sqrt(dSq) || 0.01;
+        if (dist < 0.05) {
+          dx = (i % 2 === 0 ? 1 : -1) * 0.5;
+          dy = -0.3;
+        }
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const overlap = minDist - dist;
+
+        const pushVel = Math.min(0.45, overlap * 0.016) * dtScale;
+        a.vel.x += nx * pushVel;
+        a.vel.y += ny * pushVel * 0.72;
+        b.vel.x -= nx * pushVel;
+        b.vel.y -= ny * pushVel * 0.72;
+
+        const nudge = Math.min(1.05, overlap * 0.055 * dtScale);
+        a.pos.x = Math.max(58, Math.min(w - 58, a.pos.x + nx * nudge));
+        a.pos.y = Math.max(minY, Math.min(maxSwimmerY, a.pos.y + ny * nudge * 0.7));
+        b.pos.x = Math.max(58, Math.min(w - 58, b.pos.x - nx * nudge));
+        b.pos.y = Math.max(minY, Math.min(maxSwimmerY, b.pos.y - ny * nudge * 0.7));
+      }
+    }
+
+    // 2. Bottom dwellers sharing the same sand band (horizontal anti-stacking)
+    const ground: {
+      pos: Vector2D;
+      vel: Vector2D;
+      radius: number;
+      weight: number;
+      targetFacing?: number;
+      setFacing?: (dir: number) => void;
+    }[] = [];
+
+    for (const c of this.crabs) {
+      ground.push({ pos: c.pos, vel: c.vel, radius: 26 * c.scale, weight: 1, targetFacing: c.targetFacing, setFacing: (d) => { c.targetFacing = d; } });
+    }
+    for (const c of this.trueCrabs) {
+      ground.push({ pos: c.pos, vel: c.vel, radius: 29 * c.scale, weight: 1, targetFacing: c.targetFacing, setFacing: (d) => { c.targetFacing = d; } });
+    }
+    for (const s of this.shrimps) {
+      ground.push({ pos: s.pos, vel: s.vel, radius: 25 * s.scale, weight: 1, targetFacing: s.targetFacing, setFacing: (d) => { s.targetFacing = d; } });
+    }
+    for (const m of this.mantisShrimps) {
+      ground.push({ pos: m.pos, vel: m.vel, radius: 33 * m.scale, weight: 1, targetFacing: m.targetFacing, setFacing: (d) => { m.targetFacing = d; } });
+    }
+    for (const n of this.nudibranchs) {
+      ground.push({ pos: n.pos, vel: n.vel, radius: 23 * n.scale, weight: 0.7, targetFacing: n.targetFacing, setFacing: (d) => { n.targetFacing = d; } });
+    }
+    for (const st of this.starfishes) {
+      ground.push({ pos: st.pos, vel: st.vel, radius: 24 * st.scale, weight: 0.18 });
+    }
+
+    const gPad = Math.max(48, Math.min(72, w * 0.06));
+    for (let i = 0; i < ground.length; i++) {
+      const a = ground[i];
+      for (let j = i + 1; j < ground.length; j++) {
+        const b = ground[j];
+        const minGap = (a.radius + b.radius) * 1.06;
+        let dx = a.pos.x - b.pos.x;
+        if (Math.abs(dx) >= minGap) continue;
+        if (Math.abs(dx) < 0.01) dx = i % 2 === 0 ? 1 : -1;
+
+        const dir = dx >= 0 ? 1 : -1;
+        const overlap = minGap - Math.abs(dx);
+        const totalW = a.weight + b.weight || 1;
+        const shift = Math.min(1.4, overlap * 0.14 * dtScale);
+
+        a.pos.x = Math.max(gPad, Math.min(w - gPad, a.pos.x + dir * shift * (a.weight / totalW)));
+        b.pos.x = Math.max(gPad, Math.min(w - gPad, b.pos.x - dir * shift * (b.weight / totalW)));
+
+        if (a.setFacing && overlap > 6 && a.vel.x * dir < 0) {
+          a.setFacing(dir);
+          a.vel.x = Math.abs(a.vel.x) * dir;
+        }
+        if (b.setFacing && overlap > 6 && b.vel.x * dir > 0) {
+          b.setFacing(-dir);
+          b.vel.x = -Math.abs(b.vel.x) * dir;
+        }
+      }
+    }
   }
 
   private parallaxX: number = 0;

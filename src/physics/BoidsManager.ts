@@ -167,9 +167,7 @@ export class BoidsManager {
   }
 
   private static calculateFlock(fish: Fish, others: Fish[]): Vector2D {
-    const sepDist = 50;
-    const sepDistSq = sepDist * sepDist;
-    const neighborDist = 140;
+    const neighborDist = 148;
     const neighborDistSq = neighborDist * neighborDist;
 
     let sepX = 0;
@@ -185,17 +183,22 @@ export class BoidsManager {
     const fx = fish.pos.x;
     const fy = fish.pos.y;
     const myId = fish.species.id;
+    const myLen = fish.species.baseLength * fish.scale;
+    const myLayer = fish.depthLayer;
 
     for (let i = 0; i < others.length; i++) {
       const other = others[i];
       if (other === fish) continue;
+      if (other.depthLayer !== myLayer) continue;
+
       const dx = fx - other.pos.x;
       const dy = fy - other.pos.y;
       const dSq = dx * dx + dy * dy;
       if (dSq === 0 || dSq >= neighborDistSq) continue;
 
-      if (dSq < sepDistSq) {
-        const inv = 1 / dSq; // (dx / d) / d === dx / d^2
+      const pairSep = Math.max(48, (myLen + other.species.baseLength * other.scale) * 0.56);
+      if (dSq < pairSep * pairSep) {
+        const inv = 1 / dSq;
         sepX += dx * inv;
         sepY += dy * inv;
         sepCount++;
@@ -215,23 +218,23 @@ export class BoidsManager {
     if (sepCount > 0) {
       const mag = Math.hypot(sepX, sepY);
       if (mag > 0) {
-        netForce.x += (sepX / mag) * 1.7;
-        netForce.y += (sepY / mag) * 1.7;
+        netForce.x += (sepX / mag) * 2.2;
+        netForce.y += (sepY / mag) * 2.2;
       }
     }
 
     if (neighborCount > 0) {
       const aMag = Math.hypot(alignX, alignY);
       if (aMag > 0) {
-        netForce.x += (alignX / aMag) * 1.2;
-        netForce.y += (alignY / aMag) * 1.2;
+        netForce.x += (alignX / aMag) * 1.15;
+        netForce.y += (alignY / aMag) * 1.15;
       }
       const cx = cohX / neighborCount - fx;
       const cy = cohY / neighborCount - fy;
       const cMag = Math.hypot(cx, cy);
       if (cMag > 0) {
-        netForce.x += (cx / cMag) * 1.0;
-        netForce.y += (cy / cMag) * 1.0;
+        netForce.x += (cx / cMag) * 0.92;
+        netForce.y += (cy / cMag) * 0.92;
       }
     }
 
@@ -239,20 +242,24 @@ export class BoidsManager {
   }
 
   private static calculateSeparation(fish: Fish, others: Fish[], minDist: number): Vector2D {
-    const minDistSq = minDist * minDist;
     let sx = 0;
     let sy = 0;
     let count = 0;
     const fx = fish.pos.x;
     const fy = fish.pos.y;
+    const myLen = fish.species.baseLength * fish.scale;
+    const myLayer = fish.depthLayer;
 
     for (let i = 0; i < others.length; i++) {
       const other = others[i];
       if (other === fish) continue;
+      if (other.depthLayer !== myLayer) continue;
+
+      const pairDist = Math.max(minDist, (myLen + other.species.baseLength * other.scale) * 0.62);
       const dx = fx - other.pos.x;
       const dy = fy - other.pos.y;
       const dSq = dx * dx + dy * dy;
-      if (dSq > 0 && dSq < minDistSq) {
+      if (dSq > 0 && dSq < pairDist * pairDist) {
         const inv = 1 / dSq;
         sx += dx * inv;
         sy += dy * inv;
@@ -264,8 +271,8 @@ export class BoidsManager {
     if (count > 0) {
       const mag = Math.hypot(sx, sy);
       if (mag > 0) {
-        steer.x = (sx / mag) * 1.4;
-        steer.y = (sy / mag) * 1.4;
+        steer.x = (sx / mag) * 1.9;
+        steer.y = (sy / mag) * 1.9;
       }
     }
     return steer;
