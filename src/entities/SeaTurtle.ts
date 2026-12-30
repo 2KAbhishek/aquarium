@@ -1,6 +1,7 @@
 import { Vector2D } from '../physics/Vector2D.ts';
 import { FishSpeciesDefinition, FishMood, FoodPellet } from '../types.ts';
 import { soundManager } from '../audio/SoundManager.ts';
+import { nameRegistry } from '../config/NameGenerator.ts';
 import {
   drawFloatingHeart,
   drawSelectionReticle,
@@ -11,6 +12,11 @@ import {
   drawCreatureShadow
 } from './EntityUtils.ts';
 
+/**
+ * Green Sea Turtle (Chelonia mydas) rendered in a natural 3/4 side-view:
+ * domed carapace with shaded scute plates, pale cream plastron underside,
+ * sculpted scaled head with subtle beak & eyelid crease, and darkened far flippers.
+ */
 export class SeaTurtle {
   public id: string;
   public name: string;
@@ -29,10 +35,9 @@ export class SeaTurtle {
   public hunger: number = 90;
   public mood: FishMood = 'happy';
 
-  // Swimming flipper kinematics
   public strokePhase: number = Math.random() * Math.PI * 2;
-  public strokeSpeed: number = 1.6;
-  public breathTimer: number = 15 + Math.random() * 20; // Time until surfacing
+  public strokeSpeed: number = 1.45;
+  public breathTimer: number = 15 + Math.random() * 20;
 
   public heartTimer: number = 0;
   public turnLockTimer: number = 0;
@@ -45,11 +50,14 @@ export class SeaTurtle {
   ) {
     this.id = options?.id || 'turtle_' + Math.random().toString(36).substring(2, 9);
     this.species = species;
-    this.name = options?.name || 'Crush (Sea Turtle)';
+    this.name = nameRegistry.claim(options?.name, species.name);
     this.scale = options?.scale || 0.95 + Math.random() * 0.2;
 
     this.pos = new Vector2D(x, y);
-    this.vel = new Vector2D(this.facing * 0.8, 0);
+    this.targetFacing = Math.random() > 0.5 ? 1 : -1;
+    this.facing = this.targetFacing;
+    this.turnScaleX = this.targetFacing;
+    this.vel = new Vector2D(this.facing * 0.72, 0);
   }
 
   public update(delta: number, w: number, h: number, foods?: FoodPellet[]): void {
@@ -58,7 +66,6 @@ export class SeaTurtle {
     this.strokePhase += delta * this.strokeSpeed;
     const flapPower = Math.max(0, Math.sin(this.strokePhase));
 
-    // Food seeking & eating
     seekAndEatFood(
       this.pos,
       this.vel,
@@ -71,29 +78,23 @@ export class SeaTurtle {
       () => this.eatFood()
     );
 
-    // Propulsion impulse during downstroke (gentle & rhythmic for an ancient sea turtle)
     const dtScale = delta * 60;
-    this.vel.x += this.facing * flapPower * 0.025 * dtScale;
+    this.vel.x += this.facing * flapPower * 0.024 * dtScale;
     this.vel.mult(Math.pow(0.975, dtScale));
 
-    // Surfacing behavior to breathe air
     this.breathTimer -= delta;
     if (this.breathTimer <= 0) {
-      // Gentle ascent toward surface
-      this.vel.y += -0.025 * dtScale;
+      this.vel.y += -0.024 * dtScale;
       if (this.pos.y <= 75) {
-        // Reached surface! Take breath
         soundManager.playBubblePop();
         this.breathTimer = 30 + Math.random() * 30;
         this.mood = 'happy';
       }
     } else {
-      // Gentle depth hover
       if (this.pos.y < 120) this.vel.y += 0.02 * dtScale;
       if (this.pos.y > h - 140) this.vel.y -= 0.03 * dtScale;
     }
 
-    // Boundaries & Guidance
     const pad = 110 * this.scale;
     if (this.pos.x < pad) {
       this.targetFacing = 1;
@@ -103,15 +104,12 @@ export class SeaTurtle {
       this.vel.x -= 0.05 * dtScale;
     }
 
-    // Strict speed cap for serene, ancient turtle gliding
     this.vel.limit(1.25);
-
     this.pos.x += this.vel.x * dtScale;
     this.pos.y += this.vel.y * dtScale;
 
     if (this.turnLockTimer > 0) this.turnLockTimer -= delta;
 
-    // Hard boundary clamping & deflection
     const hitWallFacing = clampBoundaryX(
       this.pos,
       this.vel,
@@ -131,7 +129,6 @@ export class SeaTurtle {
       this.vel.y = -Math.abs(this.vel.y) * 0.5 - 0.1;
     }
 
-    // Facing & 3D Turning with hysteresis & turn commitment (prevents direction jitter)
     if (this.turnLockTimer <= 0) {
       if (this.vel.x > 0.25 && this.targetFacing !== 1) {
         this.targetFacing = 1;
@@ -142,13 +139,13 @@ export class SeaTurtle {
       }
     }
 
-    const turning = update3DTurning(this.turnScaleX, this.targetFacing, delta, 4.0);
+    const turning = update3DTurning(this.turnScaleX, this.targetFacing, delta, 3.8);
     this.turnScaleX = turning.turnScaleX;
     this.facing = turning.facing;
 
-    // Pitch
     const rawPitch = Math.atan2(this.vel.y, Math.abs(this.vel.x) + 0.001);
-    this.pitch = Math.max(-0.35, Math.min(0.35, rawPitch * 0.65));
+    const targetPitch = Math.max(-0.32, Math.min(0.32, rawPitch * 0.6)) + Math.sin(this.strokePhase) * 0.035;
+    this.pitch += (targetPitch - this.pitch) * Math.min(1, delta * 5);
 
     if (this.heartTimer > 0) this.heartTimer -= delta;
   }
@@ -177,169 +174,298 @@ export class SeaTurtle {
 
     const absTurn = Math.abs(this.turnScaleX);
     const signTurn = this.turnScaleX >= 0 ? 1 : -1;
-    const easedTurn = 0.28 + 0.72 * Math.pow(absTurn, 0.72);
+    const easedTurn = 0.26 + 0.74 * Math.pow(absTurn, 0.72);
     ctx.scale(signTurn * easedTurn * this.scale, this.scale);
 
-    const flipperAngle = Math.sin(this.strokePhase) * 0.45;
+    // Figure-8 wingbeat: gentle lift & sweep for realistic sea turtle flight
+    const wingY = Math.sin(this.strokePhase);
+    const wingSweep = Math.cos(this.strokePhase);
 
-    // 1. Back Rear Flipper
+    // 1. Far-side rear flipper (recessed & darkened for depth)
     ctx.save();
-    ctx.translate(-35, 12);
-    ctx.rotate(0.3 + flipperAngle * 0.2);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 15, 7.5, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#2d4029';
-    ctx.fill();
-    ctx.restore();
-
-    // 2. Back Fore Flipper
-    ctx.save();
-    ctx.translate(14, 4);
-    ctx.rotate(flipperAngle);
+    ctx.translate(-29, 9);
+    ctx.rotate(0.45 + wingY * 0.14);
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.bezierCurveTo(14, 28, 22, 42, 9, 49);
-    ctx.bezierCurveTo(-5, 42, -5, 18, 0, 0);
-    ctx.fillStyle = '#2a3d27';
+    ctx.bezierCurveTo(-10, -2, -19, 3, -20, 8);
+    ctx.bezierCurveTo(-12, 11, -3, 8, 2, 3);
+    ctx.closePath();
+    ctx.fillStyle = '#253322';
     ctx.fill();
     ctx.restore();
 
-    // 3. Tail
+    // 2. Far-side fore flipper (sweeps gracefully above/behind shell shoulder)
+    ctx.save();
+    ctx.translate(18, 2);
+    ctx.rotate(-0.18 + wingY * 0.38);
+    ctx.scale(1, 0.62 + Math.max(-0.25, wingY * 0.25));
     ctx.beginPath();
-    ctx.moveTo(-40, 2);
-    ctx.lineTo(-49, 4);
-    ctx.lineTo(-40, 6);
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(10, -24, 1, -46, -15, -52);
+    ctx.bezierCurveTo(-14, -34, -8, -14, -6, 2);
     ctx.closePath();
-    ctx.fillStyle = '#3b5235';
+    ctx.fillStyle = '#243321';
+    ctx.fill();
+    ctx.restore();
+
+    // 3. Short stubby tail
+    ctx.beginPath();
+    ctx.moveTo(-36, 4);
+    ctx.quadraticCurveTo(-44, 5.5, -46, 8);
+    ctx.quadraticCurveTo(-41, 10, -34, 8);
+    ctx.closePath();
+    ctx.fillStyle = '#33452d';
     ctx.fill();
 
-    // 4. Carapace Shell (Natural olive-umber domed shell)
+    // 4. Pale cream-ochre plastron (underside shell plate peeking beneath carapace)
     ctx.beginPath();
-    ctx.ellipse(0, 0, 42, 25, 0, 0, Math.PI * 2);
-    const shellGrad = ctx.createRadialGradient(-8, -10, 4, 0, 0, 44);
-    shellGrad.addColorStop(0, '#6e7f52');
-    shellGrad.addColorStop(0.45, '#465736');
-    shellGrad.addColorStop(0.85, '#2b3822');
-    shellGrad.addColorStop(1, '#1a2416');
+    ctx.moveTo(-34, 7);
+    ctx.bezierCurveTo(-18, 17, 14, 17, 32, 7.5);
+    ctx.bezierCurveTo(18, 4.5, -18, 4.5, -34, 7);
+    ctx.closePath();
+    const bellyGrad = ctx.createLinearGradient(0, 5, 0, 17);
+    bellyGrad.addColorStop(0, '#cfc298');
+    bellyGrad.addColorStop(0.65, '#dfd4ae');
+    bellyGrad.addColorStop(1, '#b6a57a');
+    ctx.fillStyle = bellyGrad;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(72, 62, 42, 0.35)';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+
+    // 5. Sculpted wrinkled neck & reptilian head with subtle hooked beak & scales
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(28, 3);
+    ctx.bezierCurveTo(36, -6, 47, -10.5, 57, -6.5);
+    ctx.bezierCurveTo(64, -3.5, 65, 2.5, 61, 6.2);
+    ctx.bezierCurveTo(54, 9.5, 41, 10.5, 28, 9.5);
+    ctx.closePath();
+    const headGrad = ctx.createLinearGradient(32, -9, 60, 9);
+    headGrad.addColorStop(0, '#44573a');
+    headGrad.addColorStop(0.55, '#596b45');
+    headGrad.addColorStop(1, '#787d52');
+    ctx.fillStyle = headGrad;
+    ctx.fill();
+
+    // Pale throat underside
+    ctx.beginPath();
+    ctx.moveTo(30, 6.5);
+    ctx.bezierCurveTo(42, 10, 53, 9, 60, 5.2);
+    ctx.quadraticCurveTo(49, 5, 32, 4);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(218, 208, 168, 0.58)';
+    ctx.fill();
+
+    // Subtle neck fold crease
+    ctx.strokeStyle = 'rgba(28, 38, 24, 0.42)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(37, 0);
+    ctx.quadraticCurveTo(35, 4, 38, 7.5);
+    ctx.stroke();
+
+    // Dark olive polygonal cranial plates with cream seams
+    const scales = [
+      { x: 43, y: -3.5, rx: 3.4, ry: 2.3 },
+      { x: 50, y: -4.8, rx: 3.2, ry: 2.0 },
+      { x: 56, y: -3.2, rx: 2.3, ry: 1.7 },
+      { x: 42, y: 2.0, rx: 2.8, ry: 1.9 },
+      { x: 48, y: 1.8, rx: 2.6, ry: 1.7 },
+      { x: 36, y: -1.5, rx: 2.4, ry: 1.8 },
+    ];
+    ctx.fillStyle = '#3c4c30';
+    ctx.strokeStyle = 'rgba(210, 202, 152, 0.48)';
+    ctx.lineWidth = 0.7;
+    for (const s of scales) {
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y, s.rx, s.ry, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Beak smile line & tiny nostril
+    ctx.strokeStyle = 'rgba(28, 34, 22, 0.72)';
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.moveTo(62.5, 2.2);
+    ctx.quadraticCurveTo(56, 3.8, 49, 2.6);
+    ctx.stroke();
+
+    ctx.fillStyle = '#1b2218';
+    ctx.beginPath();
+    ctx.arc(61.5, -1.6, 0.75, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Expressive eye with eyelid crease & warm amber-brown iris
+    ctx.fillStyle = 'rgba(28, 36, 22, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(52.5, -0.4, 3.4, 2.7, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#6f5c35';
+    ctx.beginPath();
+    ctx.arc(52.7, -0.3, 2.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0e1112';
+    ctx.beginPath();
+    ctx.arc(53.0, -0.2, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.beginPath();
+    ctx.arc(52.1, -1.0, 0.65, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 6. High-domed 3/4 Carapace Shell with rich shaded scutes
+    const traceShell = () => {
+      ctx.beginPath();
+      ctx.moveTo(-40, 5.5);
+      ctx.bezierCurveTo(-36, -15, -16, -24, 6, -22.5);
+      ctx.bezierCurveTo(25, -21, 37, -10, 36, 4.5);
+      ctx.bezierCurveTo(32, 9.5, -20, 11.5, -40, 5.5);
+      ctx.closePath();
+    };
+
+    traceShell();
+    const shellGrad = ctx.createRadialGradient(2, -14, 4, -2, -2, 46);
+    shellGrad.addColorStop(0, '#7c8452');
+    shellGrad.addColorStop(0.42, '#4e5936');
+    shellGrad.addColorStop(0.82, '#2d3720');
+    shellGrad.addColorStop(1, '#1c2415');
     ctx.fillStyle = shellGrad;
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(182, 180, 132, 0.45)';
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
+    ctx.save();
+    traceShell();
+    ctx.clip();
 
-    // Central Vertebral Scutes & Costal Ribs
-    const scuteCenters = [-24, -12, 0, 12, 24];
-    for (const cx of scuteCenters) {
-      ctx.save();
-      ctx.translate(cx, 0);
+    // Costal (side) armored plates with warm sunburst highlights
+    const costals = [
+      { x: -24, y: -3, rx: 9.5, ry: 7.5 },
+      { x: -6, y: -6, rx: 11.2, ry: 8.6 },
+      { x: 13, y: -5, rx: 10.6, ry: 8.0 },
+      { x: 28, y: -1, rx: 7.5, ry: 6.2 },
+    ];
+    for (const c of costals) {
+      const cGrad = ctx.createRadialGradient(c.x - 2, c.y - 2, 1, c.x, c.y, c.rx);
+      cGrad.addColorStop(0, 'rgba(148, 128, 72, 0.58)');
+      cGrad.addColorStop(0.55, 'rgba(66, 72, 40, 0.72)');
+      cGrad.addColorStop(1, 'rgba(28, 34, 18, 0.85)');
+      ctx.fillStyle = cGrad;
       ctx.beginPath();
-      for (let a = 0; a < 6; a++) {
-        const ang = (a * Math.PI) / 3;
-        const r = 7.2;
-        const px = Math.cos(ang) * r;
-        const py = Math.sin(ang) * (r * 0.72);
-        if (a === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.strokeStyle = 'rgba(205, 198, 152, 0.36)';
-      ctx.lineWidth = 1.1;
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(0, 0, 2.0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(205, 188, 130, 0.25)';
+      ctx.ellipse(c.x, c.y, c.rx, c.ry, -0.08, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
-
-      for (const side of [-1, 1]) {
-        ctx.beginPath();
-        ctx.moveTo(cx, side * 5.5);
-        ctx.quadraticCurveTo(cx - 3, side * 14, cx - 6, side * 23);
-        ctx.strokeStyle = 'rgba(195, 190, 145, 0.25)';
-        ctx.lineWidth = 1.0;
-        ctx.stroke();
-      }
+      ctx.strokeStyle = 'rgba(202, 192, 134, 0.38)';
+      ctx.lineWidth = 1.05;
+      ctx.stroke();
     }
 
-    // 5. Textured Head & Neck
-    ctx.beginPath();
-    ctx.moveTo(35, 4);
-    ctx.quadraticCurveTo(48, -4, 58, 2);
-    ctx.quadraticCurveTo(62, 8, 54, 14);
-    ctx.quadraticCurveTo(42, 16, 32, 10);
-    ctx.closePath();
-    ctx.fillStyle = '#3e5237';
-    ctx.fill();
+    // Raised dorsal vertebral scute ridge
+    const vertebrals = [
+      { x: -26, y: -13, rx: 7.5, ry: 4.0 },
+      { x: -11, y: -17.5, rx: 8.8, ry: 4.6 },
+      { x: 6, y: -17.5, rx: 9.0, ry: 4.6 },
+      { x: 21, y: -13.5, rx: 7.4, ry: 3.9 },
+    ];
+    for (const v of vertebrals) {
+      ctx.fillStyle = 'rgba(112, 108, 62, 0.52)';
+      ctx.beginPath();
+      ctx.ellipse(v.x, v.y, v.rx, v.ry, 0.04, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(218, 206, 152, 0.35)';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+    }
 
-    // Subtle cranial scales
-    ctx.fillStyle = 'rgba(182, 178, 134, 0.34)';
-    ctx.beginPath();
-    ctx.arc(42, 4, 1.8, 0, Math.PI * 2);
-    ctx.arc(47, 0, 1.5, 0, Math.PI * 2);
-    ctx.arc(38, 9, 1.6, 0, Math.PI * 2);
-    ctx.fill();
+    // Flared scalloped marginal rim plates along bottom skirt of shell
+    for (let m = 0; m < 8; m++) {
+      const mx = -34 + m * 9.5;
+      ctx.fillStyle = m % 2 === 0 ? 'rgba(92, 92, 54, 0.65)' : 'rgba(64, 68, 40, 0.68)';
+      ctx.beginPath();
+      ctx.ellipse(mx, 6.2, 5.2, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(214, 202, 148, 0.36)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    }
 
-    // Natural Eye
+    // Sunlit caustic-friendly upper dome highlight
+    ctx.fillStyle = 'rgba(232, 236, 192, 0.14)';
     ctx.beginPath();
-    ctx.arc(52, 4, 2.2, 0, Math.PI * 2);
-    ctx.fillStyle = '#0e1314';
+    ctx.ellipse(2, -16, 22, 5.5, -0.04, 0, Math.PI * 2);
     ctx.fill();
-    ctx.beginPath();
-    ctx.arc(51.4, 3.4, 0.7, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-    ctx.fill();
+    ctx.restore();
 
-    // 6. Front Fore Flipper (Paddling Wing)
+    traceShell();
+    ctx.strokeStyle = 'rgba(216, 208, 158, 0.42)';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+
+    // 7. Near-side rear flipper
     ctx.save();
-    ctx.translate(16, 10);
-    ctx.rotate(flipperAngle);
+    ctx.translate(-25, 11);
+    ctx.rotate(0.28 - wingY * 0.2);
     ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.bezierCurveTo(20, 35, 30, 52, 12, 60);
-    ctx.bezierCurveTo(-6, 52, -8, 24, 0, 0);
-    const fGrad = ctx.createLinearGradient(0, 0, 14, 58);
-    fGrad.addColorStop(0, '#465c3e');
-    fGrad.addColorStop(1, '#253320');
+    ctx.moveTo(0, -1);
+    ctx.bezierCurveTo(-12, 2, -22, 9, -20, 14);
+    ctx.bezierCurveTo(-10, 16, 0, 11, 5, 3);
+    ctx.closePath();
+    ctx.fillStyle = '#3b4e32';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(196, 188, 138, 0.34)';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+    ctx.restore();
+
+    // 8. Broad near-side fore flipper (powerful sweeping wingbeat)
+    ctx.save();
+    ctx.translate(18, 6);
+    ctx.rotate(0.18 + wingY * 0.56 + wingSweep * 0.12);
+    ctx.beginPath();
+    ctx.moveTo(-4, -3);
+    ctx.bezierCurveTo(10, 8, 18, 28, 3, 46);
+    ctx.bezierCurveTo(-5, 42, -10, 26, -12, 4);
+    ctx.closePath();
+
+    const fGrad = ctx.createLinearGradient(-8, -2, 8, 44);
+    fGrad.addColorStop(0, '#4f6441');
+    fGrad.addColorStop(0.6, '#394b30');
+    fGrad.addColorStop(1, '#263320');
     ctx.fillStyle = fGrad;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(186, 182, 136, 0.32)';
-    ctx.lineWidth = 1.0;
-    ctx.stroke();
 
-    // Subtle mottled scales on paddling foreflipper
-    ctx.fillStyle = 'rgba(182, 176, 132, 0.28)';
-    const flipperScales = [
-      { x: 10, y: 18, r: 2.2 },
-      { x: 16, y: 30, r: 2.0 },
-      { x: 20, y: 42, r: 1.8 },
-      { x: 6, y: 36, r: 1.6 },
-      { x: 4, y: 22, r: 2.0 },
-    ];
-    for (const sc of flipperScales) {
-      ctx.beginPath();
-      ctx.arc(sc.x, sc.y, sc.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // 7. Front Rear Flipper
+    // Leading-edge overlapping olive scales with pale cream borders
     ctx.save();
-    ctx.translate(-30, 16);
-    ctx.rotate(0.2 - flipperAngle * 0.3);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 17, 8.5, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#34472e';
-    ctx.fill();
+    ctx.clip();
+    ctx.fillStyle = '#314028';
+    ctx.strokeStyle = 'rgba(208, 198, 144, 0.45)';
+    ctx.lineWidth = 0.7;
+    const fScales = [
+      { x: 2, y: 8, rx: 4.5, ry: 3.1 },
+      { x: 6, y: 16, rx: 4.4, ry: 3.0 },
+      { x: 8, y: 24, rx: 4.0, ry: 2.8 },
+      { x: 7, y: 32, rx: 3.4, ry: 2.4 },
+      { x: 4, y: 39, rx: 2.8, ry: 2.0 },
+      { x: -3, y: 13, rx: 3.4, ry: 2.4 },
+      { x: -1, y: 22, rx: 3.2, ry: 2.3 },
+      { x: -2, y: 30, rx: 2.6, ry: 2.0 },
+    ];
+    for (const sc of fScales) {
+      ctx.beginPath();
+      ctx.ellipse(sc.x, sc.y, sc.rx, sc.ry, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.restore();
 
-    // Selection ring
-    if (isSelected) {
-      drawSelectionReticle(ctx, 0, 0, 52);
-    }
+    ctx.strokeStyle = 'rgba(212, 204, 152, 0.34)';
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+    ctx.restore();
 
-    // Floating heart
+    if (isSelected) {
+      drawSelectionReticle(ctx, 0, 0, 54);
+    }
     if (this.heartTimer > 0) {
       drawFloatingHeart(ctx, 0, -38, this.heartTimer, this.scale);
     }

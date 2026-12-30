@@ -1,6 +1,7 @@
 import { Vector2D } from '../physics/Vector2D.ts';
 import { FishSpeciesDefinition, FishMood, FoodPellet } from '../types.ts';
 import { soundManager } from '../audio/SoundManager.ts';
+import { nameRegistry } from '../config/NameGenerator.ts';
 import {
   drawFloatingHeart,
   drawSelectionReticle,
@@ -41,7 +42,7 @@ export class Squid {
   ) {
     this.id = options?.id || 'squid_' + Math.random().toString(36).substring(2, 9);
     this.species = species;
-    this.name = options?.name || 'Glint (Reef Squid)';
+    this.name = nameRegistry.claim(options?.name, species.name);
     this.scale = options?.scale || 0.9 + Math.random() * 0.22;
 
     this.pos = new Vector2D(x, y);

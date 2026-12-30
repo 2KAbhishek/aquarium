@@ -1,6 +1,7 @@
 import { Vector2D } from '../physics/Vector2D.ts';
 import { FishSpeciesDefinition, FishMood, FoodPellet } from '../types.ts';
 import { soundManager } from '../audio/SoundManager.ts';
+import { nameRegistry } from '../config/NameGenerator.ts';
 import {
   drawFloatingHeart,
   drawSelectionReticle,
@@ -43,7 +44,7 @@ export class Pufferfish {
   ) {
     this.id = options?.id || 'puffer_' + Math.random().toString(36).substring(2, 9);
     this.species = species;
-    this.name = options?.name || 'Puff (Pufferfish)';
+    this.name = nameRegistry.claim(options?.name, species.name);
     this.scale = options?.scale || 0.95 + Math.random() * 0.2;
 
     this.pos = new Vector2D(x, y);
@@ -171,41 +172,44 @@ export class Pufferfish {
     ctx.scale(signTurn * easedTurn * this.scale, this.scale);
 
     const p = this.puffAmount;
-    const bodyW = 30 + p * 16;
-    const bodyH = 18 + p * 26;
+    const breath = Math.sin(this.age * 2.8) * 0.8 * (1 - p * 0.5);
+    const bodyW = 30 + p * 16 + breath * 0.45;
+    const bodyH = 18 + p * 26 + breath * 0.65;
 
-    // 1. Fluttering Tiny Tail & Posterior Finlets
+    // 1. Fluttering Tiny Tail & Scalloped Posterior Finlets
     ctx.save();
     ctx.translate(-bodyW * 0.85, 0);
     const tailWiggle = Math.sin(this.finPhase) * 0.3;
     ctx.rotate(tailWiggle);
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(-11, -7, -16, -3);
-    ctx.quadraticCurveTo(-12, 0, -16, 3);
-    ctx.quadraticCurveTo(-11, 7, 0, 0);
-    ctx.fillStyle = 'rgba(218, 200, 165, 0.72)';
+    ctx.quadraticCurveTo(-11, -7.5, -17, -3.5);
+    ctx.quadraticCurveTo(-12.5, 0, -17, 3.5);
+    ctx.quadraticCurveTo(-11, 7.5, 0, 0);
+    ctx.fillStyle = 'rgba(218, 200, 165, 0.68)';
     ctx.fill();
+    ctx.strokeStyle = 'rgba(130, 112, 82, 0.4)';
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
     ctx.restore();
 
     const finWave = Math.sin(this.finPhase * 1.4) * 0.28;
-    ctx.save();
-    ctx.translate(-bodyW * 0.62, -bodyH * 0.62);
-    ctx.rotate(-0.35 + finWave);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 7, 4.2, -0.4, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(218, 200, 165, 0.55)';
-    ctx.fill();
-    ctx.restore();
-
-    ctx.save();
-    ctx.translate(-bodyW * 0.62, bodyH * 0.62);
-    ctx.rotate(0.35 - finWave);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 7, 4.2, 0.4, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(218, 200, 165, 0.55)';
-    ctx.fill();
-    ctx.restore();
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(-bodyW * 0.58, side * bodyH * 0.64);
+      ctx.rotate(side * (-0.35 + finWave));
+      ctx.beginPath();
+      ctx.moveTo(-4, 0);
+      ctx.quadraticCurveTo(-1, side * 11, 4, side * 9.5);
+      ctx.quadraticCurveTo(6.5, side * 5, 3, 0);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(222, 206, 174, 0.52)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(132, 114, 84, 0.35)';
+      ctx.lineWidth = 0.65;
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // 2. Main Pufferfish Body (natural sandy mottled olive-brown dorsal & pale cream belly)
     const tracePuffBody = () => {

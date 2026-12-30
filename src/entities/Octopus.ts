@@ -1,6 +1,7 @@
 import { Vector2D } from '../physics/Vector2D.ts';
 import { FishSpeciesDefinition, FishMood, FoodPellet } from '../types.ts';
 import { soundManager } from '../audio/SoundManager.ts';
+import { nameRegistry } from '../config/NameGenerator.ts';
 import {
   drawFloatingHeart,
   drawSelectionReticle,
@@ -18,8 +19,9 @@ interface ArmChain {
 }
 
 /**
- * Realistic Reef Octopus / Blue-Ringed Octopus with 8 trailing undulating arms,
- * pulsing mantle propulsion, chromatophore texture, and expressive horizontal-slit eyes.
+ * Realistic Reef Octopus, Blue-Ringed Octopus, and Dumbo Octopus with 8 trailing
+ * undulating arms, pulsing mantle propulsion, chromatophore texture, ear-like mantle
+ * fins (for Dumbo), and expressive eyes.
  */
 export class Octopus {
   public id: string;
@@ -52,7 +54,7 @@ export class Octopus {
   ) {
     this.id = options?.id || 'octo_' + Math.random().toString(36).substring(2, 9);
     this.species = species;
-    this.name = options?.name || (species.id === 'blue-ring-octopus' ? 'Iris (Blue-Ring)' : 'Ink (Reef Octopus)');
+    this.name = nameRegistry.claim(options?.name, species.name);
     this.scale = options?.scale || 0.92 + Math.random() * 0.2;
 
     this.pos = new Vector2D(x, y);
@@ -60,10 +62,11 @@ export class Octopus {
     this.targetFacing = this.vel.x >= 0 ? 1 : -1;
     this.yaw = this.targetFacing === 1 ? 0 : Math.PI;
 
+    const isDumbo = species.id === 'dumbo-octopus';
     const armCount = 8;
     for (let i = 0; i < armCount; i++) {
       const frac = i / (armCount - 1) - 0.5;
-      const len = (species.baseLength * 0.98) * this.scale * (0.85 + Math.random() * 0.28);
+      const len = (species.baseLength * (isDumbo ? 0.52 : 0.98)) * this.scale * (0.85 + Math.random() * 0.28);
       const pts: Vector2D[] = [];
       const segs = 9;
       for (let s = 0; s < segs; s++) {
@@ -197,7 +200,126 @@ export class Octopus {
 
   public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false, isBio: boolean = false): void {
     const isBlueRing = this.species.id === 'blue-ring-octopus';
+    const isDumbo = this.species.id === 'dumbo-octopus';
     const pulse = Math.sin(this.pulsePhase) * 0.08;
+
+    if (isDumbo) {
+      // Dumbo Octopus (Grimpoteuthis): upright bell-shaped abyssal drifter with flapping ear fins
+      ctx.save();
+      ctx.translate(this.pos.x, this.pos.y);
+      const bob = Math.sin(this.pulsePhase * 0.9) * 0.08;
+      ctx.rotate(bob * this.facing);
+      const turnCos = Math.cos(this.yaw);
+      const sign = turnCos >= 0 ? 1 : -1;
+      const eased = 0.55 + 0.45 * Math.pow(Math.abs(turnCos), 0.72);
+      ctx.scale(sign * eased * this.scale, this.scale);
+
+      const earFlap = Math.sin(this.pulsePhase * 2.1) * 0.42;
+
+      // Far ear-like mantle fin
+      ctx.save();
+      ctx.translate(-8, -11);
+      ctx.rotate(-0.65 + earFlap * 0.75);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(-12, -8, -18, -2, -13, 6);
+      ctx.quadraticCurveTo(-5, 6, 0, 2);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(218, 136, 128, 0.72)';
+      ctx.fill();
+      ctx.restore();
+
+      // Webbed umbrella skirt with smooth rounded scalloped arm lobes
+      ctx.beginPath();
+      ctx.moveTo(-17.5, 5.5);
+      const armTips = 6;
+      for (let i = 0; i < armTips; i++) {
+        const t0 = i / armTips;
+        const t1 = (i + 1) / armTips;
+        const x0 = -17.5 + t0 * 35;
+        const x1 = -17.5 + t1 * 35;
+        const xMid = (x0 + x1) * 0.5;
+        const sway = Math.sin(this.pulsePhase * 1.4 + i * 0.85) * 1.6;
+        ctx.quadraticCurveTo(xMid, 16.5 + sway, x1, 11.2 + sway * 0.4);
+      }
+      ctx.lineTo(17.5, 5.5);
+      ctx.closePath();
+      const skirtGrad = ctx.createLinearGradient(0, 4, 0, 17);
+      skirtGrad.addColorStop(0, '#e3968a');
+      skirtGrad.addColorStop(0.6, '#ebb3a5');
+      skirtGrad.addColorStop(1, 'rgba(246, 212, 202, 0.72)');
+      ctx.fillStyle = skirtGrad;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(165, 88, 78, 0.30)';
+      ctx.lineWidth = 0.75;
+      ctx.stroke();
+
+      // Soft translucent blush-apricot bell dome mantle
+      ctx.beginPath();
+      ctx.moveTo(-17, 6.2);
+      ctx.bezierCurveTo(-18.5, -12, -10.5, -21, 0, -21);
+      ctx.bezierCurveTo(10.5, -21, 18.5, -12, 17, 6.2);
+      ctx.quadraticCurveTo(0, 9.2, -17, 6.2);
+      ctx.closePath();
+
+      const domeGrad = ctx.createRadialGradient(-3, -12, 2, 0, -4, 24);
+      domeGrad.addColorStop(0, '#f8d7cb');
+      domeGrad.addColorStop(0.5, '#e89e8e');
+      domeGrad.addColorStop(1, '#bd6559');
+      ctx.fillStyle = domeGrad;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(150, 74, 66, 0.30)';
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+
+      // Subtle translucent dome sheen
+      ctx.fillStyle = 'rgba(255, 244, 238, 0.20)';
+      ctx.beginPath();
+      ctx.ellipse(-4, -12.8, 5.8, 2.6, -0.32, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Near ear-like mantle fin with soft translucent edge
+      ctx.save();
+      ctx.translate(9, -10);
+      ctx.rotate(0.45 - earFlap);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(13, -10, 22, -2, 16, 7);
+      ctx.quadraticCurveTo(7, 8, 0, 2);
+      ctx.closePath();
+      const earGrad = ctx.createLinearGradient(0, -4, 18, 6);
+      earGrad.addColorStop(0, '#e69588');
+      earGrad.addColorStop(1, 'rgba(244, 200, 190, 0.72)');
+      ctx.fillStyle = earGrad;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(158, 82, 72, 0.34)';
+      ctx.lineWidth = 0.75;
+      ctx.stroke();
+      ctx.restore();
+
+      // Natural dark abyssal eye with subtle recessed rim
+      ctx.fillStyle = 'rgba(105, 46, 42, 0.24)';
+      ctx.beginPath();
+      ctx.arc(8.5, -1, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#141118';
+      ctx.beginPath();
+      ctx.arc(8.5, -1, 2.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.beginPath();
+      ctx.arc(7.6, -1.9, 0.85, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (isSelected) {
+        drawSelectionReticle(ctx, 0, -2, 32);
+      }
+      if (this.heartTimer > 0) {
+        drawFloatingHeart(ctx, 0, -32, this.heartTimer, this.scale);
+      }
+      ctx.restore();
+      return;
+    }
 
     // 1. Draw trailing world-space undulating arms with tapered thickness & pale underside suckers
     ctx.save();

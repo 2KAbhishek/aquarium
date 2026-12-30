@@ -1,6 +1,7 @@
 import { Vector2D } from '../physics/Vector2D.ts';
 import { FishSpeciesDefinition, FishMood, FoodPellet } from '../types.ts';
 import { soundManager } from '../audio/SoundManager.ts';
+import { nameRegistry } from '../config/NameGenerator.ts';
 import {
   drawFloatingHeart,
   drawSelectionReticle,
@@ -39,7 +40,7 @@ export class Starfish {
   ) {
     this.id = options?.id || 'star_' + Math.random().toString(36).substring(2, 9);
     this.species = species;
-    this.name = options?.name || (species.id === 'blue-sea-star' ? 'Cobalt (Blue Star)' : 'Cacao (Sea Star)');
+    this.name = nameRegistry.claim(options?.name, species.name);
     this.scale = options?.scale || 0.9 + Math.random() * 0.25;
     this.pos = new Vector2D(x, y);
     this.vel = new Vector2D(0, 0);
@@ -144,23 +145,56 @@ export class Starfish {
     ctx.lineWidth = 0.85;
     ctx.stroke();
 
+    // Subtle raised radial ridge highlights & granular ossicle texture
+    for (let a = 0; a < 5; a++) {
+      const ang = (a * Math.PI * 2) / 5 - Math.PI / 2;
+      const flex = Math.sin(this.phase + a * 1.1) * 1.2;
+      const rTip = rOuter + flex - 3.5;
+      ctx.strokeStyle = isBlue ? 'rgba(170, 220, 250, 0.28)' : 'rgba(242, 222, 188, 0.34)';
+      ctx.lineWidth = 2.0;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ang) * 2.5, Math.sin(ang) * 2.5);
+      ctx.lineTo(Math.cos(ang) * rTip, Math.sin(ang) * rTip);
+      ctx.stroke();
+
+      // Fine ossicle stipples along arm edges
+      ctx.fillStyle = isBlue ? 'rgba(148, 206, 244, 0.28)' : 'rgba(248, 232, 205, 0.32)';
+      for (const dist of [7, 11.5, 15.5]) {
+        const perp = ang + Math.PI / 2;
+        ctx.beginPath();
+        ctx.arc(Math.cos(ang) * dist + Math.cos(perp) * 1.8, Math.sin(ang) * dist + Math.sin(perp) * 1.8, 0.65, 0, Math.PI * 2);
+        ctx.arc(Math.cos(ang) * dist - Math.cos(perp) * 1.8, Math.sin(ang) * dist - Math.sin(perp) * 1.8, 0.65, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Soft raised central dome highlight
+    const domeGrad = ctx.createRadialGradient(-1, -1.5, 0.5, 0, 0, 7.5);
+    domeGrad.addColorStop(0, isBlue ? 'rgba(165, 218, 250, 0.32)' : 'rgba(246, 226, 192, 0.34)');
+    domeGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = domeGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+
     // Chocolate Chip dark tubercles along arms!
     if (!isBlue) {
       ctx.fillStyle = '#3b2416';
       for (let a = 0; a < 5; a++) {
         const ang = (a * Math.PI * 2) / 5 - Math.PI / 2;
         ctx.beginPath();
-        ctx.arc(Math.cos(ang) * 9, Math.sin(ang) * 9, 1.9, 0, Math.PI * 2);
-        ctx.arc(Math.cos(ang) * 14, Math.sin(ang) * 14, 1.3, 0, Math.PI * 2);
+        ctx.arc(Math.cos(ang) * 9, Math.sin(ang) * 9, 1.95, 0, Math.PI * 2);
+        ctx.arc(Math.cos(ang) * 14, Math.sin(ang) * 14, 1.35, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.beginPath();
-      ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
+      ctx.arc(0, 0, 2.3, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      ctx.fillStyle = 'rgba(175, 222, 248, 0.35)';
+      ctx.fillStyle = 'rgba(182, 226, 252, 0.42)';
       ctx.beginPath();
-      ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
+      ctx.arc(0, 0, 2.1, 0, Math.PI * 2);
       ctx.fill();
     }
 

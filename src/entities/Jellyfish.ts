@@ -1,6 +1,7 @@
 import { Vector2D } from '../physics/Vector2D.ts';
 import { FishSpeciesDefinition, FishMood, FoodPellet } from '../types.ts';
 import { soundManager } from '../audio/SoundManager.ts';
+import { nameRegistry } from '../config/NameGenerator.ts';
 import {
   drawFloatingHeart,
   drawSelectionReticle,
@@ -40,7 +41,7 @@ export class Jellyfish {
   ) {
     this.id = options?.id || 'jelly_' + Math.random().toString(36).substring(2, 9);
     this.species = species;
-    this.name = options?.name || 'Aurelia (Moon Jelly)';
+    this.name = nameRegistry.claim(options?.name, species.name);
     this.scale = options?.scale || 0.8 + Math.random() * 0.4;
     this.depthLayer = options?.depthLayer !== undefined ? options.depthLayer : 1;
 
@@ -224,6 +225,12 @@ export class Jellyfish {
     ctx.lineWidth = 1.1;
     ctx.stroke();
 
+    // Subtle inner mesoglea dome highlight for realistic glass-like depth
+    ctx.beginPath();
+    ctx.ellipse(-bellRadius * 0.24, -bellHeight * 0.68, bellRadius * 0.34, bellHeight * 0.16, -0.32, 0, Math.PI * 2);
+    ctx.fillStyle = isGolden ? 'rgba(255, 240, 200, 0.20)' : 'rgba(255, 255, 255, 0.18)';
+    ctx.fill();
+
     // 2. Delicate Radial Canals
     ctx.strokeStyle = isGolden ? 'rgba(245, 208, 145, 0.28)' : isBioluminescent ? 'rgba(170, 230, 250, 0.24)' : 'rgba(255, 255, 255, 0.18)';
     ctx.lineWidth = 0.85;
@@ -240,26 +247,46 @@ export class Jellyfish {
       ctx.stroke();
     }
 
-    // 3. Central Frilly Oral Arms (extra lacy & long for Golden Sea Nettle!)
-    const armWave = Math.sin(this.pulsePhase * 1.1) * 4.5;
-    const armLenMul = isGolden ? 1.55 : 1.0;
+    // 3. Central Frilly Oral Arm Ribbons (delicate filled translucent ruffles)
+    const armLenMul = isGolden ? 1.55 : 1.05;
+    const armFill = isGolden
+      ? 'rgba(235, 194, 130, 0.34)'
+      : isBioluminescent
+        ? 'rgba(172, 220, 246, 0.34)'
+        : 'rgba(236, 226, 240, 0.28)';
+    const armEdge = isGolden
+      ? 'rgba(248, 218, 162, 0.48)'
+      : isBioluminescent
+        ? 'rgba(192, 236, 255, 0.50)'
+        : 'rgba(244, 236, 248, 0.40)';
     for (let arm = 0; arm < 4; arm++) {
       const armSign = arm % 2 === 0 ? 1 : -1;
-      const armDepth = (arm < 2 ? 1 : 0.75) * armLenMul;
+      const baseX = armSign * (2 + arm * 2.1) * this.scale;
+      const len = bellHeight * (arm < 2 ? 1.28 : 0.96) * armLenMul;
+      const segs = 9;
       ctx.beginPath();
-      ctx.moveTo(armSign * (arm * 2.1), -bellHeight * 0.22);
-      ctx.bezierCurveTo(
-        armSign * 6 + armWave, bellHeight * 0.35 * armLenMul,
-        armSign * 3 - armWave, bellHeight * 0.8 * armLenMul,
-        armSign * (4.5 + arm * 1.8), bellHeight * 1.25 * armDepth
-      );
-      ctx.strokeStyle = isGolden
-        ? 'rgba(235, 198, 138, 0.46)'
-        : isBioluminescent
-          ? 'rgba(178, 218, 242, 0.44)'
-          : 'rgba(235, 224, 236, 0.36)';
-      ctx.lineWidth = (isGolden ? 2.6 : 2.0) * this.scale;
-      ctx.lineCap = 'round';
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        const py = -bellHeight * 0.16 + t * len;
+        const sway = Math.sin(this.pulsePhase * 1.15 + arm * 1.3 + t * 4.5) * (3.2 + t * 4.8) * this.scale;
+        const ribbonW = (1 - t * 0.72) * (isGolden ? 5.2 : 3.8) * this.scale + Math.sin(t * 14 + arm) * 1.4 * this.scale;
+        const px = baseX + sway - ribbonW;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      for (let i = segs; i >= 0; i--) {
+        const t = i / segs;
+        const py = -bellHeight * 0.16 + t * len;
+        const sway = Math.sin(this.pulsePhase * 1.15 + arm * 1.3 + t * 4.5) * (3.2 + t * 4.8) * this.scale;
+        const ribbonW = (1 - t * 0.72) * (isGolden ? 5.2 : 3.8) * this.scale + Math.cos(t * 14 + arm) * 1.4 * this.scale;
+        const px = baseX + sway + ribbonW;
+        ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = armFill;
+      ctx.fill();
+      ctx.strokeStyle = armEdge;
+      ctx.lineWidth = 0.65;
       ctx.stroke();
     }
 
