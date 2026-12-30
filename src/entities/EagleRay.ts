@@ -85,7 +85,7 @@ export class EagleRay {
     this.vel.mult(Math.pow(0.98, dtScale));
 
     if (this.pos.y < 110) this.vel.y += 0.04 * dtScale;
-    if (this.pos.y > h - 130) this.vel.y -= 0.04 * dtScale;
+    if (this.pos.y > h - 180) this.vel.y -= 0.04 * dtScale;
 
     const pad = 125 * this.scale;
     if (this.pos.x < pad) {
@@ -116,8 +116,8 @@ export class EagleRay {
     if (this.pos.y < 75) {
       this.pos.y = 75;
       this.vel.y = Math.abs(this.vel.y) * 0.5 + 0.1;
-    } else if (this.pos.y > h - 110) {
-      this.pos.y = h - 110;
+    } else if (this.pos.y > h - 160) {
+      this.pos.y = h - 160;
       this.vel.y = -Math.abs(this.vel.y) * 0.5 - 0.1;
     }
 
@@ -136,7 +136,9 @@ export class EagleRay {
     this.facing = turning.facing;
 
     const rawPitch = Math.atan2(this.vel.y, Math.abs(this.vel.x) + 0.001);
-    const targetPitch = Math.max(-0.3, Math.min(0.3, rawPitch * 0.55)) + Math.sin(this.wingPhase) * 0.04;
+    // Gentle counter-bob on downstroke (lift pushes head slightly upward!)
+    const strokeLiftPitch = -Math.sin(this.wingPhase - 0.35) * 0.045;
+    const targetPitch = Math.max(-0.28, Math.min(0.28, rawPitch * 0.52)) + strokeLiftPitch;
     this.pitch += (targetPitch - this.pitch) * Math.min(1, delta * 5);
 
     if (this.heartTimer > 0) this.heartTimer -= delta;
@@ -161,7 +163,9 @@ export class EagleRay {
   public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false): void {
     const isManta = this.species.id === 'manta-ray';
     ctx.save();
-    ctx.translate(this.pos.x, this.pos.y);
+    // Subtle vertical heave in sync with wing downstroke (downstroke lifts body!)
+    const bodyHeave = -Math.cos(this.wingPhase) * (isManta ? 3.5 : 2.8) * this.scale;
+    ctx.translate(this.pos.x, this.pos.y + bodyHeave);
 
     const effectivePitch = this.pitch * (this.targetFacing >= 0 ? 1 : -1);
     ctx.rotate(effectivePitch);
@@ -171,27 +175,34 @@ export class EagleRay {
     const easedTurn = 0.25 + 0.75 * Math.pow(absTurn, 0.72);
     ctx.scale(signTurn * easedTurn * this.scale, this.scale);
 
-    const wingLift = Math.sin(this.wingPhase);
-    const tipLag = Math.sin(this.wingPhase - 0.7);
-    const farSpan = isManta ? -52 : -40;
-    const nearSpan = isManta ? 48 : 38;
+    // Synchronized mobuliform wing wave:
+    // Both wings move UP (-y) and DOWN (+y) TOGETHER, with smooth traveling phase lag from root to tip!
+    const rootWave = Math.sin(this.wingPhase);
+    const midWave = Math.sin(this.wingPhase - 0.55);
+    const tipWave = Math.sin(this.wingPhase - 1.15);
+    const farSpan = isManta ? -44 : -35;
+    const nearSpan = isManta ? 38 : 30;
+    const farMidY = farSpan * 0.52 + midWave * (isManta ? 14 : 12);
+    const farTipY = farSpan + tipWave * (isManta ? 24 : 20);
+    const nearMidY = nearSpan * 0.52 + midWave * (isManta ? 13 : 11);
+    const nearTipY = nearSpan + tipWave * (isManta ? 22 : 18);
 
-    // 1. Far-side soaring pectoral wing (sweeps behind torso in 3/4 view)
+    // 1. Far-side soaring pectoral wing (rises & falls IN SYNC with near wing!)
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(22, -4);
+    ctx.moveTo(24, -4);
     ctx.bezierCurveTo(
-      8, farSpan * 0.42 + wingLift * 14,
-      -4, farSpan * 0.85 + tipLag * 18,
-      -18, farSpan + tipLag * 22
+      10, farSpan * 0.3 + rootWave * 8,
+      -4, farMidY,
+      -18, farTipY
     );
     ctx.bezierCurveTo(
-      -26, farSpan * 0.52 + wingLift * 12,
-      -28, -14,
+      -26, farMidY * 0.85,
+      -28, -10 + rootWave * 4,
       -34, -2
     );
     ctx.closePath();
-    const farGrad = ctx.createLinearGradient(0, farSpan, 0, 0);
+    const farGrad = ctx.createLinearGradient(0, Math.min(-20, farTipY), 0, 0);
     if (isManta) {
       farGrad.addColorStop(0, '#101922');
       farGrad.addColorStop(0.65, '#1b2836');
@@ -207,8 +218,8 @@ export class EagleRay {
 
     // 2. Trailing slender whip tail with dorsal finlet & slight spine bulge
     const tailLen = isManta ? -104 : -132;
-    const tailW1 = Math.sin(this.wingPhase * 0.8) * 5;
-    const tailW2 = Math.cos(this.wingPhase * 0.8) * 8;
+    const tailW1 = Math.sin(this.wingPhase - 0.9) * 4;
+    const tailW2 = Math.sin(this.wingPhase - 1.6) * 7.5;
     ctx.beginPath();
     ctx.moveTo(-36, 1);
     ctx.quadraticCurveTo(-72, tailW1, tailLen, tailW2);
@@ -251,31 +262,29 @@ export class EagleRay {
       ctx.fill();
     }
 
-    // 4. Sculpted central body & soaring near-side wing
+    // 4. Sculpted central body & soaring near-side wing (same sign = natural glide!)
     const traceBody = () => {
       ctx.beginPath();
       if (isManta) {
-        // Broad flat filter-feeding head
         ctx.moveTo(46, -2);
         ctx.bezierCurveTo(42, -12, 22, -15, -4, -12);
       } else {
-        // Distinct rounded eagle-ray duckbill snout
         ctx.moveTo(54, 0.5);
         ctx.bezierCurveTo(51, -8, 38, -11.5, 25, -13);
         ctx.bezierCurveTo(14, -16, 4, -14, -8, -11);
       }
       ctx.quadraticCurveTo(-24, -8, -38, 1);
-      ctx.quadraticCurveTo(-26, 9.5, -14, 13);
-      // Billowing near pectoral wing sweeping down/back
+      ctx.quadraticCurveTo(-26, 9.5, -14, 11.5 + rootWave * 3);
+      // Graceful billowing near pectoral wing sweeping in same direction as far wing
       ctx.bezierCurveTo(
-        -24, nearSpan * 0.52 - wingLift * 11,
-        -20, nearSpan * 0.85 - tipLag * 14,
-        -12, nearSpan - tipLag * 18
+        -22, nearMidY * 0.92,
+        -20, nearTipY * 0.92,
+        -12, nearTipY
       );
       ctx.bezierCurveTo(
-        4, nearSpan * 0.72 - tipLag * 13,
-        18, nearSpan * 0.34 - wingLift * 9,
-        28, 10
+        4, nearMidY,
+        18, nearSpan * 0.34 + rootWave * 7,
+        28, 9
       );
       if (isManta) {
         ctx.quadraticCurveTo(38, 9, 46, 5);
@@ -337,18 +346,18 @@ export class EagleRay {
       ctx.strokeStyle = 'rgba(218, 232, 242, 0.25)';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.moveTo(-12, nearSpan - tipLag * 18);
-      ctx.quadraticCurveTo(-20, nearSpan * 0.52 - wingLift * 11, -14, 13);
+      ctx.moveTo(-12, nearTipY);
+      ctx.quadraticCurveTo(-22, nearMidY * 0.92, -14, 11.5 + rootWave * 3);
       ctx.stroke();
     } else {
       // Ocellated white ring spots scattered across back & wing
       const rings = [
         { x: 16, y: -6, r: 2.3 }, { x: 4, y: -7.5, r: 2.6 }, { x: -8, y: -5.5, r: 2.5 },
         { x: -20, y: -3, r: 2.0 }, { x: 10, y: 1, r: 2.2 }, { x: -2, y: 2, r: 2.5 },
-        { x: -14, y: 3.5, r: 2.1 }, { x: 14, y: 12 - wingLift * 4, r: 2.1 },
-        { x: 3, y: 16 - wingLift * 5, r: 2.4 }, { x: -8, y: 15 - wingLift * 5, r: 2.2 },
-        { x: 2, y: 25 - tipLag * 9, r: 2.0 }, { x: -8, y: 26 - tipLag * 9, r: 1.8 },
-        { x: -4, y: 33 - tipLag * 13, r: 1.5 },
+        { x: -14, y: 3.5, r: 2.1 }, { x: 14, y: 10 + rootWave * 3.5, r: 2.1 },
+        { x: 3, y: 14 + midWave * 4.5, r: 2.4 }, { x: -8, y: 13 + midWave * 4.5, r: 2.2 },
+        { x: 2, y: 22 + midWave * 8, r: 2.0 }, { x: -8, y: 23 + tipWave * 9, r: 1.8 },
+        { x: -4, y: 29 + tipWave * 12, r: 1.5 },
       ];
       for (const sp of rings) {
         ctx.strokeStyle = 'rgba(224, 236, 242, 0.72)';

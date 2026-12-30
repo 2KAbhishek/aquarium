@@ -92,7 +92,7 @@ export class SeaTurtle {
       }
     } else {
       if (this.pos.y < 120) this.vel.y += 0.02 * dtScale;
-      if (this.pos.y > h - 140) this.vel.y -= 0.03 * dtScale;
+      if (this.pos.y > h - 185) this.vel.y -= 0.03 * dtScale;
     }
 
     const pad = 110 * this.scale;
@@ -124,8 +124,8 @@ export class SeaTurtle {
     if (this.pos.y < 70) {
       this.pos.y = 70;
       this.vel.y = Math.abs(this.vel.y) * 0.5 + 0.1;
-    } else if (this.pos.y > h - 110) {
-      this.pos.y = h - 110;
+    } else if (this.pos.y > h - 165) {
+      this.pos.y = h - 165;
       this.vel.y = -Math.abs(this.vel.y) * 0.5 - 0.1;
     }
 
@@ -144,7 +144,8 @@ export class SeaTurtle {
     this.facing = turning.facing;
 
     const rawPitch = Math.atan2(this.vel.y, Math.abs(this.vel.x) + 0.001);
-    const targetPitch = Math.max(-0.32, Math.min(0.32, rawPitch * 0.6)) + Math.sin(this.strokePhase) * 0.035;
+    const glidePitch = -Math.sin(this.strokePhase - 0.3) * 0.032;
+    const targetPitch = Math.max(-0.3, Math.min(0.3, rawPitch * 0.56)) + glidePitch;
     this.pitch += (targetPitch - this.pitch) * Math.min(1, delta * 5);
 
     if (this.heartTimer > 0) this.heartTimer -= delta;
@@ -167,7 +168,9 @@ export class SeaTurtle {
 
   public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false): void {
     ctx.save();
-    ctx.translate(this.pos.x, this.pos.y);
+    // Gentle buoyancy heave coupled to flipper downstroke
+    const bodyHeave = -Math.cos(this.strokePhase) * 2.6 * this.scale;
+    ctx.translate(this.pos.x, this.pos.y + bodyHeave);
 
     const effectivePitch = this.pitch * (this.targetFacing >= 0 ? 1 : -1);
     ctx.rotate(effectivePitch);
@@ -177,14 +180,16 @@ export class SeaTurtle {
     const easedTurn = 0.26 + 0.74 * Math.pow(absTurn, 0.72);
     ctx.scale(signTurn * easedTurn * this.scale, this.scale);
 
-    // Figure-8 wingbeat: gentle lift & sweep for realistic sea turtle flight
-    const wingY = Math.sin(this.strokePhase);
-    const wingSweep = Math.cos(this.strokePhase);
+    // Synchronized fluid sea-turtle figure-8 wingbeat:
+    // Both flippers arch UP together and sweep DOWN/BACK together with smooth tip flex!
+    const wingLift = Math.sin(this.strokePhase);       // -1 (upstroke top) .. +1 (downstroke bottom)
+    const tipLag = Math.sin(this.strokePhase - 0.65);  // smooth feathering lag at flipper tip
+    const sweepFwd = Math.cos(this.strokePhase) * 5.5; // slight figure-8 forward/back arc
 
-    // 1. Far-side rear flipper (recessed & darkened for depth)
+    // 1. Far-side rear rudder flipper (subtle gentle steering balance)
     ctx.save();
     ctx.translate(-29, 9);
-    ctx.rotate(0.45 + wingY * 0.14);
+    ctx.rotate(0.32 + Math.sin(this.strokePhase - 0.8) * 0.08);
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.bezierCurveTo(-10, -2, -19, 3, -20, 8);
@@ -194,15 +199,23 @@ export class SeaTurtle {
     ctx.fill();
     ctx.restore();
 
-    // 2. Far-side fore flipper (sweeps gracefully above/behind shell shoulder)
+    // 2. Far-side fore flipper (fluid curved wing moving IN SYNC with near flipper)
     ctx.save();
-    ctx.translate(18, 2);
-    ctx.rotate(-0.18 + wingY * 0.38);
-    ctx.scale(1, 0.62 + Math.max(-0.25, wingY * 0.25));
+    ctx.translate(16, 1);
+    const fEndX = -6 + sweepFwd * 0.6 - tipLag * 4.5;
+    const fEndY = -2 + wingLift * 14 + tipLag * 5;
     ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.bezierCurveTo(10, -24, 1, -46, -15, -52);
-    ctx.bezierCurveTo(-14, -34, -8, -14, -6, 2);
+    ctx.moveTo(2, -1);
+    ctx.bezierCurveTo(
+      11, -4 + wingLift * 7,
+      4, fEndY * 0.7 - 3,
+      fEndX, fEndY
+    );
+    ctx.bezierCurveTo(
+      fEndX - 5, fEndY * 0.55 + 2,
+      -5, -2 + wingLift * 4,
+      -6, 2
+    );
     ctx.closePath();
     ctx.fillStyle = '#243321';
     ctx.fill();
@@ -401,10 +414,10 @@ export class SeaTurtle {
     ctx.lineWidth = 1.3;
     ctx.stroke();
 
-    // 7. Near-side rear flipper
+    // 7. Near-side rear rudder flipper (subtle calm balance)
     ctx.save();
     ctx.translate(-25, 11);
-    ctx.rotate(0.28 - wingY * 0.2);
+    ctx.rotate(0.24 - Math.sin(this.strokePhase - 0.8) * 0.09);
     ctx.beginPath();
     ctx.moveTo(0, -1);
     ctx.bezierCurveTo(-12, 2, -22, 9, -20, 14);
@@ -417,42 +430,52 @@ export class SeaTurtle {
     ctx.stroke();
     ctx.restore();
 
-    // 8. Broad near-side fore flipper (powerful sweeping wingbeat)
+    // 8. Broad near-side fore flipper (fluid flexing figure-8 underwater wingbeat!)
+    // Arc stays gracefully between shoulder rim (upstroke) and deep downward sweep (downstroke).
     ctx.save();
-    ctx.translate(18, 6);
-    ctx.rotate(0.18 + wingY * 0.56 + wingSweep * 0.12);
+    ctx.translate(16, 7);
+    const arcLift = wingLift * 0.5 + 0.5; // 0 (upstroke) .. 1 (downstroke)
+    const arcTip = tipLag * 0.5 + 0.5;    // 0 .. 1 with smooth root-to-tip lag
+    const nMidX = 11 + sweepFwd * 0.85 - arcLift * 3.5;
+    const nMidY = 2 + arcLift * 18;
+    const nTipX = 6 + sweepFwd * 1.1 - arcTip * 16;
+    const nTipY = -3 + arcLift * 28 + arcTip * 14;
+
     ctx.beginPath();
-    ctx.moveTo(-4, -3);
-    ctx.bezierCurveTo(10, 8, 18, 28, 3, 46);
-    ctx.bezierCurveTo(-5, 42, -10, 26, -12, 4);
+    ctx.moveTo(-2, -2);
+    ctx.bezierCurveTo(
+      nMidX + 6, nMidY * 0.35 - 1,
+      nMidX + 5, nMidY * 0.85 + 2,
+      nTipX, nTipY
+    );
+    ctx.bezierCurveTo(
+      nTipX - 8, nTipY * 0.72 + 3,
+      nMidX - 15, nMidY * 0.52 + 3,
+      -10, 3
+    );
     ctx.closePath();
 
-    const fGrad = ctx.createLinearGradient(-8, -2, 8, 44);
+    const fGrad = ctx.createLinearGradient(0, -4, nTipX, nTipY);
     fGrad.addColorStop(0, '#4f6441');
-    fGrad.addColorStop(0.6, '#394b30');
+    fGrad.addColorStop(0.58, '#394b30');
     fGrad.addColorStop(1, '#263320');
     ctx.fillStyle = fGrad;
     ctx.fill();
 
-    // Leading-edge overlapping olive scales with pale cream borders
+    // Overlapping olive leading-edge scales that follow the flexing flipper curve
     ctx.save();
     ctx.clip();
     ctx.fillStyle = '#314028';
     ctx.strokeStyle = 'rgba(208, 198, 144, 0.45)';
     ctx.lineWidth = 0.7;
-    const fScales = [
-      { x: 2, y: 8, rx: 4.5, ry: 3.1 },
-      { x: 6, y: 16, rx: 4.4, ry: 3.0 },
-      { x: 8, y: 24, rx: 4.0, ry: 2.8 },
-      { x: 7, y: 32, rx: 3.4, ry: 2.4 },
-      { x: 4, y: 39, rx: 2.8, ry: 2.0 },
-      { x: -3, y: 13, rx: 3.4, ry: 2.4 },
-      { x: -1, y: 22, rx: 3.2, ry: 2.3 },
-      { x: -2, y: 30, rx: 2.6, ry: 2.0 },
-    ];
-    for (const sc of fScales) {
+    for (let i = 1; i <= 5; i++) {
+      const t = i / 6;
+      const sx = (1 - t) * (1 - t) * 4 + 2 * (1 - t) * t * (nMidX + 2) + t * t * nTipX;
+      const sy = (1 - t) * (1 - t) * 1 + 2 * (1 - t) * t * nMidY + t * t * nTipY;
+      const rx = 4.4 - t * 1.7;
+      const ry = 2.9 - t * 1.1;
       ctx.beginPath();
-      ctx.ellipse(sc.x, sc.y, sc.rx, sc.ry, 0.25, 0, Math.PI * 2);
+      ctx.ellipse(sx, sy, rx, ry, (arcLift - 0.5) * 0.45, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
