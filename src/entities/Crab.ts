@@ -11,9 +11,13 @@ import {
 } from './EntityUtils.ts';
 
 /**
- * Hermit Crab with a realistic 3D multi-whorl conical conch shell, dark aperture shadow,
- * far/near articulated banded legs, asymmetric crushing & feeding claws, waving antennae,
- * and banded eyestalks.
+ * Halloween Hermit Crab (Ciliopagurus strigatus) rendered in a lifelike side-3/4 view:
+ * - Helical spiral turban/conch shell composed of overlapping rounded whorls with natural
+ *   sutures, mottled calcified patina, coralline algae flecks, and dark recessed aperture.
+ * - Vivid vermilion-orange & ivory zebra-banded curved walking legs planted on the sand.
+ * - Articulated asymmetric crushing & feeding claws with a hinged movable upper dactylus.
+ * - Banded eyestalks with tiny black corneal pupils, feathered maxillipeds, swept antennae,
+ *   and flicking sensory antennules.
  */
 export class HermitCrab {
   public id: string;
@@ -37,6 +41,8 @@ export class HermitCrab {
   public isWalking: boolean = false;
   public heartTimer: number = 0;
 
+  private readonly shellHue: number;
+
   constructor(
     species: FishSpeciesDefinition,
     x: number,
@@ -47,6 +53,7 @@ export class HermitCrab {
     this.species = species;
     this.name = nameRegistry.claim(options?.name, species.name);
     this.scale = options?.scale || 0.95 + Math.random() * 0.2;
+    this.shellHue = Math.random();
 
     this.pos = new Vector2D(x, y);
     this.targetFacing = Math.random() > 0.5 ? 1 : -1;
@@ -64,7 +71,7 @@ export class HermitCrab {
     const dt = Math.min(0.05, delta);
     const sandTop = (getSandY ? getSandY(this.pos.x) : h - 62) + 2;
     this.pos.y = sandTop;
-    this.antennaPhase += dt * 3.0;
+    this.antennaPhase += dt * 3.1;
 
     const groundSeek = seekAndEatGroundFood(
       this.pos,
@@ -107,11 +114,11 @@ export class HermitCrab {
     }
 
     if (this.isWalking) {
-      this.pos.x += this.vel.x * dt * 52;
-      this.legPhase += dt * 10.0;
-      this.clawPinch = Math.sin(this.legPhase * 0.5) * 0.22;
+      this.pos.x += this.vel.x * dt * 48;
+      this.legPhase += dt * 8.6;
+      this.clawPinch = 0.08 + Math.abs(Math.sin(this.legPhase * 0.48)) * 0.22;
     } else {
-      this.clawPinch *= 0.92;
+      this.clawPinch += (0.04 + Math.max(0, Math.sin(this.antennaPhase * 0.7)) * 0.08 - this.clawPinch) * 0.1;
     }
 
     this.facing = this.targetFacing;
@@ -119,7 +126,7 @@ export class HermitCrab {
   }
 
   public isPointInside(x: number, y: number, tolerance: number = 0): boolean {
-    return isPointInRadius(x, y, this.pos.x, this.pos.y, 30 * this.scale, tolerance);
+    return isPointInRadius(x, y, this.pos.x, this.pos.y - 4, 31 * this.scale, tolerance);
   }
 
   public eatFood(): void {
@@ -130,252 +137,459 @@ export class HermitCrab {
   }
 
   public drawShadow(ctx: CanvasRenderingContext2D, _tankHeight: number): void {
-    drawGroundShadow(ctx, this.pos.x, this.pos.y, 29 * this.scale, 7.5 * this.scale, 9);
+    drawGroundShadow(ctx, this.pos.x - 3 * this.facing, this.pos.y + 1, 31 * this.scale, 8 * this.scale, 9);
   }
 
-  private drawLeg(
+  /**
+   * Draws a segmented zebra-banded hermit crab walking leg (merus -> arched carpus ->
+   * tapering propodus -> sharp curved dark dactylus tip) gripping the sand.
+   */
+  private drawBandedLeg(
+    ctx: CanvasRenderingContext2D,
+    baseX: number,
+    baseY: number,
+    kneeX: number,
+    kneeY: number,
+    ankleX: number,
+    ankleY: number,
+    tipX: number,
+    tipY: number,
+    thickness: number,
+    dark: boolean
+  ): void {
+    const primary = dark ? '#6e2316' : '#cf4322';
+    const shade = dark ? '#45150e' : '#962916';
+    const stripe = dark ? '#b8a996' : '#f2e8d7';
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Draw dark outline silhouette for crisp joint readability
+    ctx.strokeStyle = dark ? 'rgba(28, 12, 8, 0.55)' : 'rgba(54, 18, 10, 0.5)';
+    ctx.lineWidth = thickness + 1.4;
+    ctx.beginPath();
+    ctx.moveTo(baseX, baseY);
+    ctx.quadraticCurveTo(kneeX, kneeY - 1.5, ankleX, ankleY);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+
+    // Base crimson-orange chitin segment (merus -> carpus -> propodus)
+    const segGrad = ctx.createLinearGradient(baseX, kneeY, tipX, tipY);
+    segGrad.addColorStop(0, shade);
+    segGrad.addColorStop(0.5, primary);
+    segGrad.addColorStop(1, shade);
+    ctx.strokeStyle = segGrad;
+    ctx.lineWidth = thickness;
+    ctx.beginPath();
+    ctx.moveTo(baseX, baseY);
+    ctx.quadraticCurveTo(kneeX, kneeY - 1.5, ankleX, ankleY);
+    ctx.stroke();
+
+    // Characteristic ivory-white horizontal zebra bands of Ciliopagurus strigatus
+    const drawBandOnQuad = (t0: number, t1: number, w: number) => {
+      const px = (t: number) =>
+        (1 - t) * (1 - t) * baseX + 2 * (1 - t) * t * kneeX + t * t * ankleX;
+      const py = (t: number) =>
+        (1 - t) * (1 - t) * baseY + 2 * (1 - t) * t * (kneeY - 1.5) + t * t * ankleY;
+      ctx.strokeStyle = stripe;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(px(t0), py(t0));
+      ctx.lineTo(px(t1), py(t1));
+      ctx.stroke();
+    };
+
+    drawBandOnQuad(0.18, 0.30, thickness * 0.94);
+    drawBandOnQuad(0.46, 0.58, thickness * 0.90);
+    drawBandOnQuad(0.75, 0.87, thickness * 0.82);
+
+    // Subtle upper sheen on knee crest
+    ctx.strokeStyle = dark ? 'rgba(255, 224, 200, 0.16)' : 'rgba(255, 236, 212, 0.42)';
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.moveTo(baseX + 1, baseY - thickness * 0.25);
+    ctx.quadraticCurveTo(kneeX, kneeY - thickness * 0.58, ankleX - 0.5, ankleY - thickness * 0.2);
+    ctx.stroke();
+
+    // Lower tapering propodus & curved dark chitin claw tip (dactylus)
+    ctx.strokeStyle = primary;
+    ctx.lineWidth = thickness * 0.68;
+    ctx.beginPath();
+    ctx.moveTo(ankleX, ankleY);
+    ctx.lineTo((ankleX + tipX) * 0.52, (ankleY + tipY) * 0.52);
+    ctx.stroke();
+
+    ctx.strokeStyle = stripe;
+    ctx.lineWidth = thickness * 0.58;
+    ctx.beginPath();
+    ctx.moveTo(ankleX + (tipX - ankleX) * 0.28, ankleY + (tipY - ankleY) * 0.28);
+    ctx.lineTo(ankleX + (tipX - ankleX) * 0.54, ankleY + (tipY - ankleY) * 0.54);
+    ctx.stroke();
+
+    // Sharp curved obsidian dactylus claw tip gripping the sand
+    ctx.strokeStyle = '#241510';
+    ctx.lineWidth = Math.max(1.2, thickness * 0.44);
+    ctx.beginPath();
+    ctx.moveTo(ankleX + (tipX - ankleX) * 0.55, ankleY + (tipY - ankleY) * 0.55);
+    ctx.quadraticCurveTo(
+      tipX - 0.6,
+      (ankleY + tipY) * 0.5 + 1.8,
+      tipX,
+      tipY
+    );
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  /**
+   * Renders an authentic coiled helical gastropod shell built from overlapping bulbous whorls
+   * tapering to a real pointed spire apex, complete with sutural creases, weathered calcified
+   * ridges, and subtle coralline algae spots.
+   */
+  private drawSpiralShell(ctx: CanvasRenderingContext2D): void {
+    const warmShift = this.shellHue > 0.5;
+    const baseDark = warmShift ? '#4f3a2c' : '#4a433d';
+    const baseMid = warmShift ? '#a98c72' : '#9c9286';
+    const baseLight = warmShift ? '#dfd0b8' : '#dbd5c9';
+    const stripeColor = warmShift ? 'rgba(98, 56, 36, 0.52)' : 'rgba(66, 62, 58, 0.48)';
+    const algaeColor = warmShift ? 'rgba(156, 86, 108, 0.26)' : 'rgba(104, 128, 86, 0.24)';
+
+    ctx.save();
+    // Tilt naturally up & backward over the hermit crab's thorax
+    ctx.translate(-5.5, -9.5);
+    ctx.rotate(-0.42);
+
+    // Draw overlapping helical whorls from tiny apex spire -> broad body whorl
+    const whorls = [
+      { cx: -21.5, cy: 0.4, rx: 3.4, ry: 2.8, rot: -0.1 },
+      { cx: -17.5, cy: 0.1, rx: 5.2, ry: 4.5, rot: -0.05 },
+      { cx: -12.6, cy: -0.1, rx: 7.4, ry: 6.7, rot: 0.03 },
+      { cx: -6.8, cy: -0.2, rx: 9.8, ry: 9.0, rot: 0.08 },
+      { cx: 1.2, cy: 0.2, rx: 12.6, ry: 11.2, rot: 0.12 }
+    ];
+
+    for (let i = 0; i < whorls.length; i++) {
+      const wh = whorls[i];
+      ctx.save();
+      ctx.translate(wh.cx, wh.cy);
+      ctx.rotate(wh.rot);
+
+      // Sculpted rounded shell whorl dome
+      const wGrad = ctx.createRadialGradient(-wh.rx * 0.25, -wh.ry * 0.35, 0.8, 0, 0, wh.rx * 1.25);
+      wGrad.addColorStop(0, baseLight);
+      wGrad.addColorStop(0.45, baseMid);
+      wGrad.addColorStop(0.88, baseDark);
+      wGrad.addColorStop(1, '#2b1f18');
+
+      ctx.beginPath();
+      ctx.ellipse(0, 0, wh.rx, wh.ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = wGrad;
+      ctx.fill();
+
+      // Clipped natural spiral growth bands & subtle nodules along whorl curve
+      ctx.save();
+      ctx.clip();
+
+      ctx.strokeStyle = stripeColor;
+      ctx.lineWidth = Math.max(0.9, 1.5 + i * 0.32);
+      for (const band of [-0.46, 0.04, 0.52]) {
+        ctx.beginPath();
+        ctx.moveTo(-wh.rx * 1.1, wh.ry * (band - 0.16));
+        ctx.quadraticCurveTo(0, wh.ry * (band + 0.14), wh.rx * 1.1, wh.ry * (band - 0.08));
+        ctx.stroke();
+      }
+
+      // Checkered natural shell mottling & coralline algae patches
+      ctx.fillStyle = 'rgba(255, 246, 232, 0.24)';
+      ctx.beginPath();
+      ctx.ellipse(-wh.rx * 0.18, -wh.ry * 0.42, wh.rx * 0.58, wh.ry * 0.26, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (i >= 2) {
+        ctx.fillStyle = algaeColor;
+        ctx.beginPath();
+        ctx.ellipse(-wh.rx * 0.32, wh.ry * 0.28, wh.rx * 0.38, wh.ry * 0.24, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Subtle dark suture shadow where previous whorl nests into this one
+      if (i > 0) {
+        ctx.strokeStyle = 'rgba(32, 21, 14, 0.52)';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.ellipse(-wh.rx * 0.72, 0, wh.rx * 0.46, wh.ry * 0.92, 0, -Math.PI * 0.45, Math.PI * 0.45);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Delicate weathered contour rim
+      ctx.strokeStyle = 'rgba(38, 26, 18, 0.56)';
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // Small pointed apex tip completing the conical spire
+    ctx.beginPath();
+    ctx.moveTo(-23.2, -1.6);
+    ctx.lineTo(-27.2, 0.8);
+    ctx.lineTo(-22.8, 2.8);
+    ctx.closePath();
+    ctx.fillStyle = '#5c4636';
+    ctx.fill();
+
+    // Thickened glossy rolled outer shell lip + dark recessed inner aperture cavity
+    ctx.beginPath();
+    ctx.ellipse(9.6, 2.0, 5.4, 8.6, 0.22, 0, Math.PI * 2);
+    ctx.fillStyle = '#1d130e';
+    ctx.fill();
+
+    const lipGrad = ctx.createLinearGradient(5, -6, 15, 10);
+    lipGrad.addColorStop(0, baseLight);
+    lipGrad.addColorStop(0.55, '#c4ab8e');
+    lipGrad.addColorStop(1, '#785a42');
+    ctx.strokeStyle = lipGrad;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(9.2, 2.0, 6.2, -Math.PI * 0.72, Math.PI * 0.78);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  /**
+   * Draws the armored crimson-and-ivory crushing claw (cheliped) with a carpus elbow joint,
+   * sculpted palm/propodus, and a separately hinged upper movable finger (dactylus).
+   */
+  private drawClaw(
     ctx: CanvasRenderingContext2D,
     x: number,
     y: number,
-    wave: number,
-    dark: boolean,
-    spread: number
+    scale: number,
+    angle: number,
+    openAmt: number,
+    dark: boolean
   ): void {
-    const kneeX = x + 5.5 + spread;
-    const kneeY = y - 1.5 + wave * 0.28;
-    const footX = kneeX + 5.2 + spread * 0.4;
-    const footY = y + 9.5 + Math.max(-2.2, wave * 0.45);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
 
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    // Base russet segment
-    ctx.strokeStyle = dark ? '#5b281c' : '#a8442a';
-    ctx.lineWidth = dark ? 2.5 : 3.0;
+    const bodyCol = dark ? '#7e2a1a' : '#d64522';
+    const bodyDeep = dark ? '#4d170e' : '#8f2514';
+    const bandCol = dark ? '#cbbba5' : '#f4ebdb';
+
+    // Rounded carpus elbow attaching back into the shell aperture
+    ctx.fillStyle = bodyDeep;
     ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(kneeX, kneeY);
-    ctx.lineTo(footX, footY);
+    ctx.ellipse(-2.5, 0.8, 4.6, 3.3, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = bandCol;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-1.2, -2.0);
+    ctx.lineTo(-0.4, 3.4);
     ctx.stroke();
 
-    // Pale cream joint bands
-    ctx.strokeStyle = dark ? '#9a8b78' : '#e5d4bc';
-    ctx.lineWidth = dark ? 1.4 : 1.8;
+    // Sculpted palm (propodus) with iconic zebra banding + fixed lower finger
+    const palmGrad = ctx.createRadialGradient(4.5, -1.8, 1.0, 5.5, 0.5, 10.5);
+    palmGrad.addColorStop(0, dark ? '#a13824' : '#eb6a38');
+    palmGrad.addColorStop(0.65, bodyCol);
+    palmGrad.addColorStop(1, bodyDeep);
+
+    ctx.fillStyle = palmGrad;
     ctx.beginPath();
-    ctx.moveTo((x + kneeX) * 0.5, (y + kneeY) * 0.5);
-    ctx.lineTo(kneeX - 0.8, kneeY);
-    ctx.moveTo((kneeX + footX) * 0.5, (kneeY + footY) * 0.5);
-    ctx.lineTo((kneeX + footX) * 0.5 + 1.2, (kneeY + footY) * 0.5 + 1.6);
+    ctx.moveTo(-1, -1.8);
+    ctx.bezierCurveTo(3.5, -6.2, 10.2, -5.0, 12.6, -1.2);
+    ctx.quadraticCurveTo(16.2, 0.6, 17.5, 1.8); // fixed lower finger tip
+    ctx.quadraticCurveTo(13.2, 4.8, 7.6, 4.8);
+    ctx.bezierCurveTo(3.2, 4.8, -0.2, 3.0, -1, -1.8);
+    ctx.closePath();
+    ctx.fill();
+
+    // Zebra ivory rings across the palm
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = bandCol;
+    ctx.lineWidth = 2.0;
+    for (const bx of [2.5, 6.8, 10.8]) {
+      ctx.beginPath();
+      ctx.moveTo(bx - 0.8, -6.2);
+      ctx.quadraticCurveTo(bx + 1.4, 0, bx - 0.6, 6.0);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.strokeStyle = dark ? 'rgba(32, 12, 8, 0.55)' : 'rgba(56, 18, 10, 0.5)';
+    ctx.lineWidth = 0.85;
     ctx.stroke();
 
-    // Dark chitin claw tip
-    ctx.strokeStyle = '#332018';
+    // Pale ivory tooth edge on fixed lower finger
+    ctx.fillStyle = bandCol;
+    ctx.beginPath();
+    ctx.ellipse(14.0, 1.2, 3.0, 1.15, 0.14, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hinged movable upper finger (dactylus) that actually pinches open/closed!
+    ctx.save();
+    ctx.translate(10.6, -1.4);
+    ctx.rotate(-0.12 - openAmt);
+    ctx.fillStyle = bodyCol;
+    ctx.beginPath();
+    ctx.moveTo(-0.5, 0.6);
+    ctx.bezierCurveTo(1.8, -2.8, 5.2, -2.2, 7.6, 0.4);
+    ctx.quadraticCurveTo(4.6, 2.0, -0.5, 1.2);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = bandCol;
     ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.moveTo(footX - 0.8, footY - 1.4);
-    ctx.lineTo(footX + 0.5, footY + 0.8);
+    ctx.moveTo(2.4, -1.8);
+    ctx.lineTo(2.6, 1.6);
     ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(42, 16, 10, 0.55)';
+    ctx.lineWidth = 0.75;
+    ctx.stroke();
+    ctx.restore();
+
+    // Subtle specular tubercles on the armored palm
+    ctx.fillStyle = dark ? 'rgba(255, 224, 200, 0.16)' : 'rgba(255, 240, 220, 0.42)';
+    ctx.beginPath();
+    ctx.arc(4.4, -2.6, 0.9, 0, Math.PI * 2);
+    ctx.arc(8.4, -2.1, 0.85, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
   }
 
   public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false): void {
+    const bodyBob = this.isWalking ? Math.abs(Math.sin(this.legPhase)) * -1.4 : 0;
+
     ctx.save();
-    ctx.translate(this.pos.x, this.pos.y);
+    ctx.translate(this.pos.x, this.pos.y + bodyBob);
     ctx.scale(this.facing * this.scale, this.scale);
 
-    // 1. Far-side walking legs (recessed & darkened for depth)
-    for (let l = 0; l < 2; l++) {
-      const wave = Math.sin(this.legPhase + l * 1.9 + Math.PI) * 3.0;
-      this.drawLeg(ctx, 4 - l * 5.2, 0.5, wave, true, 1.5 - l * 1.5);
-    }
+    const w1 = this.isWalking ? Math.sin(this.legPhase) : 0;
+    const w2 = this.isWalking ? Math.sin(this.legPhase + 2.2) : 0;
+    const w3 = this.isWalking ? Math.sin(this.legPhase + Math.PI) : 0;
+    const w4 = this.isWalking ? Math.sin(this.legPhase + Math.PI + 2.0) : 0;
 
-    // 2. Sculpted 3D multi-whorl conical conch/turban shell
-    ctx.save();
-    ctx.translate(-7, -8.5);
-    ctx.rotate(-0.32);
+    // 1. Far-side walking legs (arching up & planting cleanly down on sand y = 8.5..9.5)
+    this.drawBandedLeg(ctx, 1.5, -1.5, 9.5, -7.2 + w3 * 1.4, 15.8, 1.0 + w3 * 0.9, 19.2 + w3 * 2.1, 8.8 - Math.max(0, w3) * 1.8, 3.0, true);
+    this.drawBandedLeg(ctx, -2.8, -0.8, 3.2, -5.8 + w4 * 1.3, 8.2, 2.2 + w4 * 0.9, 11.2 + w4 * 1.9, 9.0 - Math.max(0, w4) * 1.6, 2.7, true);
 
-    const traceShell = () => {
-      ctx.beginPath();
-      ctx.moveTo(10.5, -8.5);
-      ctx.bezierCurveTo(4, -15, -6, -13.5, -12, -8.5);
-      ctx.quadraticCurveTo(-18, -5.5, -24, 0.5);
-      ctx.quadraticCurveTo(-20, 6.5, -11, 8.2);
-      ctx.bezierCurveTo(-2, 11.2, 8.5, 9.8, 11.5, 1.5);
-      ctx.quadraticCurveTo(13, -3.5, 10.5, -8.5);
-      ctx.closePath();
-    };
+    // 2. Far-side smaller right feeding claw tucked slightly forward
+    this.drawClaw(ctx, 8.2, -1.2, 0.66, -0.34 - this.clawPinch * 0.5, this.clawPinch * 0.7, true);
 
-    traceShell();
-    const shellGrad = ctx.createLinearGradient(-20, -11, 10, 10);
-    shellGrad.addColorStop(0, '#5a4332');
-    shellGrad.addColorStop(0.28, '#9a7e64');
-    shellGrad.addColorStop(0.58, '#d4c3aa');
-    shellGrad.addColorStop(0.82, '#aa8f73');
-    shellGrad.addColorStop(1, '#4c382a');
-    ctx.fillStyle = shellGrad;
-    ctx.fill();
+    // 3. Sculpted helical spiral marine snail shell nested naturally over torso
+    this.drawSpiralShell(ctx);
 
-    ctx.save();
-    traceShell();
-    ctx.clip();
-    // Stepped spiral whorl bands & subtle coral-brown striping
-    const whorls = [
-      { x: 4.5, ry: 11.5, w: 3.4 },
-      { x: -3.5, ry: 10.0, w: 2.8 },
-      { x: -11, ry: 7.8, w: 2.3 },
-      { x: -17.5, ry: 5.0, w: 1.8 },
-    ];
-    for (const wh of whorls) {
-      ctx.strokeStyle = 'rgba(62, 42, 28, 0.52)';
-      ctx.lineWidth = wh.w;
-      ctx.beginPath();
-      ctx.moveTo(wh.x + 2, -wh.ry);
-      ctx.quadraticCurveTo(wh.x - 4.5, 0, wh.x + 2.5, wh.ry);
-      ctx.stroke();
-
-      ctx.strokeStyle = 'rgba(242, 232, 214, 0.42)';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.moveTo(wh.x + 4.2, -wh.ry + 1);
-      ctx.quadraticCurveTo(wh.x - 2, -1, wh.x + 4.5, wh.ry - 1);
-      ctx.stroke();
-    }
-    // Weathered shell sheen
-    ctx.fillStyle = 'rgba(255, 248, 235, 0.22)';
+    // 4. Armored cephalothorax shield nestled inside the dark shell aperture
+    const shieldGrad = ctx.createRadialGradient(5.2, -3.2, 1.0, 4.5, -0.6, 9.2);
+    shieldGrad.addColorStop(0, '#e36434');
+    shieldGrad.addColorStop(0.55, '#b83c20');
+    shieldGrad.addColorStop(1, '#5e1c10');
+    ctx.fillStyle = shieldGrad;
     ctx.beginPath();
-    ctx.ellipse(-2, -6, 12, 3.2, -0.18, 0, Math.PI * 2);
+    ctx.moveTo(-2.5, -6.5);
+    ctx.bezierCurveTo(3.5, -8.2, 9.5, -5.4, 10.6, -0.2);
+    ctx.bezierCurveTo(10.2, 3.6, 5.2, 4.8, 0.2, 3.8);
+    ctx.bezierCurveTo(-2.2, 2.2, -3.2, -3.0, -2.5, -6.5);
+    ctx.closePath();
     ctx.fill();
-    ctx.restore();
-
-    traceShell();
-    ctx.strokeStyle = 'rgba(42, 30, 22, 0.58)';
-    ctx.lineWidth = 1.0;
-    ctx.stroke();
-
-    // Dark recessed shell aperture rim where crab emerges
-    ctx.beginPath();
-    ctx.ellipse(9.5, 0.2, 4.2, 7.6, 0.14, 0, Math.PI * 2);
-    ctx.fillStyle = '#241812';
-    ctx.fill();
-    ctx.strokeStyle = '#c8b498';
-    ctx.lineWidth = 1.25;
-    ctx.stroke();
-    ctx.restore();
-
-    // 3. Textured rust-coral cephalothorax emerging from shell
-    ctx.beginPath();
-    ctx.ellipse(5.5, 0.5, 8.2, 5.8, 0.1, 0, Math.PI * 2);
-    const bodyGrad = ctx.createRadialGradient(7, -2, 1, 5.5, 0.5, 9);
-    bodyGrad.addColorStop(0, '#d0663d');
-    bodyGrad.addColorStop(0.65, '#a44326');
-    bodyGrad.addColorStop(1, '#682817');
-    ctx.fillStyle = bodyGrad;
-    ctx.fill();
-
-    // 4. Delicate waving twin antennae
-    ctx.strokeStyle = '#d98a5b';
+    ctx.strokeStyle = 'rgba(42, 16, 10, 0.55)';
     ctx.lineWidth = 0.85;
-    for (const s of [-1, 1]) {
-      const aWave = Math.sin(this.antennaPhase + s) * 3.5;
-      ctx.beginPath();
-      ctx.moveTo(11, -2.5);
-      ctx.quadraticCurveTo(19, -8 + aWave, 28, -11 + aWave * 1.2 + s * 3);
-      ctx.stroke();
-    }
+    ctx.stroke();
 
-    // 5. Banded eyestalks with glossy bead eyes
+    // Subtle ivory collar trim across shield brow
+    ctx.strokeStyle = 'rgba(244, 232, 212, 0.55)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(2.2, -5.6);
+    ctx.quadraticCurveTo(6.2, -5.2, 8.8, -2.2);
+    ctx.stroke();
+
+    // 5. Delicate feathered mouthparts (maxillipeds) gently waving at aperture base
+    ctx.strokeStyle = '#e09a72';
+    ctx.lineWidth = 0.9;
     ctx.lineCap = 'round';
+    const mpWave = Math.sin(this.antennaPhase * 2.4) * 1.4;
+    ctx.beginPath();
+    ctx.moveTo(9.8, 0.4);
+    ctx.lineTo(13.2, 1.8 + mpWave * 0.4);
+    ctx.moveTo(9.5, 1.8);
+    ctx.lineTo(12.6, 3.4 - mpWave * 0.35);
+    ctx.stroke();
+
+    // 6. Long graceful swept twin antennae (two-segment curve) + short bent antennules
+    const a1 = Math.sin(this.antennaPhase) * 3.8;
+    const a2 = Math.sin(this.antennaPhase + 1.2) * 3.2;
+    ctx.strokeStyle = 'rgba(222, 128, 86, 0.86)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(9.2, -2.8);
+    ctx.bezierCurveTo(15.5, -9.5 + a1 * 0.5, 23.0, -13.5 + a1 * 0.8, 30.5, -14.2 + a1 * 1.1);
+    ctx.moveTo(8.6, -3.6);
+    ctx.bezierCurveTo(14.5, -11.5 + a2 * 0.5, 21.0, -16.8 + a2 * 0.8, 28.0, -18.5 + a2 * 1.1);
+    ctx.stroke();
+
+    // Short bent crimson-tipped antennules (sensory flickers)
+    const flick = Math.sin(this.antennaPhase * 3.2) * 1.5;
+    ctx.strokeStyle = '#d95534';
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.moveTo(10.0, -1.6);
+    ctx.lineTo(14.2, -3.6 + flick * 0.4);
+    ctx.lineTo(16.6, -2.2 + flick);
+    ctx.stroke();
+
+    // 7. Slender crimson-and-ivory banded eyestalks with tiny black corneal pupils
     for (const [bx, by, tx, ty] of [
-      [9.5, -2.5, 14.5, -9.8],
-      [6.5, -3.2, 9.5, -10.5],
+      [8.6, -4.4, 13.4, -10.8],
+      [5.8, -5.2, 9.2, -11.6]
     ]) {
-      ctx.strokeStyle = '#d1653c';
-      ctx.lineWidth = 1.7;
+      ctx.strokeStyle = '#d44926';
+      ctx.lineWidth = 1.65;
       ctx.beginPath();
       ctx.moveTo(bx, by);
       ctx.lineTo(tx, ty);
       ctx.stroke();
 
-      ctx.strokeStyle = '#f0e2ce';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = '#f2e6d4';
+      ctx.lineWidth = 1.45;
       ctx.beginPath();
-      ctx.moveTo((bx + tx) * 0.5, (by + ty) * 0.5);
-      ctx.lineTo(bx + (tx - bx) * 0.68, by + (ty - by) * 0.68);
+      ctx.moveTo(bx + (tx - bx) * 0.38, by + (ty - by) * 0.38);
+      ctx.lineTo(bx + (tx - bx) * 0.64, by + (ty - by) * 0.64);
       ctx.stroke();
 
+      // Dark glossy corneal cap
       ctx.fillStyle = '#0c0d10';
       ctx.beginPath();
-      ctx.arc(tx, ty, 1.9, 0, Math.PI * 2);
+      ctx.ellipse(tx, ty, 2.0, 1.7, -0.3, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
       ctx.beginPath();
-      ctx.arc(tx - 0.6, ty - 0.6, 0.6, 0, Math.PI * 2);
+      ctx.arc(tx - 0.55, ty - 0.55, 0.55, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // 6. Smaller right feeding claw (tucked slightly forward/up)
-    ctx.save();
-    ctx.translate(10.5, -0.5);
-    ctx.rotate(-0.35 - this.clawPinch * 0.6);
-    ctx.fillStyle = '#b4482a';
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(4.5, -4, 9.2, -1.6);
-    ctx.quadraticCurveTo(4.5, 1.8, 0, 1.2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#efe3d0';
-    ctx.beginPath();
-    ctx.ellipse(7.2, -1.0, 2.0, 0.9, -0.15, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    // 8. Near-side vivid zebra-banded walking legs planted firmly on the sand
+    this.drawBandedLeg(ctx, 2.8, 0.8, 12.2, -5.8 + w1 * 1.5, 19.6, 2.0 + w1 * 1.0, 22.8 + w1 * 2.4, 9.4 - Math.max(0, w1) * 2.0, 3.6, false);
+    this.drawBandedLeg(ctx, -2.0, 1.4, 4.6, -4.2 + w2 * 1.4, 9.8, 3.4 + w2 * 0.9, 12.6 + w2 * 2.1, 9.6 - Math.max(0, w2) * 1.8, 3.2, false);
 
-    // 7. Near-side articulated walking legs
-    for (let l = 0; l < 2; l++) {
-      const wave = Math.sin(this.legPhase + l * 1.65) * 3.2;
-      this.drawLeg(ctx, 5.8 - l * 5.2, 1.5, wave, false, 2.0 - l * 1.8);
-    }
-
-    // 8. Oversized crushing left claw with hinged upper finger & ivory tip
-    ctx.save();
-    ctx.translate(9.5, 3.0);
-    ctx.rotate(this.clawPinch);
-    const clawGrad = ctx.createRadialGradient(5, -2, 1, 7, 0, 11);
-    clawGrad.addColorStop(0, '#dc6d42');
-    clawGrad.addColorStop(0.65, '#a83c24');
-    clawGrad.addColorStop(1, '#682214');
-    ctx.fillStyle = clawGrad;
-    ctx.beginPath();
-    ctx.moveTo(0, -1);
-    ctx.bezierCurveTo(4, -7.2, 11.5, -5.8, 15.2, -1.2);
-    ctx.bezierCurveTo(11.8, 4.5, 4.2, 5.2, 0, 2.2);
-    ctx.closePath();
-    ctx.fill();
-
-    // Ivory lower fixed finger & hinged upper dactyl
-    ctx.fillStyle = '#ebe0cc';
-    ctx.beginPath();
-    ctx.ellipse(11.8, -0.2, 3.5, 1.4, 0.06, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(58, 28, 18, 0.6)';
-    ctx.lineWidth = 0.85;
-    ctx.beginPath();
-    ctx.moveTo(8.5, -0.6);
-    ctx.lineTo(15.0, -0.8);
-    ctx.stroke();
-
-    // Subtle bumpy tubercle highlights on claw carapace
-    ctx.fillStyle = 'rgba(255, 224, 198, 0.35)';
-    ctx.beginPath();
-    ctx.arc(4.8, -2.5, 1.0, 0, Math.PI * 2);
-    ctx.arc(7.2, -1.6, 0.9, 0, Math.PI * 2);
-    ctx.arc(5.5, 0.8, 0.85, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    // 9. Prominent armored left crushing claw with articulated hinged upper finger
+    this.drawClaw(ctx, 6.2, 2.8, 0.92, 0.14 + Math.sin(this.legPhase * 0.35) * 0.06, this.clawPinch, false);
 
     if (isSelected) {
-      drawSelectionReticle(ctx, 0, -2, 32);
+      drawSelectionReticle(ctx, -1, -4, 34);
     }
     if (this.heartTimer > 0) {
-      drawFloatingHeart(ctx, 0, -28, this.heartTimer, this.scale);
+      drawFloatingHeart(ctx, 0, -32, this.heartTimer, this.scale);
     }
 
     ctx.restore();
