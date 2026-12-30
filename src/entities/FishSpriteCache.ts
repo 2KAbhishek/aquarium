@@ -240,42 +240,127 @@ function drawDorsalAndAnal(
   }
 
   if (sp.id === 'lionfish') {
-    // Dramatic zebra-banded venomous dorsal spines with scalloped webbing
-    const spineCount = 9;
+    // Authentic Red Lionfish (Pterois volitans): tall curved zebra-banded venomous plumes
+    // with translucent scalloped lower webbing and clear dark-spotted rear soft dorsal/anal fins.
+    const spineCount = 11;
+    const roots: { bx: number; by: number; mx: number; my: number; tx: number; ty: number }[] = [];
     for (let s = 0; s < spineCount; s++) {
       const t = s / (spineCount - 1);
-      const bx = halfL * (0.42 - t * 1.05);
-      const by = -halfH * (0.78 - Math.abs(t - 0.35) * 0.35);
-      const len = L * (0.28 + (s % 2 === 0 ? 0.09 : 0.01) - t * 0.08);
-      const tx = bx - L * (0.06 + t * 0.08);
+      const bx = halfL * (0.48 - t * 1.02);
+      const by = -halfH * (0.82 - Math.abs(t - 0.3) * 0.28);
+      const arch = Math.sin(t * Math.PI * 0.9 + 0.25);
+      const len = L * (0.30 + arch * 0.26 + (s % 2 === 0 ? 0.04 : -0.02));
+      const sweep = L * (0.04 + t * 0.24);
+      const mx = bx - sweep * 0.42;
+      const my = by - len * 0.56;
+      const tx = bx - sweep;
       const ty = by - len;
-      ctx.strokeStyle = sp.primaryColor;
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.moveTo(bx, by);
-      ctx.lineTo(tx, ty);
-      ctx.stroke();
-      ctx.strokeStyle = '#efe5d4';
-      ctx.lineWidth = 1.0;
-      ctx.setLineDash([2.8, 2.8]);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      roots.push({ bx, by, mx, my, tx, ty });
     }
-    // Delicate translucent rear dorsal & anal fins
-    ctx.fillStyle = 'rgba(222, 208, 192, 0.42)';
-    ctx.beginPath();
-    ctx.moveTo(-halfL * 0.52, -halfH * 0.58);
-    ctx.quadraticCurveTo(-halfL * 0.82, -halfH * 1.05, -halfL * 0.96, -pedH * 0.8);
-    ctx.lineTo(-halfL * 0.78, -pedH * 0.5);
-    ctx.closePath();
-    ctx.fill();
 
+    // Translucent scalloped webbing connecting the lower ~42% of dorsal plumes
+    ctx.fillStyle = 'rgba(218, 198, 182, 0.34)';
+    ctx.strokeStyle = 'rgba(116, 48, 38, 0.38)';
+    ctx.lineWidth = 0.75;
     ctx.beginPath();
-    ctx.moveTo(-halfL * 0.35, halfH * 0.58);
-    ctx.quadraticCurveTo(-halfL * 0.68, halfH * 1.12, -halfL * 0.94, pedH * 0.85);
-    ctx.lineTo(-halfL * 0.78, pedH * 0.4);
+    ctx.moveTo(roots[0].bx, roots[0].by);
+    for (let s = 0; s < roots.length; s++) {
+      const r = roots[s];
+      const wx = r.bx + (r.mx - r.bx) * 0.78;
+      const wy = r.by + (r.my - r.by) * 0.78;
+      if (s === 0) {
+        ctx.lineTo(wx, wy);
+      } else {
+        const p = roots[s - 1];
+        const pwx = p.bx + (p.mx - p.bx) * 0.78;
+        const pwy = p.by + (p.my - p.by) * 0.78;
+        ctx.quadraticCurveTo((pwx + wx) * 0.5, Math.max(pwy, wy) + L * 0.06, wx, wy);
+      }
+    }
+    const last = roots[roots.length - 1];
+    ctx.lineTo(last.bx, last.by);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
+
+    // Draw each plume ray wrapped in seamless alternating chestnut-maroon & ivory zebra bands
+    ctx.lineCap = 'butt';
+    for (let s = 0; s < roots.length; s++) {
+      const r = roots[s];
+      const steps = 6;
+      for (let i = 0; i < steps; i++) {
+        const t0 = i / steps;
+        const t1 = Math.min(1, (i + 1) / steps + 0.015); // tiny overlap eliminates hairline seams
+        const qx = (t: number) => (1 - t) * (1 - t) * r.bx + 2 * (1 - t) * t * r.mx + t * t * r.tx;
+        const qy = (t: number) => (1 - t) * (1 - t) * r.by + 2 * (1 - t) * t * r.my + t * t * r.ty;
+        const w = (1 - t0 * 0.68) * Math.max(2.1, L * 0.045);
+        ctx.strokeStyle = i % 2 === 0 ? '#6e231c' : '#efe3d1';
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        ctx.moveTo(qx(t0), qy(t0));
+        ctx.lineTo(qx(t1), qy(t1));
+        ctx.stroke();
+      }
+      // Sleek sharp tapered ivory plume tip
+      const ang = Math.atan2(r.ty - r.my, r.tx - r.mx);
+      ctx.fillStyle = '#efe3d1';
+      ctx.beginPath();
+      ctx.moveTo(r.tx - Math.sin(ang) * 0.9, r.ty + Math.cos(ang) * 0.9);
+      ctx.lineTo(r.tx + Math.cos(ang) * Math.max(2.6, L * 0.045), r.ty + Math.sin(ang) * Math.max(2.6, L * 0.045));
+      ctx.lineTo(r.tx + Math.sin(ang) * 0.9, r.ty - Math.cos(ang) * 0.9);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.lineCap = 'round';
+
+    // Translucent glass-like rounded rear soft dorsal fin speckled with neat dark dots
+    const drawSpottedSoftFin = (isTop: boolean) => {
+      const dir = isTop ? -1 : 1;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(-halfL * (isTop ? 0.36 : 0.24), dir * halfH * 0.64);
+      ctx.bezierCurveTo(
+        -halfL * 0.68, dir * halfH * (isTop ? 1.48 : 1.54),
+        -halfL * 1.02, dir * halfH * (isTop ? 1.28 : 1.26),
+        -halfL * 0.96, dir * pedH * 0.85
+      );
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(232, 224, 214, 0.26)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(130, 82, 68, 0.38)';
+      ctx.lineWidth = 0.75;
+      ctx.stroke();
+
+      ctx.clip();
+      ctx.fillStyle = 'rgba(62, 28, 24, 0.78)';
+      for (let gx = -0.45; gx >= -0.96; gx -= 0.16) {
+        for (let gy = 0.78; gy <= 1.38; gy += 0.24) {
+          ctx.beginPath();
+          ctx.arc(halfL * gx, dir * halfH * gy, Math.max(0.9, L * 0.016), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    };
+    drawSpottedSoftFin(true);
+    drawSpottedSoftFin(false);
+
+    // Pair of feathery zebra-banded ventral pelvic fins under chest
+    ctx.fillStyle = 'rgba(110, 35, 28, 0.84)';
+    ctx.beginPath();
+    ctx.moveTo(halfL * 0.34, halfH * 0.78);
+    ctx.bezierCurveTo(halfL * 0.12, halfH * 1.62, -halfL * 0.18, halfH * 1.72, -halfL * 0.28, halfH * 1.15);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#efe3d1';
+    ctx.lineWidth = 1.1;
+    for (const f of [0.16, -0.02, -0.18]) {
+      ctx.beginPath();
+      ctx.moveTo(halfL * (f + 0.12), halfH * 0.82);
+      ctx.lineTo(halfL * (f - 0.14), halfH * 1.48);
+      ctx.stroke();
+    }
+
     ctx.restore();
     return;
   }
@@ -572,9 +657,18 @@ function drawPatterns(
       }
       break;
     case 'lionfish-stripes':
-      for (let i = -4; i <= 4; i++) {
-        drawVerticalBand(i * 0.21, 0.055, i % 2 === 0 ? 'rgba(235, 224, 206, 0.82)' : 'rgba(72, 36, 30, 0.84)', null, 0.08);
-      }
+      // Rich alternating burgundy-mahogany, chestnut, and ivory zebra bars curving across flank
+      drawVerticalBand(0.64, 0.085, '#4c1813', null, 0.14); // bold dark eye bar
+      drawVerticalBand(0.46, 0.06, '#efe3d1', null, 0.12);
+      drawVerticalBand(0.30, 0.09, '#6c221b', null, 0.10);
+      drawVerticalBand(0.15, 0.04, '#efe3d1', null, 0.09);
+      drawVerticalBand(0.02, 0.055, '#9e3e2d', null, 0.08);
+      drawVerticalBand(-0.10, 0.045, '#efe3d1', null, 0.07);
+      drawVerticalBand(-0.24, 0.095, '#591b16', null, 0.06);
+      drawVerticalBand(-0.40, 0.045, '#efe3d1', null, 0.05);
+      drawVerticalBand(-0.54, 0.06, '#963b2b', null, 0.04);
+      drawVerticalBand(-0.68, 0.05, '#efe3d1', null, 0.04);
+      drawVerticalBand(-0.84, 0.09, '#4c1813', null, 0.03);
       break;
     case 'tang-palette':
       // Iconic black painter's palette shape on Pacific Blue Tang
@@ -899,6 +993,28 @@ function drawHeadDetails(
     ctx.strokeStyle = 'rgba(128, 102, 34, 0.5)';
     ctx.lineWidth = Math.max(0.6, L * 0.014);
     ctx.stroke();
+  } else if (sp.id === 'lionfish') {
+    // Iconic supraorbital brow plume tentacles above eye & fleshy chin/snout flaps
+    ctx.strokeStyle = '#6c221b';
+    ctx.lineWidth = Math.max(1.3, L * 0.024);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(eyeX + 1, eyeY - eyeR * 0.9);
+    ctx.quadraticCurveTo(eyeX + L * 0.05, eyeY - halfH * 0.95, eyeX + L * 0.02, eyeY - halfH * 1.15);
+    ctx.stroke();
+    ctx.strokeStyle = '#efe3d1';
+    ctx.lineWidth = Math.max(0.75, L * 0.013);
+    ctx.beginPath();
+    ctx.moveTo(eyeX + L * 0.03, eyeY - halfH * 0.72);
+    ctx.lineTo(eyeX + L * 0.02, eyeY - halfH * 1.12);
+    ctx.stroke();
+
+    // Small fleshy jaw/cheek tassels breaking up silhouette
+    ctx.fillStyle = '#efe3d1';
+    ctx.beginPath();
+    ctx.ellipse(headX - L * 0.06, halfH * 0.56, L * 0.026, L * 0.016, 0.5, 0, Math.PI * 2);
+    ctx.ellipse(headX - L * 0.16, halfH * 0.74, L * 0.024, L * 0.014, 0.7, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 

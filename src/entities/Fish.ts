@@ -449,6 +449,8 @@ export class Fish {
       ctx.fillStyle = '#e2c344';
     } else if (sp.id === 'rummy-nose-tetra') {
       ctx.fillStyle = 'rgba(235, 240, 242, 0.48)';
+    } else if (sp.id === 'lionfish') {
+      ctx.fillStyle = 'rgba(236, 226, 214, 0.28)';
     } else if (isBioluminescent && sp.glowColor) {
       ctx.fillStyle = sp.glowColor;
     } else if (sp.id === 'reef-shark') {
@@ -460,10 +462,28 @@ export class Fish {
     ctx.globalAlpha = prevAlpha * (isFlow ? 0.68 : sp.bodyShape === 'slender' ? 0.58 : sp.id === 'reef-shark' ? 0.96 : 0.82);
     ctx.fill();
 
-    // Signature dark clownfish tail rim
+    // Signature dark clownfish tail rim & lionfish spotted glass tail
     if (sp.id === 'clownfish') {
       ctx.strokeStyle = '#1b1d21';
       ctx.lineWidth = 1.25;
+      ctx.stroke();
+    } else if (sp.id === 'lionfish') {
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = 'rgba(56, 22, 18, 0.82)';
+      const L = sp.baseLength;
+      for (const f of [0.22, 0.46, 0.72]) {
+        const sx = -finLen * f;
+        const spread = finHalfH * (0.34 + f * 0.45);
+        for (let r = -2; r <= 2; r++) {
+          ctx.beginPath();
+          ctx.arc(sx, r * spread * 0.44 + tipSweepY * f * 0.5, Math.max(1.0, L * 0.017), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(130, 82, 68, 0.35)';
+      ctx.lineWidth = 0.8;
       ctx.stroke();
     } else if (sp.id === 'rummy-nose-tetra') {
       // Checkered stripes on Rummy-Nose tail without clip()
@@ -507,7 +527,7 @@ export class Fish {
 
   private drawLivePelvicFin(ctx: CanvasRenderingContext2D, px: number, py: number): void {
     const L = this.species.baseLength;
-    if (this.species.bodyShape === 'shark') return;
+    if (this.species.bodyShape === 'shark' || this.species.id === 'lionfish') return;
 
     ctx.save();
     ctx.translate(px, py);
@@ -582,9 +602,79 @@ export class Fish {
       return;
     }
 
-    const isLion = sp.id === 'lionfish';
-    const finW = L * (isLion ? 0.54 : 0.22);
-    const finH = finW * (isLion ? 0.92 : 0.58);
+    if (sp.id === 'lionfish') {
+      // Iconic radiating fan of curved zebra-banded feathery pectoral plumes with scalloped webbing!
+      const isNear = side === 1;
+      const wave = Math.sin(this.finPhase * 0.85 + (isNear ? 0 : 0.7)) * 0.12;
+      ctx.save();
+      ctx.translate(px + (isNear ? 2 : 0), py + (isNear ? 1 : -3));
+      ctx.rotate(wave + midTurn * 0.22 * side);
+      ctx.globalAlpha = isNear ? 0.96 : 0.45;
+
+      const rayCount = 8;
+      const rays: { mx: number; my: number; tx: number; ty: number }[] = [];
+      for (let i = 0; i < rayCount; i++) {
+        const f = i / (rayCount - 1);
+        const ang = 0.22 + f * 2.08; // sweeping fan down, back & slightly forward
+        const rayLen = L * (0.36 + Math.sin(f * Math.PI) * 0.20 + (i % 2 === 0 ? 0.03 : 0));
+        const droop = Math.sin(this.finPhase * 1.1 - f * 1.8) * L * 0.035;
+        const tx = -Math.sin(ang) * rayLen * 0.92 + Math.cos(ang) * rayLen * 0.24;
+        const ty = Math.cos(ang) * rayLen * 0.82 + droop;
+        const mx = tx * 0.54 - rayLen * 0.06;
+        const my = ty * 0.46 + rayLen * 0.04;
+        rays.push({ mx, my, tx, ty });
+      }
+
+      // Scalloped translucent amber-cream membrane connecting inner half of fan
+      ctx.fillStyle = isNear ? 'rgba(182, 92, 68, 0.34)' : 'rgba(120, 52, 42, 0.24)';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (let i = 0; i < rays.length; i++) {
+        const r = rays[i];
+        const wx = r.tx * 0.58;
+        const wy = r.ty * 0.58;
+        if (i === 0) ctx.lineTo(wx, wy);
+        else {
+          const p = rays[i - 1];
+          ctx.quadraticCurveTo((p.tx * 0.58 + wx) * 0.42, (p.ty * 0.58 + wy) * 0.42, wx, wy);
+        }
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      // Radiating seamless zebra-banded feathery pectoral plumes
+      ctx.lineCap = 'butt';
+      for (let i = 0; i < rays.length; i++) {
+        const r = rays[i];
+        const segs = 5;
+        for (let k = 0; k < segs; k++) {
+          const t0 = k / segs;
+          const t1 = Math.min(1, (k + 1) / segs + 0.02);
+          const qx = (t: number) => 2 * (1 - t) * t * r.mx + t * t * r.tx;
+          const qy = (t: number) => 2 * (1 - t) * t * r.my + t * t * r.ty;
+          ctx.strokeStyle = k % 2 === 0 ? (isNear ? '#6b231b' : '#4a1b16') : '#f0e5d4';
+          ctx.lineWidth = (1 - t0 * 0.62) * Math.max(1.9, L * 0.039);
+          ctx.beginPath();
+          ctx.moveTo(qx(t0), qy(t0));
+          ctx.lineTo(qx(t1), qy(t1));
+          ctx.stroke();
+        }
+        // Sleek tapered ivory tip
+        const ang = Math.atan2(r.ty - r.my, r.tx - r.mx);
+        ctx.fillStyle = '#f0e5d4';
+        ctx.beginPath();
+        ctx.moveTo(r.tx - Math.sin(ang) * 0.75, r.ty + Math.cos(ang) * 0.75);
+        ctx.lineTo(r.tx + Math.cos(ang) * Math.max(2.2, L * 0.04), r.ty + Math.sin(ang) * Math.max(2.2, L * 0.04));
+        ctx.lineTo(r.tx + Math.sin(ang) * 0.75, r.ty - Math.cos(ang) * 0.75);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
+
+    const finW = L * 0.22;
+    const finH = finW * 0.58;
     const flapAngle = Math.sin(this.finPhase + (side === 1 ? 0 : 0.6)) * (0.24 + midTurn * 0.22) + midTurn * 0.32 * side;
 
     ctx.save();
@@ -595,17 +685,10 @@ export class Fish {
     ctx.quadraticCurveTo(-finW * 0.45, finH * 0.85, -finW, finH * 0.34);
     ctx.quadraticCurveTo(-finW * 0.52, -finH * 0.08, 0, 0);
     ctx.closePath();
-    ctx.fillStyle = isLion
-      ? 'rgba(218, 198, 180, 0.46)'
-      : side === 1
-        ? 'rgba(235, 245, 250, 0.34)'
-        : 'rgba(185, 212, 226, 0.18)';
+    ctx.fillStyle = side === 1
+      ? 'rgba(235, 245, 250, 0.34)'
+      : 'rgba(185, 212, 226, 0.18)';
     ctx.fill();
-    if (isLion) {
-      ctx.strokeStyle = 'rgba(140, 59, 50, 0.62)';
-      ctx.lineWidth = 1.0;
-      ctx.stroke();
-    }
     ctx.restore();
   }
 
