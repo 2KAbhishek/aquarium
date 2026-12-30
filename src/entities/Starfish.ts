@@ -96,6 +96,7 @@ export class Starfish {
 
   public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false): void {
     const isBlue = this.species.id === 'blue-sea-star';
+    const isRedKnob = this.species.id === 'red-knobbed-star';
     ctx.save();
     ctx.translate(this.pos.x, this.pos.y);
     ctx.scale(this.scale, this.scale * 0.62); // subtle flat perspective resting on sand!
@@ -134,6 +135,10 @@ export class Starfish {
       grad.addColorStop(0, '#5a94c7');
       grad.addColorStop(0.55, '#336599');
       grad.addColorStop(1, '#1d3b5c');
+    } else if (isRedKnob) {
+      grad.addColorStop(0, '#f0d8d8');
+      grad.addColorStop(0.58, '#dfb2b8');
+      grad.addColorStop(1, '#b86e78');
     } else {
       grad.addColorStop(0, '#d9bd99');
       grad.addColorStop(0.6, '#b08b63');
@@ -141,7 +146,7 @@ export class Starfish {
     }
     ctx.fillStyle = grad;
     ctx.fill();
-    ctx.strokeStyle = isBlue ? 'rgba(20, 44, 68, 0.35)' : 'rgba(68, 46, 28, 0.35)';
+    ctx.strokeStyle = isBlue ? 'rgba(20, 44, 68, 0.35)' : isRedKnob ? 'rgba(138, 46, 56, 0.38)' : 'rgba(68, 46, 28, 0.35)';
     ctx.lineWidth = 0.85;
     ctx.stroke();
 
@@ -150,8 +155,12 @@ export class Starfish {
       const ang = (a * Math.PI * 2) / 5 - Math.PI / 2;
       const flex = Math.sin(this.phase + a * 1.1) * 1.2;
       const rTip = rOuter + flex - 3.5;
-      ctx.strokeStyle = isBlue ? 'rgba(170, 220, 250, 0.28)' : 'rgba(242, 222, 188, 0.34)';
-      ctx.lineWidth = 2.0;
+      ctx.strokeStyle = isBlue
+        ? 'rgba(170, 220, 250, 0.28)'
+        : isRedKnob
+          ? 'rgba(218, 72, 82, 0.45)'
+          : 'rgba(242, 222, 188, 0.34)';
+      ctx.lineWidth = isRedKnob ? 1.8 : 2.0;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(Math.cos(ang) * 2.5, Math.sin(ang) * 2.5);
@@ -159,7 +168,7 @@ export class Starfish {
       ctx.stroke();
 
       // Fine ossicle stipples along arm edges
-      ctx.fillStyle = isBlue ? 'rgba(148, 206, 244, 0.28)' : 'rgba(248, 232, 205, 0.32)';
+      ctx.fillStyle = isBlue ? 'rgba(148, 206, 244, 0.28)' : isRedKnob ? 'rgba(252, 232, 234, 0.38)' : 'rgba(248, 232, 205, 0.32)';
       for (const dist of [7, 11.5, 15.5]) {
         const perp = ang + Math.PI / 2;
         ctx.beginPath();
@@ -171,25 +180,25 @@ export class Starfish {
 
     // Soft raised central dome highlight
     const domeGrad = ctx.createRadialGradient(-1, -1.5, 0.5, 0, 0, 7.5);
-    domeGrad.addColorStop(0, isBlue ? 'rgba(165, 218, 250, 0.32)' : 'rgba(246, 226, 192, 0.34)');
+    domeGrad.addColorStop(0, isBlue ? 'rgba(165, 218, 250, 0.32)' : isRedKnob ? 'rgba(255, 238, 240, 0.4)' : 'rgba(246, 226, 192, 0.34)');
     domeGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = domeGrad;
     ctx.beginPath();
     ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Chocolate Chip dark tubercles along arms!
+    // Raised conical tubercles (Chocolate Chip espresso or Red-Knobbed crimson!)
     if (!isBlue) {
-      ctx.fillStyle = '#3b2416';
+      ctx.fillStyle = isRedKnob ? '#bf2e3e' : '#3b2416';
       for (let a = 0; a < 5; a++) {
         const ang = (a * Math.PI * 2) / 5 - Math.PI / 2;
         ctx.beginPath();
-        ctx.arc(Math.cos(ang) * 9, Math.sin(ang) * 9, 1.95, 0, Math.PI * 2);
-        ctx.arc(Math.cos(ang) * 14, Math.sin(ang) * 14, 1.35, 0, Math.PI * 2);
+        ctx.arc(Math.cos(ang) * 9, Math.sin(ang) * 9, isRedKnob ? 2.05 : 1.95, 0, Math.PI * 2);
+        ctx.arc(Math.cos(ang) * 14.2, Math.sin(ang) * 14.2, isRedKnob ? 1.45 : 1.35, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.beginPath();
-      ctx.arc(0, 0, 2.3, 0, Math.PI * 2);
+      ctx.arc(0, 0, isRedKnob ? 2.5 : 2.3, 0, Math.PI * 2);
       ctx.fill();
     } else {
       ctx.fillStyle = 'rgba(182, 226, 252, 0.42)';

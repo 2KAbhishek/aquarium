@@ -27,6 +27,7 @@ import { TrueCrab } from '../entities/TrueCrab.ts';
 import { Nautilus } from '../entities/Nautilus.ts';
 import { SeaDragon } from '../entities/SeaDragon.ts';
 import { Nudibranch } from '../entities/Nudibranch.ts';
+import { Axolotl } from '../entities/Axolotl.ts';
 import { nameRegistry } from '../config/NameGenerator.ts';
 import { WakeEmitter } from '../entities/Plant.ts';
 import { FoodManager } from '../entities/Food.ts';
@@ -58,7 +59,8 @@ export type AquaticEntity =
   | TrueCrab
   | Nautilus
   | SeaDragon
-  | Nudibranch;
+  | Nudibranch
+  | Axolotl;
 
 export class AquariumCanvas {
   public canvas: HTMLCanvasElement;
@@ -86,6 +88,7 @@ export class AquariumCanvas {
   public nautiluses: Nautilus[] = [];
   public seaDragons: SeaDragon[] = [];
   public nudibranchs: Nudibranch[] = [];
+  public axolotls: Axolotl[] = [];
 
   public selectedEntity: AquaticEntity | null = null;
 
@@ -132,19 +135,45 @@ export class AquariumCanvas {
   public onStatsChange?: (stats: { fps: number; fishCount: number }) => void;
 
   constructor(container: HTMLElement) {
-    // Randomize the living aquarium scene on every fresh init while preserving audio/HUD prefs
-    const randomTheme = THEME_ORDER[Math.floor(Math.random() * THEME_ORDER.length)];
-    const scapes: AquariumSettings['aquascape'][] = ['river', 'reef', 'zen'];
-    const randomScape = scapes[Math.floor(Math.random() * scapes.length)];
-    const stocks: AquariumSettings['presetStock'][] = ['balanced', 'reef', 'planted', 'serene'];
-    const randomStock = stocks[Math.floor(Math.random() * stocks.length)];
-    const randomPlantDensity = Math.round((0.65 + Math.random() * 0.7) * 10) / 10;
+    // Parse optional shareable URL hash (#seed=12345&theme=reef&scape=reef&stock=balanced&plants=1.0)
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const validScapes: AquariumSettings['aquascape'][] = ['river', 'reef', 'zen'];
+    const validStocks: AquariumSettings['presetStock'][] = ['balanced', 'reef', 'planted', 'serene'];
 
+    const rawSeed = hashParams.get('seed');
+    const parsedSeed = rawSeed ? parseInt(rawSeed, 10) : NaN;
+    if (Number.isFinite(parsedSeed) && parsedSeed > 0) {
+      this.layoutSeed = parsedSeed;
+    }
+
+    const rawTheme = hashParams.get('theme') as LightingMode | null;
+    const rawScape = hashParams.get('scape') as AquariumSettings['aquascape'] | null;
+    const rawStock = hashParams.get('stock') as AquariumSettings['presetStock'] | null;
+    const rawPlants = hashParams.get('plants');
+    const parsedPlants = rawPlants !== null ? parseFloat(rawPlants) : NaN;
+
+    const chosenTheme =
+      rawTheme && THEME_ORDER.includes(rawTheme)
+        ? rawTheme
+        : THEME_ORDER[Math.floor(Math.random() * THEME_ORDER.length)];
+    const chosenScape =
+      rawScape && validScapes.includes(rawScape)
+        ? rawScape
+        : validScapes[Math.floor(Math.random() * validScapes.length)];
+    const chosenStock =
+      rawStock && validStocks.includes(rawStock)
+        ? rawStock
+        : validStocks[Math.floor(Math.random() * validStocks.length)];
+    const chosenPlantDensity = Number.isFinite(parsedPlants)
+      ? Math.round(Math.max(0.3, Math.min(1.6, parsedPlants)) * 10) / 10
+      : Math.round((0.65 + Math.random() * 0.7) * 10) / 10;
+
+    // Randomize the living aquarium scene on every fresh init unless overridden by a share URL hash
     settingsStore.replace({
-      lightingMode: randomTheme,
-      aquascape: randomScape,
-      presetStock: randomStock,
-      plantDensity: randomPlantDensity
+      lightingMode: chosenTheme,
+      aquascape: chosenScape,
+      presetStock: chosenStock,
+      plantDensity: chosenPlantDensity
     });
 
     this.settings = { ...settingsStore.get() };
@@ -263,6 +292,18 @@ export class AquariumCanvas {
     this.rebuildDecor();
     this.applyStockPreset(this.settings.presetStock);
     this.rippleManager.addRipple(this.width * 0.5, this.height * 0.3, 180, false);
+  }
+
+  public getShareUrl(): string {
+    const base = `${window.location.origin}${window.location.pathname}`;
+    const params = new URLSearchParams({
+      seed: String(this.layoutSeed),
+      theme: this.lightingMode,
+      scape: this.settings.aquascape,
+      stock: this.settings.presetStock,
+      plants: String(this.settings.plantDensity)
+    });
+    return `${base}#${params.toString()}`;
   }
 
   /**
@@ -457,6 +498,7 @@ export class AquariumCanvas {
     yield* this.puffers;
     yield* this.cuttlefishes;
     yield* this.turtles;
+    yield* this.axolotls;
     yield* this.rays;
     yield* this.seahorses;
     yield* this.seaDragons;
@@ -496,6 +538,7 @@ export class AquariumCanvas {
     this.nautiluses = [];
     this.seaDragons = [];
     this.nudibranchs = [];
+    this.axolotls = [];
     nameRegistry.reset();
     this.selectedEntity = null;
     this.onSelectEntity?.(null);
@@ -519,14 +562,15 @@ export class AquariumCanvas {
     const MIN_SWIMMERS = 16;
     const MIN_BOTTOM = 6;
     const ALL_BOTTOM_IDS: FishSpeciesId[] = [
-      'blue-sea-star', 'choc-chip-star', 'hermit-crab', 'coral-shrimp', 'cleaner-shrimp',
+      'blue-sea-star', 'choc-chip-star', 'red-knobbed-star', 'hermit-crab', 'coral-shrimp', 'cleaner-shrimp',
       'peacock-mantis-shrimp', 'blue-crab', 'pom-pom-crab', 'red-reef-crab',
       'blue-nudibranch', 'spanish-dancer'
     ];
     const ALL_SWIMMER_FALLBACKS: FishSpeciesId[] = [
       'neon-tetra', 'cardinal-tetra', 'rummy-nose-tetra', 'harlequin-rasbora',
       'clownfish', 'blue-tang', 'yellow-tang', 'lyretail-anthias', 'bannerfish',
-      'banggai-cardinal', 'royal-gramma', 'firefish-goby', 'discus', 'pearl-gourami'
+      'banggai-cardinal', 'pajama-cardinal', 'three-stripe-damsel', 'royal-gramma',
+      'firefish-goby', 'discus', 'pearl-gourami', 'clown-loach', 'glass-catfish'
     ];
     const bottomSet = new Set<FishSpeciesId>(ALL_BOTTOM_IDS);
     let swimmerCount = 0;
@@ -553,12 +597,16 @@ export class AquariumCanvas {
     switch (preset) {
       case 'planted': {
         const schools: FishSpeciesId[] = [
-          'neon-tetra', 'cardinal-tetra', 'rummy-nose-tetra', 'harlequin-rasbora', 'cherry-barb'
+          'neon-tetra', 'cardinal-tetra', 'rummy-nose-tetra', 'harlequin-rasbora',
+          'cherry-barb', 'clown-loach', 'glass-catfish'
         ];
-        const features: FishSpeciesId[] = ['discus', 'pearl-gourami', 'kohaku-koi', 'betta', 'leafy-sea-dragon', 'seahorse'];
+        const features: FishSpeciesId[] = [
+          'discus', 'pearl-gourami', 'kohaku-koi', 'goldfish', 'betta',
+          'axolotl', 'leafy-sea-dragon', 'seahorse'
+        ];
         const bottom: FishSpeciesId[] = [
           'coral-shrimp', 'cleaner-shrimp', 'hermit-crab', 'pom-pom-crab',
-          'red-reef-crab', 'blue-nudibranch', 'spanish-dancer', 'blue-sea-star'
+          'red-reef-crab', 'blue-nudibranch', 'spanish-dancer', 'blue-sea-star', 'red-knobbed-star'
         ];
         addSchools(schools, randInt(2, 3), 4, 6);
         addSingles(features, randInt(3, 5), 2);
@@ -566,16 +614,21 @@ export class AquariumCanvas {
         break;
       }
       case 'reef': {
-        const schools: FishSpeciesId[] = ['bannerfish', 'lyretail-anthias', 'banggai-cardinal', 'clownfish'];
+        const schools: FishSpeciesId[] = [
+          'bannerfish', 'lyretail-anthias', 'banggai-cardinal', 'pajama-cardinal',
+          'three-stripe-damsel', 'clownfish'
+        ];
         const swimmers: FishSpeciesId[] = [
-          'blue-tang', 'powder-blue-tang', 'yellow-tang', 'queen-angelfish', 'emperor-angelfish',
-          'copperband-butterfly', 'foxface', 'harlequin-tuskfish', 'firefish-goby', 'royal-gramma',
-          'mandarin', 'yellow-boxfish', 'pufferfish'
+          'blue-tang', 'powder-blue-tang', 'purple-tang', 'yellow-tang',
+          'queen-angelfish', 'emperor-angelfish', 'regal-angelfish', 'flame-angelfish',
+          'copperband-butterfly', 'foxface', 'harlequin-tuskfish', 'clown-triggerfish',
+          'longhorn-cowfish', 'firefish-goby', 'royal-gramma', 'mandarin',
+          'yellow-boxfish', 'pufferfish'
         ];
         const specials: FishSpeciesId[] = [
-          'sea-turtle', 'spotted-eagle-ray', 'manta-ray', 'reef-octopus', 'blue-ring-octopus',
-          'dumbo-octopus', 'chambered-nautilus', 'leafy-sea-dragon',
-          'ribbon-eel', 'moray-eel', 'reef-squid', 'cuttlefish'
+          'sea-turtle', 'spotted-eagle-ray', 'manta-ray', 'blue-spotted-ray',
+          'reef-octopus', 'blue-ring-octopus', 'dumbo-octopus', 'chambered-nautilus',
+          'leafy-sea-dragon', 'ribbon-eel', 'moray-eel', 'reef-squid', 'cuttlefish'
         ];
         const bottom: FishSpeciesId[] = [...ALL_BOTTOM_IDS];
         addSchools(schools, randInt(2, 3), 3, 4);
@@ -585,13 +638,14 @@ export class AquariumCanvas {
         break;
       }
       case 'serene': {
-        const schools: FishSpeciesId[] = ['rummy-nose-tetra', 'cardinal-tetra', 'neon-tetra'];
+        const schools: FishSpeciesId[] = ['rummy-nose-tetra', 'cardinal-tetra', 'neon-tetra', 'glass-catfish'];
         const calm: FishSpeciesId[] = [
           'moon-jellyfish', 'golden-jellyfish', 'sea-turtle', 'spotted-eagle-ray', 'manta-ray',
-          'seahorse', 'leafy-sea-dragon', 'chambered-nautilus', 'dumbo-octopus', 'kohaku-koi', 'pearl-gourami'
+          'blue-spotted-ray', 'axolotl', 'seahorse', 'leafy-sea-dragon', 'chambered-nautilus',
+          'dumbo-octopus', 'kohaku-koi', 'goldfish', 'pearl-gourami'
         ];
         const bottom: FishSpeciesId[] = [
-          'blue-sea-star', 'choc-chip-star', 'blue-nudibranch', 'spanish-dancer',
+          'blue-sea-star', 'choc-chip-star', 'red-knobbed-star', 'blue-nudibranch', 'spanish-dancer',
           'pom-pom-crab', 'cleaner-shrimp', 'hermit-crab'
         ];
         addSchools(schools, 2, 4, 6);
@@ -603,18 +657,22 @@ export class AquariumCanvas {
       default: {
         const schools: FishSpeciesId[] = [
           'neon-tetra', 'cardinal-tetra', 'rummy-nose-tetra', 'harlequin-rasbora',
-          'lyretail-anthias', 'bannerfish', 'banggai-cardinal', 'cherry-barb'
+          'lyretail-anthias', 'bannerfish', 'banggai-cardinal', 'pajama-cardinal',
+          'three-stripe-damsel', 'cherry-barb', 'clown-loach', 'glass-catfish'
         ];
         const swimmers: FishSpeciesId[] = [
-          'clownfish', 'blue-tang', 'powder-blue-tang', 'yellow-tang', 'queen-angelfish',
-          'emperor-angelfish', 'copperband-butterfly', 'discus', 'moorish-idol',
-          'pearl-gourami', 'mandarin', 'firefish-goby', 'yellow-boxfish', 'betta',
-          'foxface', 'harlequin-tuskfish', 'royal-gramma', 'kohaku-koi', 'lionfish', 'pufferfish'
+          'clownfish', 'blue-tang', 'powder-blue-tang', 'purple-tang', 'yellow-tang',
+          'queen-angelfish', 'emperor-angelfish', 'regal-angelfish', 'flame-angelfish',
+          'copperband-butterfly', 'discus', 'moorish-idol', 'pearl-gourami', 'mandarin',
+          'firefish-goby', 'yellow-boxfish', 'longhorn-cowfish', 'clown-triggerfish',
+          'betta', 'foxface', 'harlequin-tuskfish', 'royal-gramma',
+          'kohaku-koi', 'goldfish', 'lionfish', 'pufferfish'
         ];
         const specials: FishSpeciesId[] = [
-          'reef-shark', 'sea-turtle', 'spotted-eagle-ray', 'manta-ray', 'moon-jellyfish', 'golden-jellyfish',
-          'reef-octopus', 'blue-ring-octopus', 'dumbo-octopus', 'chambered-nautilus', 'leafy-sea-dragon',
-          'ribbon-eel', 'moray-eel', 'reef-squid', 'cuttlefish', 'seahorse'
+          'reef-shark', 'sea-turtle', 'spotted-eagle-ray', 'manta-ray', 'blue-spotted-ray',
+          'axolotl', 'moon-jellyfish', 'golden-jellyfish', 'reef-octopus', 'blue-ring-octopus',
+          'dumbo-octopus', 'chambered-nautilus', 'leafy-sea-dragon', 'ribbon-eel', 'moray-eel',
+          'reef-squid', 'cuttlefish', 'seahorse'
         ];
         const bottom: FishSpeciesId[] = [...ALL_BOTTOM_IDS];
         addSchools(schools, randInt(2, 3), 3, 5);
@@ -654,6 +712,7 @@ export class AquariumCanvas {
       this.fishes.length +
       this.jellyfishes.length +
       this.turtles.length +
+      this.axolotls.length +
       this.rays.length +
       this.seahorses.length +
       this.crabs.length +
@@ -692,12 +751,14 @@ export class AquariumCanvas {
       }
       case 'nautilus': {
         const naut = new Nautilus(spec, x, y, options);
+        naut.depthLayer = Math.random() < 0.35 ? 0 : 1;
         this.nautiluses.push(naut);
         entity = naut;
         break;
       }
       case 'seadragon': {
         const dragon = new SeaDragon(spec, x, y, options);
+        dragon.depthLayer = Math.random() < 0.35 ? 0 : 1;
         this.seaDragons.push(dragon);
         entity = dragon;
         break;
@@ -731,6 +792,7 @@ export class AquariumCanvas {
       }
       case 'squid': {
         const squid = new Squid(spec, x, Math.min(this.height * 0.48, y), options);
+        squid.depthLayer = Math.random() < 0.35 ? 0 : 1;
         this.squids.push(squid);
         entity = squid;
         break;
@@ -763,18 +825,28 @@ export class AquariumCanvas {
       }
       case 'turtle': {
         const turtle = new SeaTurtle(spec, x, y, options);
+        turtle.depthLayer = Math.random() < 0.35 ? 0 : 1;
         this.turtles.push(turtle);
         entity = turtle;
         break;
       }
+      case 'axolotl': {
+        const ay = Math.max(this.height * 0.52, y);
+        const axolotl = new Axolotl(spec, x, ay, options);
+        this.axolotls.push(axolotl);
+        entity = axolotl;
+        break;
+      }
       case 'ray': {
         const ray = new EagleRay(spec, x, y, options);
+        ray.depthLayer = Math.random() < 0.35 ? 0 : 1;
         this.rays.push(ray);
         entity = ray;
         break;
       }
       case 'seahorse': {
         const seahorse = new Seahorse(spec, x, y, options);
+        seahorse.depthLayer = Math.random() < 0.35 ? 0 : 1;
         this.seahorses.push(seahorse);
         entity = seahorse;
         break;
@@ -788,6 +860,7 @@ export class AquariumCanvas {
       }
       case 'jellyfish': {
         const jelly = new Jellyfish(spec, x, y, options);
+        jelly.depthLayer = Math.random() < 0.35 ? 0 : 1;
         this.jellyfishes.push(jelly);
         entity = jelly;
         break;
@@ -834,6 +907,7 @@ export class AquariumCanvas {
       removeFromArray(this.fishes) ||
       removeFromArray(this.jellyfishes) ||
       removeFromArray(this.turtles) ||
+      removeFromArray(this.axolotls) ||
       removeFromArray(this.rays) ||
       removeFromArray(this.seahorses) ||
       removeFromArray(this.crabs) ||
@@ -937,6 +1011,7 @@ export class AquariumCanvas {
     const companions = [
       this.jellyfishes,
       this.turtles,
+      this.axolotls,
       this.rays,
       this.seahorses,
       this.seaDragons,
@@ -1069,7 +1144,30 @@ export class AquariumCanvas {
     // 6. Back-layer Marine Snow & Bubbles
     this.bubbleManager.drawBubbles(ctx, 0, isBio);
 
-    // 7. Far Depth Layer Fish (softly attenuated into background haze!)
+    // 7. Far Depth Layer Companions & Fish (softly attenuated into background haze!)
+    const causticLevel = theme.causticAlpha * s.causticIntensity;
+    const drawFarCompanion = (
+      entity: { pos: Vector2D; depthLayer: number },
+      drawFn: () => void
+    ) => {
+      if (entity.depthLayer !== 0) return;
+      ctx.save();
+      ctx.globalAlpha = isBio ? 0.68 : 0.72;
+      ctx.translate(entity.pos.x, entity.pos.y);
+      ctx.scale(0.8, 0.8);
+      ctx.translate(-entity.pos.x, -entity.pos.y);
+      drawFn();
+      ctx.restore();
+    };
+
+    for (const naut of this.nautiluses) drawFarCompanion(naut, () => naut.draw(ctx, this.selectedEntity === naut));
+    for (const jelly of this.jellyfishes) drawFarCompanion(jelly, () => jelly.draw(ctx, this.selectedEntity === jelly, isBio));
+    for (const ray of this.rays) drawFarCompanion(ray, () => ray.draw(ctx, this.selectedEntity === ray, this.totalTime, causticLevel * 0.7));
+    for (const turtle of this.turtles) drawFarCompanion(turtle, () => turtle.draw(ctx, this.selectedEntity === turtle, this.totalTime, causticLevel * 0.7));
+    for (const seahorse of this.seahorses) drawFarCompanion(seahorse, () => seahorse.draw(ctx, this.selectedEntity === seahorse));
+    for (const dragon of this.seaDragons) drawFarCompanion(dragon, () => dragon.draw(ctx, this.selectedEntity === dragon));
+    for (const squid of this.squids) drawFarCompanion(squid, () => squid.draw(ctx, this.selectedEntity === squid, isBio));
+
     for (const fish of this.fishes) {
       if (fish.depthLayer === 0) {
         fish.draw(ctx, this.selectedEntity === fish, isBio, s.creatureScale, surfaceY, s.showReflections, theme.hazeColor);
@@ -1093,7 +1191,7 @@ export class AquariumCanvas {
       h,
       sandApproxTop,
       this.totalTime,
-      theme.causticAlpha * s.causticIntensity,
+      causticLevel,
       theme.causticColor,
       s.currentStrength,
       this.getSandYBound
@@ -1136,15 +1234,16 @@ export class AquariumCanvas {
     // 14. Midground Marine Companions & Fish
     for (const eel of this.eels) eel.draw(ctx, this.selectedEntity === eel, isBio);
     for (const octo of this.octopuses) octo.draw(ctx, this.selectedEntity === octo, isBio);
-    for (const naut of this.nautiluses) naut.draw(ctx, this.selectedEntity === naut);
-    for (const jelly of this.jellyfishes) jelly.draw(ctx, this.selectedEntity === jelly, isBio);
-    for (const ray of this.rays) ray.draw(ctx, this.selectedEntity === ray);
-    for (const turtle of this.turtles) turtle.draw(ctx, this.selectedEntity === turtle);
-    for (const seahorse of this.seahorses) seahorse.draw(ctx, this.selectedEntity === seahorse);
-    for (const dragon of this.seaDragons) dragon.draw(ctx, this.selectedEntity === dragon);
+    for (const naut of this.nautiluses) if (naut.depthLayer !== 0) naut.draw(ctx, this.selectedEntity === naut);
+    for (const jelly of this.jellyfishes) if (jelly.depthLayer !== 0) jelly.draw(ctx, this.selectedEntity === jelly, isBio);
+    for (const ray of this.rays) if (ray.depthLayer !== 0) ray.draw(ctx, this.selectedEntity === ray, this.totalTime, causticLevel);
+    for (const turtle of this.turtles) if (turtle.depthLayer !== 0) turtle.draw(ctx, this.selectedEntity === turtle, this.totalTime, causticLevel);
+    for (const axolotl of this.axolotls) axolotl.draw(ctx, this.selectedEntity === axolotl);
+    for (const seahorse of this.seahorses) if (seahorse.depthLayer !== 0) seahorse.draw(ctx, this.selectedEntity === seahorse);
+    for (const dragon of this.seaDragons) if (dragon.depthLayer !== 0) dragon.draw(ctx, this.selectedEntity === dragon);
     for (const puffer of this.puffers) puffer.draw(ctx, this.selectedEntity === puffer);
     for (const cuttle of this.cuttlefishes) cuttle.draw(ctx, this.selectedEntity === cuttle);
-    for (const squid of this.squids) squid.draw(ctx, this.selectedEntity === squid, isBio);
+    for (const squid of this.squids) if (squid.depthLayer !== 0) squid.draw(ctx, this.selectedEntity === squid, isBio);
 
     for (const fish of this.fishes) {
       if (fish.depthLayer === 1) {

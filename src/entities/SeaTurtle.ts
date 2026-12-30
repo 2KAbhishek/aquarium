@@ -166,7 +166,12 @@ export class SeaTurtle {
     drawCreatureShadow(ctx, this.pos.x, this.pos.y, 65 * this.scale, tankHeight, 0.35, 12, sandY);
   }
 
-  public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false): void {
+  public draw(
+    ctx: CanvasRenderingContext2D,
+    isSelected: boolean = false,
+    causticTime: number = 0,
+    causticStrength: number = 0
+  ): void {
     ctx.save();
     // Gentle buoyancy heave coupled to flipper downstroke
     const bodyHeave = -Math.cos(this.strokePhase) * 2.6 * this.scale;
@@ -407,6 +412,29 @@ export class SeaTurtle {
     ctx.beginPath();
     ctx.ellipse(2, -16, 22, 5.5, -0.04, 0, Math.PI * 2);
     ctx.fill();
+
+    // Subtle animated dorsal caustic glints dappled across the shell dome
+    if (causticStrength > 0.01) {
+      const ca = Math.min(0.28, causticStrength * 0.72);
+      const drift = causticTime * 0.9;
+      const offset = this.pos.x * 0.03;
+      const glints = [
+        { x: -12 + Math.sin(drift + offset) * 10, y: -12 + Math.cos(drift * 0.8 + offset) * 4, rx: 10.5, ry: 3.1, rot: -0.22 },
+        { x: 6 + Math.sin(drift * 1.15 + offset + 2.1) * 12, y: -10 + Math.cos(drift * 0.95 + offset + 1.4) * 4.5, rx: 12, ry: 3.4, rot: 0.16 },
+        { x: 20 + Math.sin(drift * 0.85 + offset + 4.0) * 8, y: -6 + Math.cos(drift * 1.1 + offset + 3.2) * 3.5, rx: 8.5, ry: 2.6, rot: -0.14 }
+      ];
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      for (let i = 0; i < glints.length; i++) {
+        const g = glints[i];
+        const pulse = 0.55 + 0.45 * Math.sin(drift * 1.7 + offset + i * 2.09);
+        ctx.fillStyle = `rgba(218, 248, 244, ${(ca * pulse).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(g.x, g.y, g.rx, g.ry, g.rot, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
     ctx.restore();
 
     traceShell();

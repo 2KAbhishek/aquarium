@@ -667,6 +667,128 @@ function drawPatterns(
         ctx.stroke();
       }
       break;
+    case 'three-stripe':
+      drawVerticalBand(0.54, 0.14, '#15181e', null, 0.08);
+      drawVerticalBand(0.06, 0.18, '#15181e', null, 0.06);
+      drawVerticalBand(-0.56, 0.20, '#15181e', null, 0.05);
+      break;
+    case 'trigger-clown':
+      // Iconic golden-lime honeycomb dorsal saddle + crisp white lower polka dots + coral lips
+      ctx.fillStyle = '#d4c848';
+      ctx.beginPath();
+      ctx.ellipse(0, -halfH * 0.62, halfL * 0.56, halfH * 0.42, -0.05, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1b1d20';
+      for (const sx of [-0.36, -0.14, 0.08, 0.30]) {
+        ctx.beginPath();
+        ctx.arc(halfL * sx, -halfH * 0.58, Math.max(1.6, 2.5 * s), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#f2ede2';
+      for (const [dx, dy, r] of [
+        [-0.64, 0.36, 3.6], [-0.38, 0.52, 4.1], [-0.10, 0.26, 3.8],
+        [0.14, 0.54, 4.0], [0.42, 0.38, 3.4], [-0.28, 0.10, 2.8]
+      ]) {
+        ctx.beginPath();
+        ctx.arc(halfL * dx, halfH * dy, Math.max(1.6, r * s), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#e06c30';
+      ctx.beginPath();
+      ctx.ellipse(halfL * 0.90, halfH * 0.08, halfL * 0.16, halfH * 0.22, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    case 'cowfish-dots':
+      // Sunny yellow boxy cowfish speckled with pale sky-blue ocelli
+      for (const [dx, dy] of [
+        [-0.52, -0.26], [-0.16, -0.34], [0.22, -0.28], [0.54, -0.10],
+        [-0.44, 0.28], [-0.06, 0.20], [0.34, 0.34], [0.06, -0.02]
+      ]) {
+        ctx.fillStyle = 'rgba(130, 212, 240, 0.62)';
+        ctx.beginPath();
+        ctx.arc(halfL * dx, halfH * dy, Math.max(1.4, 2.5 * s), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(54, 88, 108, 0.45)';
+        ctx.lineWidth = Math.max(0.6, 0.9 * s);
+        ctx.stroke();
+      }
+      break;
+    case 'regal-angel':
+      for (let i = -3; i <= 3; i++) {
+        drawVerticalBand(i * 0.24, 0.11, '#f0ece1', '#223f68', 0.05);
+      }
+      break;
+    case 'flame-angel':
+      drawVerticalBand(0.46, 0.08, '#171920', null, 0.06);
+      drawVerticalBand(0.16, 0.09, '#171920', null, 0.05);
+      drawVerticalBand(-0.14, 0.095, '#171920', null, 0.04);
+      drawVerticalBand(-0.46, 0.08, '#171920', null, 0.04);
+      ctx.strokeStyle = '#3876c9';
+      ctx.lineWidth = Math.max(2.0, 3.2 * s);
+      ctx.beginPath();
+      ctx.arc(-halfL * 0.42, -halfH * 0.22, halfH * 0.85, -Math.PI * 0.65, -Math.PI * 0.08);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-halfL * 0.42, halfH * 0.22, halfH * 0.85, Math.PI * 0.08, Math.PI * 0.65);
+      ctx.stroke();
+      break;
+    case 'pajama-dots':
+      // Classic thick black waist sash + brick-red spotted rear pajamas
+      drawVerticalBand(0.06, 0.22, '#14171c', null, 0.05);
+      ctx.fillStyle = '#c43e32';
+      for (const [dx, dy] of [
+        [-0.22, -0.34], [-0.46, -0.22], [-0.66, -0.38],
+        [-0.28, 0.08], [-0.54, 0.18], [-0.72, 0.28],
+        [-0.22, 0.46], [-0.48, 0.56]
+      ]) {
+        ctx.beginPath();
+        ctx.arc(halfL * dx, halfH * dy, Math.max(1.4, 2.3 * s), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    case 'clown-loach':
+      drawVerticalBand(0.58, 0.18, '#1c1d22', null, 0.12);
+      drawVerticalBand(0.02, 0.22, '#1c1d22', null, 0.14);
+      drawVerticalBand(-0.62, 0.22, '#1c1d22', null, 0.10);
+      break;
+    case 'purple-tang':
+      ctx.strokeStyle = 'rgba(132, 96, 178, 0.52)';
+      ctx.lineWidth = Math.max(0.8, 1.3 * s);
+      for (let r = -3; r <= 3; r++) {
+        const y0 = r * halfH * 0.23;
+        ctx.beginPath();
+        ctx.moveTo(halfL * 0.46, y0);
+        ctx.quadraticCurveTo(0, y0 - halfH * 0.08, -halfL * 0.88, y0 * 0.65);
+        ctx.stroke();
+      }
+      break;
+    case 'goldfish-calico':
+      ctx.fillStyle = 'rgba(246, 236, 214, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(-halfL * 0.08, halfH * 0.36, halfL * 0.48, halfH * 0.34, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(218, 92, 34, 0.68)';
+      ctx.beginPath();
+      ctx.ellipse(halfL * 0.26, -halfH * 0.22, halfL * 0.32, halfH * 0.38, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    case 'glass-cat':
+      // Pearlescent delicate translucent backbone & subtle rib striations
+      ctx.strokeStyle = 'rgba(232, 248, 255, 0.68)';
+      ctx.lineWidth = Math.max(1.2, 1.8 * s);
+      ctx.beginPath();
+      ctx.moveTo(halfL * 0.42, -halfH * 0.06);
+      ctx.lineTo(-halfL * 0.94, 0);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(210, 238, 252, 0.38)';
+      ctx.lineWidth = Math.max(0.6, 0.9 * s);
+      for (let i = -3; i <= 2; i++) {
+        ctx.beginPath();
+        ctx.moveTo(halfL * i * 0.2, -halfH * 0.06);
+        ctx.lineTo(halfL * (i * 0.2 - 0.14), halfH * 0.54);
+        ctx.stroke();
+      }
+      break;
   }
 }
 
@@ -700,7 +822,7 @@ function drawHeadDetails(
 
   // Metallic iris
   ctx.fillStyle =
-    sp.id === 'discus' || sp.id === 'banggai-cardinal' ? '#b84b3e' :
+    sp.id === 'discus' || sp.id === 'banggai-cardinal' || sp.id === 'pajama-cardinal' ? '#b84b3e' :
     sp.id === 'clownfish' ? '#cf8c3c' :
     sp.bodyShape === 'shark' ? '#5e6b73' :
     '#9aaab2';
@@ -749,13 +871,33 @@ function drawHeadDetails(
     ctx.stroke();
   }
 
-  // Koi barbels (whiskers)
-  if (sp.id === 'kohaku-koi') {
-    ctx.strokeStyle = 'rgba(238, 224, 202, 0.78)';
+  // Koi, Clown Loach & Glass Catfish barbels (whiskers) + Longhorn Cowfish horns
+  if (sp.id === 'kohaku-koi' || sp.id === 'clown-loach') {
+    ctx.strokeStyle = sp.id === 'clown-loach' ? 'rgba(218, 92, 54, 0.85)' : 'rgba(238, 224, 202, 0.78)';
     ctx.lineWidth = Math.max(0.8, L * 0.014);
     ctx.beginPath();
     ctx.moveTo(headX - 2, halfH * 0.18);
     ctx.quadraticCurveTo(headX + 3, halfH * 0.38, headX - 1, halfH * 0.58);
+    ctx.stroke();
+  } else if (sp.id === 'glass-catfish') {
+    ctx.strokeStyle = 'rgba(224, 246, 255, 0.78)';
+    ctx.lineWidth = Math.max(0.75, L * 0.012);
+    ctx.beginPath();
+    ctx.moveTo(headX - 1, halfH * 0.08);
+    ctx.quadraticCurveTo(headX + L * 0.18, halfH * 0.45, headX + L * 0.28, halfH * 0.95);
+    ctx.moveTo(headX - 2, halfH * 0.22);
+    ctx.quadraticCurveTo(headX + L * 0.10, halfH * 0.55, headX + L * 0.16, halfH * 0.98);
+    ctx.stroke();
+  } else if (sp.id === 'longhorn-cowfish') {
+    ctx.strokeStyle = '#d4b44a';
+    ctx.lineWidth = Math.max(1.4, L * 0.036);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(halfL * 0.56, -halfH * 0.82);
+    ctx.quadraticCurveTo(halfL * 0.88, -halfH * 1.12, halfL * 1.14, -halfH * 0.96);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(128, 102, 34, 0.5)';
+    ctx.lineWidth = Math.max(0.6, L * 0.014);
     ctx.stroke();
   }
 }

@@ -160,11 +160,17 @@ export class EagleRay {
     drawCreatureShadow(ctx, this.pos.x, this.pos.y, (isManta ? 88 : 75) * this.scale, tankHeight, 0.32, 10, sandY);
   }
 
-  public draw(ctx: CanvasRenderingContext2D, isSelected: boolean = false): void {
+  public draw(
+    ctx: CanvasRenderingContext2D,
+    isSelected: boolean = false,
+    causticTime: number = 0,
+    causticStrength: number = 0
+  ): void {
     const isManta = this.species.id === 'manta-ray';
+    const isBlueSpot = this.species.id === 'blue-spotted-ray';
     ctx.save();
     // Subtle vertical heave in sync with wing downstroke (downstroke lifts body!)
-    const bodyHeave = -Math.cos(this.wingPhase) * (isManta ? 3.5 : 2.8) * this.scale;
+    const bodyHeave = -Math.cos(this.wingPhase) * (isManta ? 3.5 : isBlueSpot ? 2.0 : 2.8) * this.scale;
     ctx.translate(this.pos.x, this.pos.y + bodyHeave);
 
     const effectivePitch = this.pitch * (this.targetFacing >= 0 ? 1 : -1);
@@ -180,19 +186,19 @@ export class EagleRay {
     const rootWave = Math.sin(this.wingPhase);
     const midWave = Math.sin(this.wingPhase - 0.55);
     const tipWave = Math.sin(this.wingPhase - 1.15);
-    const farSpan = isManta ? -44 : -35;
-    const nearSpan = isManta ? 38 : 30;
-    const farMidY = farSpan * 0.52 + midWave * (isManta ? 14 : 12);
-    const farTipY = farSpan + tipWave * (isManta ? 24 : 20);
-    const nearMidY = nearSpan * 0.52 + midWave * (isManta ? 13 : 11);
-    const nearTipY = nearSpan + tipWave * (isManta ? 22 : 18);
+    const farSpan = isManta ? -44 : isBlueSpot ? -21 : -35;
+    const nearSpan = isManta ? 38 : isBlueSpot ? 19 : 30;
+    const farMidY = farSpan * 0.52 + midWave * (isManta ? 14 : isBlueSpot ? 6.5 : 12);
+    const farTipY = farSpan + tipWave * (isManta ? 24 : isBlueSpot ? 10 : 20);
+    const nearMidY = nearSpan * 0.52 + midWave * (isManta ? 13 : isBlueSpot ? 6 : 11);
+    const nearTipY = nearSpan + tipWave * (isManta ? 22 : isBlueSpot ? 9.5 : 18);
 
     // 1. Far-side soaring pectoral wing (rises & falls IN SYNC with near wing!)
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(24, -4);
     ctx.bezierCurveTo(
-      10, farSpan * 0.3 + rootWave * 8,
+      10, farSpan * 0.3 + rootWave * (isBlueSpot ? 4 : 8),
       -4, farMidY,
       -18, farTipY
     );
@@ -207,6 +213,10 @@ export class EagleRay {
       farGrad.addColorStop(0, '#101922');
       farGrad.addColorStop(0.65, '#1b2836');
       farGrad.addColorStop(1, '#263848');
+    } else if (isBlueSpot) {
+      farGrad.addColorStop(0, '#5a4e26');
+      farGrad.addColorStop(0.65, '#7c6e38');
+      farGrad.addColorStop(1, '#968749');
     } else {
       farGrad.addColorStop(0, '#13202e');
       farGrad.addColorStop(0.65, '#203347');
@@ -217,16 +227,30 @@ export class EagleRay {
     ctx.restore();
 
     // 2. Trailing slender whip tail with dorsal finlet & slight spine bulge
-    const tailLen = isManta ? -104 : -132;
+    const tailLen = isManta ? -104 : isBlueSpot ? -94 : -132;
     const tailW1 = Math.sin(this.wingPhase - 0.9) * 4;
     const tailW2 = Math.sin(this.wingPhase - 1.6) * 7.5;
     ctx.beginPath();
     ctx.moveTo(-36, 1);
     ctx.quadraticCurveTo(-72, tailW1, tailLen, tailW2);
-    ctx.strokeStyle = isManta ? 'rgba(20, 28, 38, 0.85)' : 'rgba(22, 34, 48, 0.88)';
-    ctx.lineWidth = 2.0;
+    ctx.strokeStyle = isManta
+      ? 'rgba(20, 28, 38, 0.85)'
+      : isBlueSpot
+        ? 'rgba(138, 124, 62, 0.92)'
+        : 'rgba(22, 34, 48, 0.88)';
+    ctx.lineWidth = isBlueSpot ? 3.2 : 2.0;
     ctx.lineCap = 'round';
     ctx.stroke();
+
+    // Twin iconic electric-blue lateral ribbon stripes along blue-spotted ray tail!
+    if (isBlueSpot) {
+      ctx.strokeStyle = '#3cb7f5';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-36, -0.5);
+      ctx.quadraticCurveTo(-68, tailW1 - 1.6, tailLen + 8, tailW2 - 0.8);
+      ctx.stroke();
+    }
 
     // Taper base of tail
     ctx.beginPath();
@@ -234,7 +258,7 @@ export class EagleRay {
     ctx.quadraticCurveTo(-48, 0, -64, tailW1 * 0.5 + 0.5);
     ctx.quadraticCurveTo(-48, 4.2, -33, 5.2);
     ctx.closePath();
-    ctx.fillStyle = isManta ? '#1b2733' : '#223345';
+    ctx.fillStyle = isManta ? '#1b2733' : isBlueSpot ? '#8c7e42' : '#223345';
     ctx.fill();
 
     // Small dorsal finlet at tail base
@@ -242,13 +266,13 @@ export class EagleRay {
     ctx.moveTo(-37, -1);
     ctx.quadraticCurveTo(-41, -7.5, -46, -1);
     ctx.closePath();
-    ctx.fillStyle = isManta ? '#1e2c3a' : '#293f54';
+    ctx.fillStyle = isManta ? '#1e2c3a' : isBlueSpot ? '#a49552' : '#293f54';
     ctx.fill();
 
     // Subtle pelvic fins beneath rear disc
     ctx.beginPath();
     ctx.ellipse(-30, 8.5, 9, 4.2, 0.25, 0, Math.PI * 2);
-    ctx.fillStyle = '#263848';
+    ctx.fillStyle = isBlueSpot ? '#7d703b' : '#263848';
     ctx.fill();
 
     // 3. Far-side curled cephalic lobe (Manta Ray horn)
@@ -302,6 +326,11 @@ export class EagleRay {
       rayGrad.addColorStop(0.32, '#223242');
       rayGrad.addColorStop(0.68, '#2d4154');
       rayGrad.addColorStop(1, '#1a2733');
+    } else if (isBlueSpot) {
+      rayGrad.addColorStop(0, '#786b36');
+      rayGrad.addColorStop(0.35, '#a2924c');
+      rayGrad.addColorStop(0.7, '#b5a45c');
+      rayGrad.addColorStop(1, '#6f6331');
     } else {
       rayGrad.addColorStop(0, '#182636');
       rayGrad.addColorStop(0.35, '#2b4359');
@@ -323,14 +352,37 @@ export class EagleRay {
     ctx.lineTo(-34, 4);
     ctx.quadraticCurveTo(8, 22, 46, 10);
     ctx.closePath();
-    ctx.fillStyle = isManta ? 'rgba(226, 236, 244, 0.72)' : 'rgba(226, 234, 240, 0.65)';
+    ctx.fillStyle = isManta ? 'rgba(226, 236, 244, 0.72)' : isBlueSpot ? 'rgba(242, 236, 214, 0.68)' : 'rgba(226, 234, 240, 0.65)';
     ctx.fill();
 
     // Subtle sunlit dorsal ridge highlight
-    ctx.fillStyle = 'rgba(182, 212, 234, 0.12)';
+    ctx.fillStyle = isBlueSpot ? 'rgba(232, 222, 174, 0.16)' : 'rgba(182, 212, 234, 0.12)';
     ctx.beginPath();
     ctx.ellipse(2, -9, 28, 4.8, -0.05, 0, Math.PI * 2);
     ctx.fill();
+
+    // Subtle animated dorsal caustic glints rippling across the back & upper wing
+    if (causticStrength > 0.01) {
+      const ca = Math.min(0.26, causticStrength * 0.68);
+      const drift = causticTime * 1.05;
+      const offset = this.pos.x * 0.025;
+      const glints = [
+        { x: -10 + Math.sin(drift + offset) * 14, y: -5 + Math.cos(drift * 0.9 + offset) * 4.5, rx: 12, ry: 2.9, rot: -0.18 },
+        { x: 14 + Math.sin(drift * 1.1 + offset + 2.2) * 12, y: -3 + Math.cos(drift * 0.8 + offset + 1.1) * 4, rx: 10.5, ry: 2.6, rot: 0.14 },
+        { x: 0 + Math.sin(drift * 0.82 + offset + 4.3) * 11, y: 11 + midWave * 4.5, rx: 13.5, ry: 3.1, rot: -0.08 }
+      ];
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      for (let i = 0; i < glints.length; i++) {
+        const g = glints[i];
+        const pulse = 0.55 + 0.45 * Math.sin(drift * 1.65 + offset + i * 2.1);
+        ctx.fillStyle = `rgba(210, 244, 252, ${(ca * pulse).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(g.x, g.y, g.rx, g.ry, g.rot, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
 
     if (isManta) {
       // Iconic pale silvery-white shoulder chevron flashes
@@ -349,6 +401,24 @@ export class EagleRay {
       ctx.moveTo(-12, nearTipY);
       ctx.quadraticCurveTo(-22, nearMidY * 0.92, -14, 11.5 + rootWave * 3);
       ctx.stroke();
+    } else if (isBlueSpot) {
+      // Iconic glowing electric sapphire oval spots across golden-olive disc
+      const blueSpots = [
+        { x: 20, y: -5, rx: 3.6, ry: 2.2 }, { x: 8, y: -6.5, rx: 4.0, ry: 2.4 },
+        { x: -5, y: -5.2, rx: 3.8, ry: 2.3 }, { x: -18, y: -2.8, rx: 3.1, ry: 2.0 },
+        { x: 14, y: 1.5, rx: 3.2, ry: 2.1 }, { x: 1, y: 2.4, rx: 3.9, ry: 2.4 },
+        { x: -12, y: 4.0, rx: 3.4, ry: 2.1 }, { x: 8, y: 9 + rootWave * 2, rx: 3.0, ry: 2.0 },
+        { x: -3, y: 11 + midWave * 2.5, rx: 3.2, ry: 2.0 }, { x: -14, y: 11.5 + midWave * 2.5, rx: 2.6, ry: 1.8 }
+      ];
+      for (const sp of blueSpots) {
+        ctx.fillStyle = '#2da8eb';
+        ctx.strokeStyle = 'rgba(130, 224, 255, 0.65)';
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.ellipse(sp.x, sp.y, sp.rx, sp.ry, -0.06, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
     } else {
       // Ocellated white ring spots scattered across back & wing
       const rings = [

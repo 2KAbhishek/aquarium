@@ -21,7 +21,10 @@ const NAME_POOL: readonly string[] = [
   'Reed', 'Sage', 'Terra', 'Vale', 'Willow', 'Xeno', 'Zinnia', 'Aster',
   'Birch', 'Clover', 'Dusk', 'Fern', 'Glint', 'Heath', 'Ivory', 'Juniper',
   'Kestrel', 'Lumen', 'Marlow', 'Nero', 'Orchid', 'Pippin', 'Rory', 'Sorrel',
-  'Topaz', 'Vervain', 'Wisp', 'Zephyra', 'Brisa', 'Cael', 'Dori', 'Etta'
+  'Topaz', 'Vervain', 'Wisp', 'Zephyra', 'Brisa', 'Cael', 'Dori', 'Etta',
+  'Mochi', 'Taro', 'Saffi', 'Kiri', 'Toby', 'Zuzu', 'Lotti', 'Milo',
+  'Pebble', 'Remy', 'Sunny', 'Suki', 'Biscuit', 'Clementine', 'Ghibli', 'Mango',
+  'Ollie', 'Pippy', 'Rosie', 'Sprig', 'Tinsel', 'Waffles', 'Yuzu', 'Koko'
 ];
 
 // Deduplicate the pool once in case of repeats

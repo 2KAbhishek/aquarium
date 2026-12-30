@@ -19,6 +19,7 @@ import { TrueCrab } from '../entities/TrueCrab.ts';
 import { Nautilus } from '../entities/Nautilus.ts';
 import { SeaDragon } from '../entities/SeaDragon.ts';
 import { Nudibranch } from '../entities/Nudibranch.ts';
+import { Axolotl } from '../entities/Axolotl.ts';
 import { nameRegistry } from '../config/NameGenerator.ts';
 import { Vector2D } from '../physics/Vector2D.ts';
 import { soundManager } from '../audio/SoundManager.ts';
@@ -27,12 +28,13 @@ type TaxonClassId =
   | 'all'
   | 'actinopterygii'
   | 'chondrichthyes'
+  | 'reptilia'
+  | 'amphibia'
   | 'cephalopoda'
   | 'malacostraca'
   | 'gastropoda'
   | 'asteroidea'
-  | 'cnidaria'
-  | 'reptilia';
+  | 'cnidaria';
 
 interface TaxonGroupDef {
   id: Exclude<TaxonClassId, 'all'>;
@@ -63,6 +65,13 @@ const TAXON_GROUPS: readonly TaxonGroupDef[] = [
     heading: 'Class Reptilia',
     phylum: 'Chordata · Marine Reptiles',
     categories: ['turtle']
+  },
+  {
+    id: 'amphibia',
+    label: 'Amphibia',
+    heading: 'Class Amphibia',
+    phylum: 'Chordata · Aquatic Amphibians',
+    categories: ['axolotl']
   },
   {
     id: 'cephalopoda',
@@ -115,6 +124,7 @@ function getOrderBadge(cat: CreatureCategory): string {
     shark: 'Carcharhiniformes',
     ray: 'Myliobatiformes',
     turtle: 'Testudines',
+    axolotl: 'Urodela · Caudata',
     octopus: 'Octopoda',
     cuttlefish: 'Sepiida',
     squid: 'Teuthida',
@@ -526,9 +536,12 @@ export class AddFishModal {
       case 'turtle':
         this.previewEntity = new SeaTurtle(spec, cx, cy, { scale: this.selectedScale * 0.92 });
         break;
+      case 'axolotl':
+        this.previewEntity = new Axolotl(spec, cx, cy + 4, { scale: this.selectedScale * 1.15 });
+        break;
       case 'ray':
         this.previewEntity = new EagleRay(spec, cx + 4, cy, {
-          scale: this.selectedScale * (spec.id === 'manta-ray' ? 0.72 : 0.82)
+          scale: this.selectedScale * (spec.id === 'manta-ray' ? 0.72 : spec.id === 'blue-spotted-ray' ? 1.0 : 0.82)
         });
         break;
       case 'seahorse':
@@ -607,6 +620,11 @@ export class AddFishModal {
         } else if (e instanceof SeaTurtle) {
           e.pos.set(w * 0.5, h * 0.5);
           e.strokePhase += delta * 2.0;
+          e.draw(ctx, false);
+        } else if (e instanceof Axolotl) {
+          e.pos.set(w * 0.52, h * 0.5);
+          e.swimPhase += delta * 2.8;
+          e.gillPhase += delta * 2.4;
           e.draw(ctx, false);
         } else if (e instanceof EagleRay) {
           e.pos.set(w * 0.52, h * 0.5);

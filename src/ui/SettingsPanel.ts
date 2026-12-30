@@ -169,6 +169,7 @@ export class SettingsPanel {
 
       <div class="settings-footer">
         <button class="btn-soft" id="randomizeTankBtn" title="Generate a fresh layout">Randomize</button>
+        <button class="btn-soft" id="shareTankBtn" title="Copy shareable tank link">Share</button>
         <button class="btn-soft" id="snapshotTankBtn" title="Save PNG screenshot">Snapshot</button>
         <button class="btn-soft btn-soft-muted" id="resetSettingsBtn" title="Restore defaults">Reset</button>
       </div>
@@ -336,6 +337,47 @@ export class SettingsPanel {
     this.drawer.querySelector('#randomizeTankBtn')?.addEventListener('click', () => {
       soundManager.init();
       this.aquarium.randomizeTank();
+    });
+
+    this.drawer.querySelector('#shareTankBtn')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLButtonElement;
+      const url = this.aquarium.getShareUrl();
+      let copied = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(url);
+          copied = true;
+        }
+      } catch {
+        copied = false;
+      }
+      if (!copied) {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          copied = document.execCommand('copy');
+        } catch {
+          copied = false;
+        }
+        ta.remove();
+      }
+      if (copied) {
+        window.history.replaceState(null, '', url);
+        btn.textContent = 'Copied!';
+        btn.classList.add('is-copied');
+        window.setTimeout(() => {
+          btn.textContent = 'Share';
+          btn.classList.remove('is-copied');
+        }, 1800);
+      } else {
+        window.history.replaceState(null, '', url);
+        window.prompt('Copy this shareable tank link:', url);
+      }
     });
 
     this.drawer.querySelector('#snapshotTankBtn')?.addEventListener('click', () => {

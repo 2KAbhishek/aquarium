@@ -67,7 +67,21 @@ export type FishSpeciesId =
   | 'blue-nudibranch'
   | 'spanish-dancer'
   | 'cleaner-shrimp'
-  | 'dumbo-octopus';
+  | 'dumbo-octopus'
+  // Iconic Real Aquarium & Pop-Culture Species
+  | 'axolotl'
+  | 'blue-spotted-ray'
+  | 'red-knobbed-star'
+  | 'three-stripe-damsel'
+  | 'clown-triggerfish'
+  | 'longhorn-cowfish'
+  | 'regal-angelfish'
+  | 'flame-angelfish'
+  | 'pajama-cardinal'
+  | 'clown-loach'
+  | 'purple-tang'
+  | 'goldfish'
+  | 'glass-catfish';
 
 export type BodyShape =
   | 'torpedo'
@@ -94,7 +108,8 @@ export type BodyShape =
   | 'true-crab'
   | 'nautilus'
   | 'seadragon'
-  | 'nudibranch';
+  | 'nudibranch'
+  | 'axolotl';
 
 export type FinType =
   | 'rounded'
@@ -138,7 +153,17 @@ export type PatternType =
   | 'tuskfish-bars'
   | 'firefish-fade'
   | 'banggai-bars'
-  | 'boxfish-dots';
+  | 'boxfish-dots'
+  | 'three-stripe'
+  | 'trigger-clown'
+  | 'cowfish-dots'
+  | 'regal-angel'
+  | 'flame-angel'
+  | 'pajama-dots'
+  | 'clown-loach'
+  | 'purple-tang'
+  | 'goldfish-calico'
+  | 'glass-cat';
 
 export type CreatureCategory =
   | 'fish'
@@ -159,7 +184,8 @@ export type CreatureCategory =
   | 'true-crab'
   | 'nautilus'
   | 'seadragon'
-  | 'nudibranch';
+  | 'nudibranch'
+  | 'axolotl';
 
 export type PreferredDepth = 'top' | 'middle' | 'bottom' | 'all' | 'sand';
 
