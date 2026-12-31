@@ -38,6 +38,7 @@ import { CausticsRenderer } from '../canvas/CausticsRenderer.ts';
 import { GodRaysRenderer } from '../canvas/GodRaysRenderer.ts';
 import { SPECIES_CATALOG } from '../species/SpeciesRegistry.ts';
 import { soundManager } from '../audio/SoundManager.ts';
+import { getGroundDepthScale, getGroundLaneY } from '../entities/EntityUtils.ts';
 
 export { THEMES };
 
@@ -709,7 +710,8 @@ export class AquariumCanvas {
     }
 
     for (const id of list) {
-      this.addEntity(id);
+      const randomScale = Math.round((0.78 + Math.random() * 0.44) * 100) / 100;
+      this.addEntity(id, { scale: randomScale });
     }
     this.onStatsChange?.({ fps: this.fps, fishCount: this.getTotalCreatureCount() });
   }
@@ -824,7 +826,7 @@ export class AquariumCanvas {
     const surfaceY = this.decorRenderer.getSurfaceY(this.height);
     const padX = Math.max(90, this.width * 0.12);
     const yMin = surfaceY + 70;
-    const yMax = Math.max(yMin + 60, this.height - Math.max(132, this.height * 0.21));
+    const yMax = Math.max(yMin + 60, this.height - Math.max(164, this.height * 0.24));
     const spawnPt = this.pickSpacedSwimmerPoint(padX, yMin, yMax, spec.baseLength * 0.55);
     const x = spawnPt.x;
     const y = spawnPt.y;
@@ -854,27 +856,33 @@ export class AquariumCanvas {
       }
       case 'mantis-shrimp': {
         const mx = this.pickSpacedBottomX(0.12, 0.88, 36);
-        const mantis = new MantisShrimp(spec, mx, this.decorRenderer.getSandY(mx, this.height, this.width), options);
+        const lane = Math.random();
+        const my = getGroundLaneY(this.decorRenderer.getSandY(mx, this.height, this.width), lane) + 2;
+        const mantis = new MantisShrimp(spec, mx, my, { ...options, depthLane: lane });
         this.mantisShrimps.push(mantis);
         entity = mantis;
         break;
       }
       case 'true-crab': {
         const cx = this.pickSpacedBottomX(0.1, 0.9, 34);
-        const tcrab = new TrueCrab(spec, cx, this.decorRenderer.getSandY(cx, this.height, this.width), options);
+        const lane = Math.random();
+        const cy = getGroundLaneY(this.decorRenderer.getSandY(cx, this.height, this.width), lane) + 2;
+        const tcrab = new TrueCrab(spec, cx, cy, { ...options, depthLane: lane });
         this.trueCrabs.push(tcrab);
         entity = tcrab;
         break;
       }
       case 'nudibranch': {
         const nx = this.pickSpacedBottomX(0.12, 0.88, 28);
-        const nudi = new Nudibranch(spec, nx, this.decorRenderer.getSandY(nx, this.height, this.width), options);
+        const lane = Math.random();
+        const ny = getGroundLaneY(this.decorRenderer.getSandY(nx, this.height, this.width), lane) + 1;
+        const nudi = new Nudibranch(spec, nx, ny, { ...options, depthLane: lane });
         this.nudibranchs.push(nudi);
         entity = nudi;
         break;
       }
       case 'eel': {
-        const eel = new Eel(spec, x, Math.max(this.height * 0.48, y), options);
+        const eel = new Eel(spec, x, Math.max(this.height * 0.46, y), options);
         this.eels.push(eel);
         entity = eel;
         break;
@@ -888,7 +896,9 @@ export class AquariumCanvas {
       }
       case 'starfish': {
         const sx = this.pickSpacedBottomX(0.1, 0.9, 30);
-        const star = new Starfish(spec, sx, this.decorRenderer.getSandY(sx, this.height, this.width) + 8, options);
+        const lane = Math.random();
+        const sy = getGroundLaneY(this.decorRenderer.getSandY(sx, this.height, this.width), lane) + 1;
+        const star = new Starfish(spec, sx, sy, { ...options, depthLane: lane });
         this.starfishes.push(star);
         entity = star;
         break;
@@ -907,7 +917,9 @@ export class AquariumCanvas {
       }
       case 'shrimp': {
         const sx = this.pickSpacedBottomX(0.12, 0.88, 30);
-        const shrimp = new CoralShrimp(spec, sx, this.decorRenderer.getSandY(sx, this.height, this.width), options);
+        const lane = Math.random();
+        const sy = getGroundLaneY(this.decorRenderer.getSandY(sx, this.height, this.width), lane) + 2;
+        const shrimp = new CoralShrimp(spec, sx, sy, { ...options, depthLane: lane });
         this.shrimps.push(shrimp);
         entity = shrimp;
         break;
@@ -920,7 +932,7 @@ export class AquariumCanvas {
         break;
       }
       case 'axolotl': {
-        const ay = Math.max(this.height * 0.52, y);
+        const ay = Math.max(this.height * 0.5, y);
         const axolotl = new Axolotl(spec, x, ay, options);
         this.axolotls.push(axolotl);
         entity = axolotl;
@@ -942,7 +954,9 @@ export class AquariumCanvas {
       }
       case 'crab': {
         const cx = this.pickSpacedBottomX(0.12, 0.88, 32);
-        const crab = new HermitCrab(spec, cx, this.decorRenderer.getSandY(cx, this.height, this.width), options);
+        const lane = Math.random();
+        const cy = getGroundLaneY(this.decorRenderer.getSandY(cx, this.height, this.width), lane) + 1;
+        const crab = new HermitCrab(spec, cx, cy, { ...options, depthLane: lane });
         this.crabs.push(crab);
         entity = crab;
         break;
@@ -1172,7 +1186,7 @@ export class AquariumCanvas {
     const w = this.width;
     const h = this.height;
     const minY = this.decorRenderer.getSurfaceY(h) + 48;
-    const maxSwimmerY = h - Math.max(122, h * 0.19);
+    const maxSwimmerY = h - Math.max(156, h * 0.23);
 
     // 1. Swimmers on the same depth layer (fish + pelagic companions)
     const swimmers: { pos: Vector2D; vel: Vector2D; radius: number; depthLayer: number }[] = [];
@@ -1232,64 +1246,7 @@ export class AquariumCanvas {
         b.pos.y = Math.max(minY, Math.min(maxSwimmerY, b.pos.y - ny * nudge * 0.7));
       }
     }
-
-    // 2. Bottom dwellers sharing the same sand band (horizontal anti-stacking)
-    const ground: {
-      pos: Vector2D;
-      vel: Vector2D;
-      radius: number;
-      weight: number;
-      targetFacing?: number;
-      setFacing?: (dir: number) => void;
-    }[] = [];
-
-    for (const c of this.crabs) {
-      ground.push({ pos: c.pos, vel: c.vel, radius: 26 * c.scale, weight: 1, targetFacing: c.targetFacing, setFacing: (d) => { c.targetFacing = d; } });
-    }
-    for (const c of this.trueCrabs) {
-      ground.push({ pos: c.pos, vel: c.vel, radius: 29 * c.scale, weight: 1, targetFacing: c.targetFacing, setFacing: (d) => { c.targetFacing = d; } });
-    }
-    for (const s of this.shrimps) {
-      ground.push({ pos: s.pos, vel: s.vel, radius: 25 * s.scale, weight: 1, targetFacing: s.targetFacing, setFacing: (d) => { s.targetFacing = d; } });
-    }
-    for (const m of this.mantisShrimps) {
-      ground.push({ pos: m.pos, vel: m.vel, radius: 33 * m.scale, weight: 1, targetFacing: m.targetFacing, setFacing: (d) => { m.targetFacing = d; } });
-    }
-    for (const n of this.nudibranchs) {
-      ground.push({ pos: n.pos, vel: n.vel, radius: 23 * n.scale, weight: 0.7, targetFacing: n.targetFacing, setFacing: (d) => { n.targetFacing = d; } });
-    }
-    for (const st of this.starfishes) {
-      ground.push({ pos: st.pos, vel: st.vel, radius: 24 * st.scale, weight: 0.18 });
-    }
-
-    const gPad = Math.max(48, Math.min(72, w * 0.06));
-    for (let i = 0; i < ground.length; i++) {
-      const a = ground[i];
-      for (let j = i + 1; j < ground.length; j++) {
-        const b = ground[j];
-        const minGap = (a.radius + b.radius) * 1.06;
-        let dx = a.pos.x - b.pos.x;
-        if (Math.abs(dx) >= minGap) continue;
-        if (Math.abs(dx) < 0.01) dx = i % 2 === 0 ? 1 : -1;
-
-        const dir = dx >= 0 ? 1 : -1;
-        const overlap = minGap - Math.abs(dx);
-        const totalW = a.weight + b.weight || 1;
-        const shift = Math.min(1.4, overlap * 0.14 * dtScale);
-
-        a.pos.x = Math.max(gPad, Math.min(w - gPad, a.pos.x + dir * shift * (a.weight / totalW)));
-        b.pos.x = Math.max(gPad, Math.min(w - gPad, b.pos.x - dir * shift * (b.weight / totalW)));
-
-        if (a.setFacing && overlap > 6 && a.vel.x * dir < 0) {
-          a.setFacing(dir);
-          a.vel.x = Math.abs(a.vel.x) * dir;
-        }
-        if (b.setFacing && overlap > 6 && b.vel.x * dir > 0) {
-          b.setFacing(-dir);
-          b.vel.x = -Math.abs(b.vel.x) * dir;
-        }
-      }
-    }
+    // Bottom dwellers roam across independent 2D depth lanes and naturally pass past each other
   }
 
   private parallaxX: number = 0;
@@ -1302,7 +1259,7 @@ export class AquariumCanvas {
     const s = this.settings;
     const isBio = this.lightingMode === 'bioluminescent';
     const surfaceY = this.decorRenderer.getSurfaceY(h);
-    const sandApproxTop = h - Math.max(128, h * 0.195);
+    const sandApproxTop = h - Math.max(166, h * 0.265);
 
     // Subtle damped viewer parallax (-1..1): follows pointer or gently breathes while idle
     const targetParallax = this.mousePos
@@ -1401,7 +1358,49 @@ export class AquariumCanvas {
       ctx.fillRect(0, surfaceY, w, h - surfaceY);
     }
 
-    // 9. Offscreen-Cached Sloping Sand Bed (3 terraced planes), Rocks, Driftwood & Airstones
+    // 8b. Recessed Back & Mid Sand Terraces + Back Rocks/Coral/Driftwood (parallax floor depth!)
+    const backSandParallax = this.parallaxX * -4.2;
+    this.decorRenderer.drawBackSandAndRocks(ctx, backSandParallax);
+
+    type GroundCreature = HermitCrab | TrueCrab | CoralShrimp | MantisShrimp | Nudibranch | Starfish;
+    const backGround: GroundCreature[] = [];
+    const frontGround: GroundCreature[] = [];
+    const pushGround = (entity: GroundCreature) => {
+      if (entity.depthLane < 0.35) backGround.push(entity);
+      else frontGround.push(entity);
+    };
+    for (const star of this.starfishes) pushGround(star);
+    for (const nudi of this.nudibranchs) pushGround(nudi);
+    for (const crab of this.crabs) pushGround(crab);
+    for (const tcrab of this.trueCrabs) pushGround(tcrab);
+    for (const shrimp of this.shrimps) pushGround(shrimp);
+    for (const mantis of this.mantisShrimps) pushGround(mantis);
+    backGround.sort((a, b) => a.pos.y - b.pos.y);
+    frontGround.sort((a, b) => a.pos.y - b.pos.y);
+
+    const drawGroundCreature = (entity: GroundCreature, isBack: boolean) => {
+      const depthScale = getGroundDepthScale(entity.depthLane);
+      const laneParallax = backSandParallax * Math.max(0, 1 - entity.depthLane * 2.85);
+      ctx.save();
+      if (isBack) {
+        ctx.globalAlpha = Math.min(0.92, 0.76 + entity.depthLane * 0.45);
+      }
+      ctx.translate(entity.pos.x + laneParallax, entity.pos.y);
+      ctx.scale(depthScale, depthScale);
+      ctx.translate(-entity.pos.x, -entity.pos.y);
+      if (s.showShadows) {
+        entity.drawShadow(ctx, h);
+      }
+      entity.draw(ctx, this.selectedEntity === entity);
+      ctx.restore();
+    };
+
+    // 8c. Back-lane bottom dwellers walking on the recessed sand shelf behind the foreground ridge
+    for (let i = 0; i < backGround.length; i++) {
+      drawGroundCreature(backGround[i], true);
+    }
+
+    // 9. Offscreen-Cached Foreground Sloping Sand Bed, Front Rocks, Gravel & Airstones
     this.decorRenderer.drawSandAndHardscape(ctx);
 
     // 10. Perspective-Flattened Dancing Caustics RIGHT ON the Sand & Lower Rocks!
@@ -1417,36 +1416,33 @@ export class AquariumCanvas {
       this.getSandYBound
     );
 
-    // 11. Cached Soft Ground Shadows
+    // 11. Cached Soft Ground Shadows for Swimmers (bottom dwellers render shadows with their depth layer)
     if (s.showShadows) {
       for (const entity of this.getAllEntities()) {
-        if (!(entity instanceof Jellyfish)) {
-          const sandY = this.decorRenderer.getSandY(entity.pos.x, h, w);
-          if (entity instanceof Fish) {
-            entity.drawShadow(ctx, h, sandY, s.creatureScale);
-          } else if (
-            entity instanceof HermitCrab ||
-            entity instanceof TrueCrab ||
-            entity instanceof CoralShrimp ||
-            entity instanceof MantisShrimp ||
-            entity instanceof Nudibranch ||
-            entity instanceof Starfish
-          ) {
-            entity.drawShadow(ctx, h);
-          } else {
-            entity.drawShadow(ctx, h, sandY);
-          }
+        if (
+          entity instanceof Jellyfish ||
+          entity instanceof HermitCrab ||
+          entity instanceof TrueCrab ||
+          entity instanceof CoralShrimp ||
+          entity instanceof MantisShrimp ||
+          entity instanceof Nudibranch ||
+          entity instanceof Starfish
+        ) {
+          continue;
+        }
+        const sandY = this.decorRenderer.getSandY(entity.pos.x, h, w);
+        if (entity instanceof Fish) {
+          entity.drawShadow(ctx, h, sandY, s.creatureScale);
+        } else {
+          entity.drawShadow(ctx, h, sandY);
         }
       }
     }
 
-    // 12. Bottom Scavengers, Sea Slugs & Sea Stars on Sand Dunes
-    for (const star of this.starfishes) star.draw(ctx, this.selectedEntity === star);
-    for (const nudi of this.nudibranchs) nudi.draw(ctx, this.selectedEntity === nudi);
-    for (const crab of this.crabs) crab.draw(ctx, this.selectedEntity === crab);
-    for (const tcrab of this.trueCrabs) tcrab.draw(ctx, this.selectedEntity === tcrab);
-    for (const shrimp of this.shrimps) shrimp.draw(ctx, this.selectedEntity === shrimp);
-    for (const mantis of this.mantisShrimps) mantis.draw(ctx, this.selectedEntity === mantis);
+    // 12. Mid/Front-lane Bottom Scavengers, Sea Slugs & Sea Stars (painter-sorted by Y)
+    for (let i = 0; i < frontGround.length; i++) {
+      drawGroundCreature(frontGround[i], false);
+    }
 
     // 13. Food Pellets & Crumbs
     this.foodManager.draw(ctx);

@@ -84,8 +84,9 @@ export class EagleRay {
     this.vel.x += this.facing * (isManta ? 0.02 : 0.025) * dtScale;
     this.vel.mult(Math.pow(0.98, dtScale));
 
+    const floorY = h - Math.max(184, h * 0.258);
     if (this.pos.y < 110) this.vel.y += 0.04 * dtScale;
-    if (this.pos.y > h - 180) this.vel.y -= 0.04 * dtScale;
+    if (this.pos.y > floorY - 24) this.vel.y -= 0.04 * dtScale;
 
     const pad = 125 * this.scale;
     if (this.pos.x < pad) {
@@ -116,8 +117,8 @@ export class EagleRay {
     if (this.pos.y < 75) {
       this.pos.y = 75;
       this.vel.y = Math.abs(this.vel.y) * 0.5 + 0.1;
-    } else if (this.pos.y > h - 160) {
-      this.pos.y = h - 160;
+    } else if (this.pos.y > floorY) {
+      this.pos.y = floorY;
       this.vel.y = -Math.abs(this.vel.y) * 0.5 - 0.1;
     }
 

@@ -79,9 +79,10 @@ export class Seahorse {
     this.vel.y += bob * 0.1 * dtScale;
     this.vel.mult(Math.pow(0.97, dtScale));
 
-    // Prefer bottom-half depth near plants
+    // Prefer bottom-half depth near plants, safely above the taller sand bed
+    const floorY = h - Math.max(170, h * 0.242);
     if (this.pos.y < h * 0.45) this.vel.y += 0.03 * dtScale;
-    if (this.pos.y > h - 165) this.vel.y -= 0.03 * dtScale;
+    if (this.pos.y > floorY - 20) this.vel.y -= 0.03 * dtScale;
 
     const pad = 80 * this.scale;
     if (this.pos.x < pad) {
@@ -112,8 +113,8 @@ export class Seahorse {
     if (this.pos.y < 90) {
       this.pos.y = 90;
       this.vel.y = Math.abs(this.vel.y) * 0.5 + 0.1;
-    } else if (this.pos.y > h - 150) {
-      this.pos.y = h - 150;
+    } else if (this.pos.y > floorY) {
+      this.pos.y = floorY;
       this.vel.y = -Math.abs(this.vel.y) * 0.5 - 0.1;
     }
 

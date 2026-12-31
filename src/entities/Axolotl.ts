@@ -123,7 +123,7 @@ export class Axolotl {
       0.85
     );
     if (clampedDir !== 0) this.targetFacing = clampedDir;
-    this.pos.y = Math.max(92, Math.min(h - 135, this.pos.y));
+    this.pos.y = Math.max(92, Math.min(floorY, this.pos.y));
 
     if (this.turnLockTimer > 0) this.turnLockTimer -= delta;
     if (this.pos.x > pad + 18 && this.pos.x < w - pad - 18 && this.turnLockTimer <= 0) {

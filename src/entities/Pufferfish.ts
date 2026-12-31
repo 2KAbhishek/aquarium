@@ -99,8 +99,9 @@ export class Pufferfish {
       this.vel.x -= 0.2 * dtScale;
     }
 
+    const floorY = h - Math.max(168, h * 0.24);
     if (this.pos.y < 100) this.vel.y += 0.08 * dtScale;
-    if (this.pos.y > h - 165) this.vel.y -= 0.08 * dtScale;
+    if (this.pos.y > floorY - 20) this.vel.y -= 0.08 * dtScale;
 
     this.pos.x += this.vel.x * dtScale;
     this.pos.y += this.vel.y * dtScale;
@@ -121,8 +122,8 @@ export class Pufferfish {
     if (this.pos.y < 75) {
       this.pos.y = 75;
       this.vel.y = Math.abs(this.vel.y) * 0.5 + 0.1;
-    } else if (this.pos.y > h - 148) {
-      this.pos.y = h - 148;
+    } else if (this.pos.y > floorY) {
+      this.pos.y = floorY;
       this.vel.y = -Math.abs(this.vel.y) * 0.5 - 0.1;
     }
 

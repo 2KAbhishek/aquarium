@@ -99,7 +99,7 @@ export class BoidsManager {
 
     // 7. Gentle preferred depth band nudge (creates natural layered calm composition!)
     const swimTop = surfaceY + 46;
-    const swimBot = tankHeight - Math.max(96, tankHeight * 0.16);
+    const swimBot = tankHeight - Math.max(156, tankHeight * 0.23);
     const swimSpan = Math.max(120, swimBot - swimTop);
     if (fish.species.preferredDepth === 'top' && fish.pos.y > swimTop + swimSpan * 0.42) {
       steer.y -= 0.22;
@@ -130,7 +130,7 @@ export class BoidsManager {
     const halfLen = fish.species.baseLength * fish.scale * 0.72;
     const padX = Math.max(120, halfLen + 62);
     const padTop = surfaceY + 56;
-    const padBottom = Math.max(118, h * 0.17);
+    const padBottom = Math.max(166, h * 0.245);
 
     const lookAheadX = fish.pos.x + fish.vel.x * 26;
     const lookAheadY = fish.pos.y + fish.vel.y * 22;

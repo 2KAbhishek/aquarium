@@ -7,7 +7,8 @@ import {
   drawSelectionReticle,
   isPointInRadius,
   seekAndEatGroundFood,
-  drawGroundShadow
+  drawGroundShadow,
+  getGroundLaneY
 } from './EntityUtils.ts';
 
 /**
@@ -30,6 +31,8 @@ export class HermitCrab {
   public targetFacing: number = 1;
   public scale: number = 1.0;
   public depthLayer: number = 2;
+  public depthLane: number = Math.random();
+  private depthTarget: number = this.depthLane;
 
   public hunger: number = 80;
   public mood: FishMood = 'happy';
@@ -47,13 +50,17 @@ export class HermitCrab {
     species: FishSpeciesDefinition,
     x: number,
     y: number,
-    options?: { id?: string; name?: string; scale?: number }
+    options?: { id?: string; name?: string; scale?: number; depthLane?: number }
   ) {
     this.id = options?.id || 'crab_' + Math.random().toString(36).substring(2, 9);
     this.species = species;
     this.name = nameRegistry.claim(options?.name, species.name);
     this.scale = options?.scale || 0.95 + Math.random() * 0.2;
     this.shellHue = Math.random();
+    if (options?.depthLane !== undefined) {
+      this.depthLane = options.depthLane;
+      this.depthTarget = options.depthLane;
+    }
 
     this.pos = new Vector2D(x, y);
     this.targetFacing = Math.random() > 0.5 ? 1 : -1;
@@ -69,7 +76,8 @@ export class HermitCrab {
     getSandY?: (x: number) => number
   ): void {
     const dt = Math.min(0.05, delta);
-    const sandTop = (getSandY ? getSandY(this.pos.x) : h - 62) + 2;
+    const baseSand = getSandY ? getSandY(this.pos.x) : h - 150;
+    const sandTop = getGroundLaneY(baseSand, this.depthLane) + 2;
     this.pos.y = sandTop;
     this.antennaPhase += dt * 3.1;
 
@@ -94,6 +102,7 @@ export class HermitCrab {
         if (this.isWalking) {
           this.targetFacing = Math.random() > 0.5 ? 1 : -1;
           this.vel.x = this.targetFacing * (0.2 + Math.random() * 0.35);
+          this.depthTarget = Math.random();
           this.walkTimer = 2.2 + Math.random() * 3.5;
         } else {
           this.vel.x = 0;
@@ -115,6 +124,7 @@ export class HermitCrab {
 
     if (this.isWalking) {
       this.pos.x += this.vel.x * dt * 48;
+      this.depthLane += (this.depthTarget - this.depthLane) * Math.min(1, dt * 0.38);
       this.legPhase += dt * 8.6;
       this.clawPinch = 0.08 + Math.abs(Math.sin(this.legPhase * 0.48)) * 0.22;
     } else {

@@ -104,9 +104,10 @@ export class Octopus {
     }
 
     // Gentle hover preference in lower-middle water column
+    const floorY = h - Math.max(168, h * 0.24);
     const dtScale = dt * 60;
     if (this.pos.y < h * 0.28) this.vel.y += 0.022 * dtScale;
-    if (this.pos.y > h - 165) this.vel.y -= 0.028 * dtScale;
+    if (this.pos.y > floorY - 22) this.vel.y -= 0.028 * dtScale;
 
     const padX = 95 * this.scale;
     if (this.pos.x < padX) {
@@ -126,7 +127,7 @@ export class Octopus {
     this.pos.y += this.vel.y * dt * 52;
 
     this.pos.x = Math.max(52, Math.min(w - 52, this.pos.x));
-    this.pos.y = Math.max(76, Math.min(h - 148, this.pos.y));
+    this.pos.y = Math.max(76, Math.min(floorY, this.pos.y));
 
     const targetYaw = this.targetFacing === 1 ? 0 : Math.PI;
     this.yaw += (targetYaw - this.yaw) * Math.min(1, dt * 3.0);

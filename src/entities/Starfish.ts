@@ -6,12 +6,13 @@ import {
   drawFloatingHeart,
   drawSelectionReticle,
   isPointInRadius,
-  drawGroundShadow
+  drawGroundShadow,
+  getGroundLaneY
 } from './EntityUtils.ts';
 
 /**
- * Slow, meditative bottom-gliding Sea Star (Blue Linckia & Chocolate Chip Starfish)
- * conforming smoothly to the sand dune contour.
+ * Slow, meditative bottom-gliding Sea Star (Blue Linckia, Chocolate Chip & Red-Knobbed)
+ * roaming smoothly across the 2D sand bed contour.
  */
 export class Starfish {
   public id: string;
@@ -23,6 +24,8 @@ export class Starfish {
   public facing: number = 1;
   public scale: number = 1.0;
   public depthLayer: number = 2;
+  public depthLane: number = Math.random();
+  private depthTarget: number = this.depthLane;
 
   public hunger: number = 90;
   public mood: FishMood = 'happy';
@@ -36,12 +39,16 @@ export class Starfish {
     species: FishSpeciesDefinition,
     x: number,
     y: number,
-    options?: { id?: string; name?: string; scale?: number }
+    options?: { id?: string; name?: string; scale?: number; depthLane?: number }
   ) {
     this.id = options?.id || 'star_' + Math.random().toString(36).substring(2, 9);
     this.species = species;
     this.name = nameRegistry.claim(options?.name, species.name);
     this.scale = options?.scale || 0.9 + Math.random() * 0.25;
+    if (options?.depthLane !== undefined) {
+      this.depthLane = options.depthLane;
+      this.depthTarget = options.depthLane;
+    }
     this.pos = new Vector2D(x, y);
     this.vel = new Vector2D(0, 0);
   }
@@ -61,11 +68,13 @@ export class Starfish {
     if (this.pauseTimer <= 0) {
       this.pauseTimer = 3.0 + Math.random() * 5.0;
       this.dir = Math.random() > 0.5 ? 1 : -1;
+      this.depthTarget = Math.random();
     }
 
     const crawlSpeed = 0.085 * this.dir;
     this.vel.x = crawlSpeed;
     this.pos.x += crawlSpeed * dt * 50;
+    this.depthLane += (this.depthTarget - this.depthLane) * Math.min(1, dt * 0.14);
     const pad = 70;
     if (this.pos.x < pad) {
       this.pos.x = pad;
@@ -75,7 +84,8 @@ export class Starfish {
       this.dir = -1;
     }
 
-    this.pos.y = (getSandY ? getSandY(this.pos.x) : h - 62) + 1;
+    const baseSand = getSandY ? getSandY(this.pos.x) : h - 150;
+    this.pos.y = getGroundLaneY(baseSand, this.depthLane) + 1;
     this.facing = this.dir;
   }
 

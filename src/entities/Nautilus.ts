@@ -86,8 +86,9 @@ export class Nautilus {
       this.vel.y += (Math.random() - 0.5) * 0.14;
     }
 
+    const floorY = h - Math.max(178, h * 0.25);
     if (this.pos.y < h * 0.24) this.vel.y += 0.02 * dtScale;
-    if (this.pos.y > h - 175) this.vel.y -= 0.025 * dtScale;
+    if (this.pos.y > floorY - 22) this.vel.y -= 0.025 * dtScale;
 
     const pad = 95 * this.scale;
     if (this.pos.x < pad) {
@@ -108,7 +109,7 @@ export class Nautilus {
     const hit = clampBoundaryX(this.pos, this.vel, w, 58 * this.scale, 0.22, (t) => { this.turnLockTimer = t; }, 1.1);
     if (hit !== 0) this.targetFacing = hit;
 
-    this.pos.y = Math.max(84, Math.min(h - 156, this.pos.y));
+    this.pos.y = Math.max(84, Math.min(floorY, this.pos.y));
 
     if (this.turnLockTimer <= 0) {
       if (this.vel.x > 0.2 && this.targetFacing !== 1) {

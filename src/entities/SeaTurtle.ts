@@ -83,6 +83,7 @@ export class SeaTurtle {
     this.vel.mult(Math.pow(0.975, dtScale));
 
     this.breathTimer -= delta;
+    const floorY = h - Math.max(186, h * 0.26);
     if (this.breathTimer <= 0) {
       this.vel.y += -0.024 * dtScale;
       if (this.pos.y <= 75) {
@@ -92,7 +93,7 @@ export class SeaTurtle {
       }
     } else {
       if (this.pos.y < 120) this.vel.y += 0.02 * dtScale;
-      if (this.pos.y > h - 185) this.vel.y -= 0.03 * dtScale;
+      if (this.pos.y > floorY - 24) this.vel.y -= 0.03 * dtScale;
     }
 
     const pad = 110 * this.scale;
@@ -124,8 +125,8 @@ export class SeaTurtle {
     if (this.pos.y < 70) {
       this.pos.y = 70;
       this.vel.y = Math.abs(this.vel.y) * 0.5 + 0.1;
-    } else if (this.pos.y > h - 165) {
-      this.pos.y = h - 165;
+    } else if (this.pos.y > floorY) {
+      this.pos.y = floorY;
       this.vel.y = -Math.abs(this.vel.y) * 0.5 - 0.1;
     }
 

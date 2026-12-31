@@ -124,8 +124,9 @@ export class SeaDragon {
       this.vel.x -= 0.03 * dtScale;
     }
 
+    const floorY = h - Math.max(180, h * 0.252);
     if (this.pos.y < 115) this.vel.y += 0.025 * dtScale;
-    if (this.pos.y > h - 175) this.vel.y -= 0.025 * dtScale;
+    if (this.pos.y > floorY - 22) this.vel.y -= 0.025 * dtScale;
 
     this.vel.limit(0.68);
     this.pos.x += this.vel.x * dtScale;
@@ -143,7 +144,7 @@ export class SeaDragon {
     );
     if (hitWall !== 0) this.targetFacing = hitWall;
 
-    this.pos.y = Math.max(80, Math.min(h - 155, this.pos.y));
+    this.pos.y = Math.max(80, Math.min(floorY, this.pos.y));
 
     if (this.turnLockTimer <= 0) {
       if (this.vel.x > 0.18 && this.targetFacing !== 1) {

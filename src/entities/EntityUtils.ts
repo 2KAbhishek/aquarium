@@ -133,6 +133,21 @@ export function seekAndEatFood(
   return false;
 }
 
+/** Vertical sand-bed band offsets (relative to getSandY) so bottom dwellers roam in 2D from back terrace to front sand */
+export const GROUND_BAND_BACK = -34;
+export const GROUND_BAND_FRONT = 44;
+
+export function getGroundLaneY(sandY: number, lane: number): number {
+  const clamped = Math.max(0, Math.min(1, lane));
+  return sandY + GROUND_BAND_BACK + clamped * (GROUND_BAND_FRONT - GROUND_BAND_BACK);
+}
+
+/** Subtle perspective size scale across the 2D sand bed (back shelf ~0.78x -> front glass ~1.06x) */
+export function getGroundDepthScale(lane: number): number {
+  const clamped = Math.max(0, Math.min(1, lane));
+  return 0.78 + clamped * 0.28;
+}
+
 /**
  * Bottom-scavenger ground food-seeking & eating behavior (crabs & shrimps on sand).
  */
@@ -151,7 +166,7 @@ export function seekAndEatGroundFood(
 
   for (let i = 0; i < foods.length; i++) {
     const food = foods[i];
-    if (!food.eaten && food.y >= sandTop - 18) {
+    if (!food.eaten && food.y >= sandTop - 52) {
       const d = Math.abs(food.x - pos.x);
       if (d < minDist) {
         minDist = d;
@@ -266,7 +281,7 @@ export function drawGroundShadow(
   yOffset: number = 8
 ): void {
   ctx.save();
-  ctx.globalAlpha = 0.55;
+  ctx.globalAlpha *= 0.55;
   ctx.drawImage(
     getShadowSprite(),
     x - shadowW,

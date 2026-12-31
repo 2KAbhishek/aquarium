@@ -117,10 +117,11 @@ export class Jellyfish {
     }
 
     // Water surface tension & bottom avoidance
+    const floorY = h - Math.max(168, h * 0.24);
     if (this.pos.y < 85) {
       this.vel.y += 0.05 * dtScale; // Gently bob down from water surface
     }
-    if (this.pos.y > h - 175) {
+    if (this.pos.y > floorY - 26) {
       this.vel.y -= 0.05 * dtScale; // Gently rise from sand
     }
 
@@ -132,7 +133,7 @@ export class Jellyfish {
 
     // Soft clamp within tank
     this.pos.x = Math.max(pad * 0.6, Math.min(w - pad * 0.6, this.pos.x));
-    this.pos.y = Math.max(65, Math.min(h - 148, this.pos.y));
+    this.pos.y = Math.max(65, Math.min(floorY, this.pos.y));
 
     // Update trailing tentacles with follow-through physics
     const perpHeading = this.heading + Math.PI / 2;

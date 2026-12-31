@@ -7,7 +7,8 @@ import {
   drawSelectionReticle,
   isPointInRadius,
   seekAndEatGroundFood,
-  drawGroundShadow
+  drawGroundShadow,
+  getGroundLaneY
 } from './EntityUtils.ts';
 
 /**
@@ -27,6 +28,8 @@ export class MantisShrimp {
   public targetFacing: number = 1;
   public scale: number = 1.0;
   public depthLayer: number = 2;
+  public depthLane: number = Math.random();
+  private depthTarget: number = this.depthLane;
 
   public hunger: number = 84;
   public mood: FishMood = 'curious';
@@ -41,12 +44,16 @@ export class MantisShrimp {
     species: FishSpeciesDefinition,
     x: number,
     y: number,
-    options?: { id?: string; name?: string; scale?: number }
+    options?: { id?: string; name?: string; scale?: number; depthLane?: number }
   ) {
     this.id = options?.id || 'mantis_' + Math.random().toString(36).substring(2, 9);
     this.species = species;
     this.name = nameRegistry.claim(options?.name, species.name);
     this.scale = options?.scale || 0.92 + Math.random() * 0.2;
+    if (options?.depthLane !== undefined) {
+      this.depthLane = options.depthLane;
+      this.depthTarget = options.depthLane;
+    }
 
     this.pos = new Vector2D(x, y);
     this.targetFacing = Math.random() > 0.5 ? 1 : -1;
@@ -62,7 +69,8 @@ export class MantisShrimp {
     getSandY?: (x: number) => number
   ): void {
     const dt = Math.min(0.05, delta);
-    const sandTop = (getSandY ? getSandY(this.pos.x) : h - 62) + 2;
+    const baseSand = getSandY ? getSandY(this.pos.x) : h - 150;
+    const sandTop = getGroundLaneY(baseSand, this.depthLane) + 2;
     this.pos.y = sandTop;
     this.eyeScanPhase += dt * 2.2;
 
@@ -87,6 +95,7 @@ export class MantisShrimp {
         if (this.isWalking) {
           this.targetFacing = Math.random() > 0.5 ? 1 : -1;
           this.vel.x = this.targetFacing * (0.28 + Math.random() * 0.4);
+          this.depthTarget = Math.random();
           this.walkTimer = 1.8 + Math.random() * 3.0;
         } else {
           this.vel.x = 0;
@@ -108,6 +117,7 @@ export class MantisShrimp {
 
     if (this.isWalking) {
       this.pos.x += this.vel.x * dt * 52;
+      this.depthLane += (this.depthTarget - this.depthLane) * Math.min(1, dt * 0.42);
       this.legPhase += dt * 11.5;
     } else {
       // Gently ripple pleopods even while resting
