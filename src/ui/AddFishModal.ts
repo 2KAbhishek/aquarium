@@ -216,15 +216,6 @@ export class AddFishModal {
     return haystack.includes(q);
   }
 
-  private getFilteredSpecies(): FishSpeciesDefinition[] {
-    return SPECIES_LIST.filter((sp) => {
-      if (this.activeFilter !== 'all' && getTaxonForCategory(sp.category).id !== this.activeFilter) {
-        return false;
-      }
-      return this.matchesSearch(sp);
-    });
-  }
-
   private renderSpeciesCard(sp: FishSpeciesDefinition): string {
     return `
       <div class="species-card ${sp.id === this.selectedSpeciesId ? 'selected' : ''}" data-id="${sp.id}">
@@ -390,7 +381,7 @@ export class AddFishModal {
                 <em>${SPECIES_CATALOG[this.selectedSpeciesId].funFact}</em>
               </div>
 
-              <button type="button" class="btn btn-secondary modal-random-btn" id="addRandomCreatureBtn" title="Add a random creature from the current class filter">
+              <button type="button" class="btn btn-secondary modal-random-btn" id="addRandomCreatureBtn" title="Add a random creature with a random size from all species">
                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
                 <span>Add Random Creature</span>
               </button>
@@ -454,11 +445,12 @@ export class AddFishModal {
       }
     });
 
-    // Spawn a brand-new random creature (respecting active taxonomic filter) with a unique name
+    // Spawn a brand-new random creature from all available species (excluding current selection) with randomized size
     this.modal.querySelector('#addRandomCreatureBtn')?.addEventListener('click', () => {
-      const pool = this.getFilteredSpecies();
-      const pick = pool[Math.floor(Math.random() * pool.length)] || SPECIES_LIST[0];
-      const randomScale = Math.round((0.85 + Math.random() * 0.4) * 10) / 10;
+      const candidates = SPECIES_LIST.filter((s) => s.id !== this.selectedSpeciesId);
+      const pool = candidates.length > 0 ? candidates : SPECIES_LIST;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      const randomScale = Math.round((0.72 + Math.random() * 0.63) * 20) / 20;
 
       const entity = this.aquarium.addEntity(pick.id, { scale: randomScale });
       this.aquarium.selectedEntity = entity;
