@@ -148,6 +148,114 @@ export function getGroundDepthScale(lane: number): number {
   return 0.78 + clamped * 0.28;
 }
 
+export interface GroundRockCollider {
+  x: number;
+  baseY: number;
+  rx: number;
+  ry: number;
+  isBack: boolean;
+}
+
+export interface AirstoneSpot {
+  x: number;
+  y: number;
+  radius: number;
+}
+
+/**
+ * Smoothly steers a bottom-dwelling creature around solid rock footprints and airstone nozzles
+ * in 2D (x, depthLane) space so it walks cleanly behind or in front of boulders instead of
+ * clipping across vertical stone faces. Bottom creatures still pass through each other freely.
+ */
+export function resolveGroundObstacles(
+  pos: Vector2D,
+  vel: Vector2D,
+  depthLane: number,
+  depthTarget: number,
+  baseSand: number,
+  rocks: GroundRockCollider[] | undefined,
+  airstones: AirstoneSpot[] | undefined,
+  bodyRadius: number,
+  dt: number,
+  w: number,
+  padX: number
+): { depthLane: number; depthTarget: number; nearRock: boolean } {
+  let lane = depthLane;
+  let target = depthTarget;
+  let nearRock = false;
+  const laneSpan = GROUND_BAND_FRONT - GROUND_BAND_BACK;
+  const currY = getGroundLaneY(baseSand, lane);
+
+  if (rocks && rocks.length > 0) {
+    for (let i = 0; i < rocks.length; i++) {
+      const r = rocks[i];
+      const rxEff = r.rx + bodyRadius * 0.58;
+      const ryEff = r.ry + bodyRadius * 0.34;
+      const dx = pos.x - r.x;
+      const dy = currY - r.baseY;
+
+      const nx = dx / rxEff;
+      const ny = dy / ryEff;
+      const dSq = nx * nx + ny * ny;
+
+      if (dSq < 1.9 && dSq >= 1.0) {
+        nearRock = true;
+      }
+      if (dSq >= 1.05) continue;
+
+      nearRock = true;
+      // Pick the natural clear side in depthLane (back rocks prefer front; front rocks pick closest clear side)
+      const frontLane = Math.min(0.96, (r.baseY + ryEff + 2 - baseSand - GROUND_BAND_BACK) / laneSpan);
+      const backLane = Math.max(0.05, (r.baseY - ryEff - 2 - baseSand - GROUND_BAND_BACK) / laneSpan);
+      const hasFrontRoom = r.baseY + ryEff - baseSand <= GROUND_BAND_FRONT + 4;
+      const hasBackRoom = r.baseY - ryEff - baseSand >= GROUND_BAND_BACK - 4;
+
+      let chosenLane: number;
+      if (r.isBack && hasFrontRoom) {
+        chosenLane = dy < -4 && hasBackRoom ? backLane : frontLane;
+      } else if (dy >= 0 && hasFrontRoom) {
+        chosenLane = frontLane;
+      } else if (dy < 0 && hasBackRoom) {
+        chosenLane = backLane;
+      } else {
+        chosenLane = hasFrontRoom ? frontLane : backLane;
+      }
+
+      // Gently bend depth path around the rock footprint so movement curves organically
+      const blend = Math.min(1, dt * (dSq < 0.72 ? 5.2 : 2.8));
+      lane += (chosenLane - lane) * blend;
+      target = chosenLane;
+
+      // Soft horizontal nudge only if buried deep right inside the middle of a stone
+      if (dSq < 0.45 && Math.abs(dy) < r.ry * 0.6) {
+        const pushDir = dx >= 0 ? 1 : -1;
+        pos.x = Math.max(padX, Math.min(w - padX, pos.x + pushDir * dt * 28));
+        if (Math.abs(vel.x) < 0.08) vel.x = pushDir * 0.14;
+      }
+    }
+  }
+
+  // Gently route bottom dwellers off ceramic airstone nozzles (avoid sitting inside bubble columns)
+  if (airstones && airstones.length > 0) {
+    for (let i = 0; i < airstones.length; i++) {
+      const a = airstones[i];
+      const dx = pos.x - a.x;
+      const dy = currY - a.y;
+      const minR = a.radius + bodyRadius * 0.45;
+      if (Math.abs(dx) < minR && Math.abs(dy) < 16) {
+        const pushDir = dx >= 0 ? 1 : -1;
+        pos.x = Math.max(padX, Math.min(w - padX, pos.x + pushDir * dt * 22));
+      }
+    }
+  }
+
+  return {
+    depthLane: Math.max(0.03, Math.min(0.97, lane)),
+    depthTarget: Math.max(0.03, Math.min(0.97, target)),
+    nearRock
+  };
+}
+
 /**
  * Bottom-scavenger ground food-seeking & eating behavior (crabs & shrimps on sand).
  */

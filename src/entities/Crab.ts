@@ -8,7 +8,10 @@ import {
   isPointInRadius,
   seekAndEatGroundFood,
   drawGroundShadow,
-  getGroundLaneY
+  getGroundLaneY,
+  resolveGroundObstacles,
+  GroundRockCollider,
+  AirstoneSpot
 } from './EntityUtils.ts';
 
 /**
@@ -73,7 +76,9 @@ export class HermitCrab {
     w: number,
     h: number,
     foods: FoodPellet[],
-    getSandY?: (x: number) => number
+    getSandY?: (x: number) => number,
+    rocks?: GroundRockCollider[],
+    airstones?: AirstoneSpot[]
   ): void {
     const dt = Math.min(0.05, delta);
     const baseSand = getSandY ? getSandY(this.pos.x) : h - 150;
@@ -130,6 +135,27 @@ export class HermitCrab {
     } else {
       this.clawPinch += (0.04 + Math.max(0, Math.sin(this.antennaPhase * 0.7)) * 0.08 - this.clawPinch) * 0.1;
     }
+
+    const resolved = resolveGroundObstacles(
+      this.pos,
+      this.vel,
+      this.depthLane,
+      this.depthTarget,
+      baseSand,
+      rocks,
+      airstones,
+      24 * this.scale,
+      dt,
+      w,
+      pad
+    );
+    this.depthLane = resolved.depthLane;
+    this.depthTarget = resolved.depthTarget;
+    if (resolved.nearRock && !this.isWalking && !groundSeek.isSeeking) {
+      // Natural grazing/shelter pause slightly extended near stone crevices
+      this.walkTimer = Math.min(6.0, this.walkTimer + dt * 0.22);
+    }
+    this.pos.y = getGroundLaneY(getSandY ? getSandY(this.pos.x) : h - 150, this.depthLane) + 2;
 
     this.facing = this.targetFacing;
     if (this.heartTimer > 0) this.heartTimer -= dt;

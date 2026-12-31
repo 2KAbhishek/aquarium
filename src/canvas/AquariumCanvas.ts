@@ -131,6 +131,8 @@ export class AquariumCanvas {
   private vignetteCanvas: HTMLCanvasElement | null = null;
   private cachedVignetteKey: string = '';
   private wakesBuffer: WakeEmitter[] = [];
+  private sandPuffs: { x: number; y: number; vx: number; vy: number; r: number; life: number; maxLife: number; isBack: boolean }[] = [];
+  private sandPuffTimer: number = 0;
 
   public onSelectEntity?: (entity: AquaticEntity | null) => void;
   public onStatsChange?: (stats: { fps: number; fishCount: number }) => void;
@@ -1082,7 +1084,10 @@ export class AquariumCanvas {
     const surfaceY = this.decorRenderer.getSurfaceY(this.height);
     const s = this.settings;
 
-    this.foodManager.update(delta, this.height, s.currentStrength, this.getSandYBound);
+    const rocks = this.decorRenderer.getGroundObstacles();
+    const airstones = this.decorRenderer.getAirstonePositions();
+
+    this.foodManager.update(delta, this.height, s.currentStrength, this.getSandYBound, rocks);
     this.bubbleManager.update(
       delta,
       this.width,
@@ -1106,7 +1111,8 @@ export class AquariumCanvas {
         this.height,
         delta,
         this.decorRenderer.anemones,
-        surfaceY
+        surfaceY,
+        rocks
       );
       fish.update(delta, this.width, this.height, s.swimPace, surfaceY);
     }
@@ -1132,30 +1138,67 @@ export class AquariumCanvas {
     }
 
     for (const crab of this.crabs) {
-      crab.update(delta, this.width, this.height, this.foodManager.foods, this.getSandYBound);
+      crab.update(delta, this.width, this.height, this.foodManager.foods, this.getSandYBound, rocks, airstones);
     }
     for (const tcrab of this.trueCrabs) {
-      tcrab.update(delta, this.width, this.height, this.foodManager.foods, this.getSandYBound);
+      tcrab.update(delta, this.width, this.height, this.foodManager.foods, this.getSandYBound, rocks, airstones);
     }
     for (const shrimp of this.shrimps) {
-      shrimp.update(delta, this.width, this.height, this.foodManager.foods, this.getSandYBound);
+      shrimp.update(delta, this.width, this.height, this.foodManager.foods, this.getSandYBound, rocks, airstones);
     }
     for (const mantis of this.mantisShrimps) {
-      mantis.update(delta, this.width, this.height, this.foodManager.foods, this.getSandYBound);
+      mantis.update(delta, this.width, this.height, this.foodManager.foods, this.getSandYBound, rocks, airstones);
     }
     for (const nudi of this.nudibranchs) {
-      nudi.update(delta, this.width, this.height, this.foodManager.foods, this.getSandYBound);
+      nudi.update(delta, this.width, this.height, this.foodManager.foods, this.getSandYBound, rocks, airstones);
     }
     for (const star of this.starfishes) {
-      star.update(delta, this.width, this.height, this.foodManager.foods, this.getSandYBound);
+      star.update(delta, this.width, this.height, this.foodManager.foods, this.getSandYBound, rocks, airstones);
+    }
+
+    // Subtle sand silt puffs kicked up occasionally by scurrying crabs, shrimp & mantis shrimp
+    this.sandPuffTimer -= delta;
+    if (this.sandPuffTimer <= 0 && this.sandPuffs.length < 24) {
+      this.sandPuffTimer = 0.24;
+      const walkers = [...this.crabs, ...this.trueCrabs, ...this.shrimps, ...this.mantisShrimps];
+      for (let i = 0; i < walkers.length && this.sandPuffs.length < 24; i++) {
+        const g = walkers[i];
+        if (!g.isWalking || Math.abs(g.vel.x) < 0.14 || Math.random() > 0.32) continue;
+        this.sandPuffs.push({
+          x: g.pos.x - g.facing * (8 + Math.random() * 8) * g.scale,
+          y: g.pos.y + 6 + (Math.random() - 0.5) * 4,
+          vx: -g.facing * (6 + Math.random() * 8) + s.currentStrength * 4,
+          vy: -(10 + Math.random() * 12),
+          r: 1.5 + Math.random() * 2.2,
+          life: 0,
+          maxLife: 0.75 + Math.random() * 0.55,
+          isBack: g.depthLane < 0.35
+        });
+      }
+    }
+    for (let i = this.sandPuffs.length - 1; i >= 0; i--) {
+      const p = this.sandPuffs[i];
+      p.life += delta;
+      if (p.life >= p.maxLife) {
+        this.sandPuffs.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * delta;
+      p.y += p.vy * delta;
+      p.vx *= 0.96;
+      p.vy += 22 * delta; // gentle gravity settle back onto sand
+      p.r += delta * 1.4;
     }
 
     // Gentle cross-species separation keeps creatures from piling on top of one another
     this.resolveSoftOverlaps(delta, companions);
 
-    // Collect smooth velocity-coupled wake emitters from ALL swimmers so vegetation sways organically!
+    // Collect smooth velocity & depth-coupled wake emitters from swimmers AND bottom dwellers
     let wakeIdx = 0;
-    const pushWake = (entity: { pos: Vector2D; vel: Vector2D; species: { baseLength: number }; scale: number }) => {
+    const pushWake = (
+      entity: { pos: Vector2D; vel: Vector2D; species: { baseLength: number }; scale: number },
+      depthLayer: number
+    ) => {
       const r = Math.max(20, entity.species.baseLength * entity.scale * 0.55);
       if (wakeIdx < this.wakesBuffer.length) {
         const w = this.wakesBuffer[wakeIdx];
@@ -1164,15 +1207,26 @@ export class AquariumCanvas {
         w.vx = entity.vel.x;
         w.vy = entity.vel.y;
         w.radius = r;
+        w.depthLayer = depthLayer;
       } else {
-        this.wakesBuffer.push({ x: entity.pos.x, y: entity.pos.y, vx: entity.vel.x, vy: entity.vel.y, radius: r });
+        this.wakesBuffer.push({ x: entity.pos.x, y: entity.pos.y, vx: entity.vel.x, vy: entity.vel.y, radius: r, depthLayer });
       }
       wakeIdx++;
     };
-    for (let i = 0; i < this.fishes.length; i++) pushWake(this.fishes[i]);
+    for (let i = 0; i < this.fishes.length; i++) pushWake(this.fishes[i], this.fishes[i].depthLayer);
     for (let g = 0; g < companions.length; g++) {
       const group = companions[g];
-      for (let i = 0; i < group.length; i++) pushWake(group[i]);
+      for (let i = 0; i < group.length; i++) pushWake(group[i], group[i].depthLayer);
+    }
+    const groundGroups = [this.crabs, this.trueCrabs, this.shrimps, this.mantisShrimps, this.nudibranchs];
+    for (let g = 0; g < groundGroups.length; g++) {
+      const group = groundGroups[g];
+      for (let i = 0; i < group.length; i++) {
+        const e = group[i];
+        if (Math.abs(e.vel.x) > 0.05) {
+          pushWake(e, e.depthLane < 0.35 ? 0 : 2);
+        }
+      }
     }
     this.wakesBuffer.length = wakeIdx;
     this.decorRenderer.updateFlora(delta, this.wakesBuffer);
@@ -1358,7 +1412,7 @@ export class AquariumCanvas {
       ctx.fillRect(0, surfaceY, w, h - surfaceY);
     }
 
-    // 8b. Recessed Back & Mid Sand Terraces + Back Rocks/Coral/Driftwood (parallax floor depth!)
+    // 8b. Recessed Back & Mid Sand Terraces + Driftwood/Coral (parallax floor depth!)
     const backSandParallax = this.parallaxX * -4.2;
     this.decorRenderer.drawBackSandAndRocks(ctx, backSandParallax);
 
@@ -1375,8 +1429,6 @@ export class AquariumCanvas {
     for (const tcrab of this.trueCrabs) pushGround(tcrab);
     for (const shrimp of this.shrimps) pushGround(shrimp);
     for (const mantis of this.mantisShrimps) pushGround(mantis);
-    backGround.sort((a, b) => a.pos.y - b.pos.y);
-    frontGround.sort((a, b) => a.pos.y - b.pos.y);
 
     const drawGroundCreature = (entity: GroundCreature, isBack: boolean) => {
       const depthScale = getGroundDepthScale(entity.depthLane);
@@ -1395,15 +1447,44 @@ export class AquariumCanvas {
       ctx.restore();
     };
 
-    // 8c. Back-lane bottom dwellers walking on the recessed sand shelf behind the foreground ridge
-    for (let i = 0; i < backGround.length; i++) {
-      drawGroundCreature(backGround[i], true);
-    }
+    const drawSandPuffs = (isBackLayer: boolean) => {
+      if (this.sandPuffs.length === 0) return;
+      ctx.save();
+      for (let i = 0; i < this.sandPuffs.length; i++) {
+        const p = this.sandPuffs[i];
+        if (p.isBack !== isBackLayer) continue;
+        const alpha = (1 - p.life / p.maxLife) * (isBackLayer ? 0.22 : 0.34);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = theme.sandTopColor;
+        ctx.beginPath();
+        ctx.arc(p.x + (isBackLayer ? backSandParallax : 0), p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    };
 
-    // 9. Offscreen-Cached Foreground Sloping Sand Bed, Front Rocks, Gravel & Airstones
+    // 8c. Back-lane bottom dwellers & back rocks painter-sorted by grounded Y
+    type DepthDrawItem = { sortY: number; draw: () => void };
+    const backItems: DepthDrawItem[] = [];
+    for (let i = 0; i < this.decorRenderer.backRocks.length; i++) {
+      const rock = this.decorRenderer.backRocks[i];
+      backItems.push({
+        sortY: rock.baseY,
+        draw: () => this.decorRenderer.drawRockSprite(ctx, rock, backSandParallax)
+      });
+    }
+    for (let i = 0; i < backGround.length; i++) {
+      const c = backGround[i];
+      backItems.push({ sortY: c.pos.y, draw: () => drawGroundCreature(c, true) });
+    }
+    backItems.sort((a, b) => a.sortY - b.sortY);
+    for (let i = 0; i < backItems.length; i++) backItems[i].draw();
+    drawSandPuffs(true);
+
+    // 9. Offscreen-Cached Foreground Sloping Sand Bed, Gravel & Airstones
     this.decorRenderer.drawSandAndHardscape(ctx);
 
-    // 10. Perspective-Flattened Dancing Caustics RIGHT ON the Sand & Lower Rocks!
+    // 10. Perspective-Flattened Dancing Caustics RIGHT ON the Sand!
     this.causticsRenderer.drawSubstrateCaustics(
       ctx,
       w,
@@ -1439,10 +1520,29 @@ export class AquariumCanvas {
       }
     }
 
-    // 12. Mid/Front-lane Bottom Scavengers, Sea Slugs & Sea Stars (painter-sorted by Y)
-    for (let i = 0; i < frontGround.length; i++) {
-      drawGroundCreature(frontGround[i], false);
+    // 12. Foreground Rocks, Sea Anemones & Front-lane Bottom Dwellers (true painter-sorted depth!)
+    const frontItems: DepthDrawItem[] = [];
+    for (let i = 0; i < this.decorRenderer.frontRocks.length; i++) {
+      const rock = this.decorRenderer.frontRocks[i];
+      frontItems.push({
+        sortY: rock.baseY,
+        draw: () => this.decorRenderer.drawRockSprite(ctx, rock, 0)
+      });
     }
+    for (let i = 0; i < this.decorRenderer.anemones.length; i++) {
+      const anemone = this.decorRenderer.anemones[i];
+      frontItems.push({
+        sortY: anemone.rootY + 4,
+        draw: () => anemone.draw(ctx, this.totalTime, s.currentStrength, isBio)
+      });
+    }
+    for (let i = 0; i < frontGround.length; i++) {
+      const c = frontGround[i];
+      frontItems.push({ sortY: c.pos.y, draw: () => drawGroundCreature(c, false) });
+    }
+    frontItems.sort((a, b) => a.sortY - b.sortY);
+    for (let i = 0; i < frontItems.length; i++) frontItems[i].draw();
+    drawSandPuffs(false);
 
     // 13. Food Pellets & Crumbs
     this.foodManager.draw(ctx);
@@ -1474,8 +1574,8 @@ export class AquariumCanvas {
       }
     }
 
-    // 16. Foreground Anemones & Lush Plant Clusters (smooth spring-damper wake!)
-    this.decorRenderer.drawForegroundPlants(ctx, this.totalTime, [], s.currentStrength, isBio);
+    // 16. Lush Foreground Plant Clusters (anemones already depth-sorted in Step 12!)
+    this.decorRenderer.drawForegroundPlants(ctx, this.totalTime, [], s.currentStrength, isBio, false);
 
     // 16b. Subtle soft-focus foreground corner foliage framing (depth parallax!)
     this.decorRenderer.drawForegroundFrame(ctx, this.parallaxX * 8);

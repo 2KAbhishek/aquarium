@@ -46,7 +46,8 @@ export class FoodManager {
     delta: number,
     tankHeight: number,
     currentStrength: number = 0.85,
-    getSandY?: (x: number) => number
+    getSandY?: (x: number) => number,
+    rocks?: { x: number; topY: number; baseY: number; rx: number; isBack: boolean }[]
   ): void {
     // 1. Sinking food
     for (let i = this.foods.length - 1; i >= 0; i--) {
@@ -65,6 +66,24 @@ export class FoodManager {
       f.x += (f.vx + lateralDrift) * delta * 45;
       f.y += f.vy * delta * 42;
       f.vx *= 0.98;
+
+      // Gently deflect falling pellets off curved boulder tops so food rolls down beside stones
+      if (rocks && f.vy > 0) {
+        for (let rIdx = 0; rIdx < rocks.length; rIdx++) {
+          const rock = rocks[rIdx];
+          if (rock.isBack) continue;
+          const dx = f.x - rock.x;
+          if (Math.abs(dx) >= rock.rx * 0.92) continue;
+          const domeFrac = dx / (rock.rx * 0.92);
+          const surfaceY = rock.topY + domeFrac * domeFrac * (rock.baseY - rock.topY) * 0.65;
+          if (f.y >= surfaceY && f.y < rock.baseY - 4) {
+            const slideDir = dx >= 0 ? 1 : -1;
+            f.y = surfaceY;
+            f.vx += slideDir * 0.55 * delta * 18;
+            break;
+          }
+        }
+      }
 
       if (f.y >= sandFloor) {
         f.y = sandFloor;

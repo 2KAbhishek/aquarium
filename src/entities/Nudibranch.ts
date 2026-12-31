@@ -8,7 +8,10 @@ import {
   isPointInRadius,
   seekAndEatGroundFood,
   drawGroundShadow,
-  getGroundLaneY
+  getGroundLaneY,
+  resolveGroundObstacles,
+  GroundRockCollider,
+  AirstoneSpot
 } from './EntityUtils.ts';
 
 /**
@@ -66,7 +69,9 @@ export class Nudibranch {
     w: number,
     h: number,
     foods: FoodPellet[],
-    getSandY?: (x: number) => number
+    getSandY?: (x: number) => number,
+    rocks?: GroundRockCollider[],
+    airstones?: AirstoneSpot[]
   ): void {
     const dt = Math.min(0.05, delta);
     const baseSand = getSandY ? getSandY(this.pos.x) : h - 150;
@@ -121,6 +126,23 @@ export class Nudibranch {
     } else {
       this.crawlPhase += dt * 1.8;
     }
+
+    const resolved = resolveGroundObstacles(
+      this.pos,
+      this.vel,
+      this.depthLane,
+      this.depthTarget,
+      baseSand,
+      rocks,
+      airstones,
+      20 * this.scale,
+      dt,
+      w,
+      pad
+    );
+    this.depthLane = resolved.depthLane;
+    this.depthTarget = resolved.depthTarget;
+    this.pos.y = getGroundLaneY(getSandY ? getSandY(this.pos.x) : h - 150, this.depthLane) + 2;
 
     this.facing = this.targetFacing;
     if (this.heartTimer > 0) this.heartTimer -= dt;

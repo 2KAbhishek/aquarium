@@ -17,13 +17,38 @@ export class BoidsManager {
     tankHeight: number,
     delta: number,
     anemones?: { rootX: number; rootY: number }[],
-    surfaceY: number = 28
+    surfaceY: number = 28,
+    rocks?: { x: number; topY: number; baseY: number; rx: number; isBack: boolean }[]
   ): void {
     const steer = new Vector2D(0, 0);
 
     // 1. Boundary soft steering
     const boundarySteer = this.steerBoundaries(fish, tankWidth, tankHeight, surfaceY);
     steer.add(boundarySteer.mult(2.4));
+
+    // 1b. Gentle rock-contour avoidance so swimmers gracefully arc over boulders
+    if (rocks && rocks.length > 0) {
+      const lookX = fish.pos.x + fish.vel.x * 20;
+      const lookY = fish.pos.y + fish.vel.y * 16;
+      const fishR = fish.species.baseLength * fish.scale * 0.32;
+      for (let i = 0; i < rocks.length; i++) {
+        const rock = rocks[i];
+        // Far fish only respect back rocks; mid/front fish respect foreground rocks
+        if (fish.depthLayer === 0 && !rock.isBack) continue;
+        if (fish.depthLayer > 0 && rock.isBack) continue;
+
+        const rxPad = rock.rx + fishR + 14;
+        const dx = lookX - rock.x;
+        if (Math.abs(dx) >= rxPad) continue;
+        const crestY = rock.topY - fishR - 10;
+        if (lookY > crestY && lookY < rock.baseY + 12) {
+          const hProx = 1 - Math.abs(dx) / rxPad;
+          const vProx = Math.min(1, (lookY - crestY) / Math.max(24, rock.baseY - crestY));
+          steer.y -= (0.9 + vProx * 1.4) * hProx;
+          steer.x += (dx >= 0 ? 1 : -1) * 0.38 * hProx;
+        }
+      }
+    }
 
     // 2. Schooling (Flocking) if this species schools
     if (fish.species.schooling) {

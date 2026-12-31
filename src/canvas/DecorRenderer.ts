@@ -12,16 +12,39 @@ interface RockDef {
   isBack: boolean;
 }
 
+export interface GroundObstacle {
+  x: number;
+  y: number;
+  baseY: number;
+  topY: number;
+  rx: number;
+  ry: number;
+  isBack: boolean;
+}
+
+export interface RockSprite extends GroundObstacle {
+  w: number;
+  h: number;
+  canvas: HTMLCanvasElement;
+  drawX: number;
+  drawY: number;
+  drawW: number;
+  drawH: number;
+}
+
 /**
  * Offscreen-cached realistic aquascape & substrate renderer.
- * Draws sloping multi-layered grained sand, sculpted asymmetric river stones / reef rocks,
- * organic branching mangrove driftwood with velvety moss, ceramic airstones, and layered flora.
+ * Draws sloping multi-layered grained sand, sculpted asymmetric river stones / reef rocks
+ * (cached per-rock for true painter-sorted depth occlusion), organic branching mangrove
+ * driftwood with velvety moss, ceramic airstones, and layered flora.
  */
 export class DecorRenderer {
   public backgroundPlants: PlantStalk[] = [];
   public foregroundPlants: PlantStalk[] = [];
   public anemones: SeaAnemone[] = [];
   public airstoneXRatios: number[] = [0.21, 0.78];
+  public backRocks: RockSprite[] = [];
+  public frontRocks: RockSprite[] = [];
 
   private substrateCanvas: HTMLCanvasElement;
   private backSandCanvas: HTMLCanvasElement;
@@ -414,10 +437,16 @@ export class DecorRenderer {
       );
     }
 
-    // Back rocks on backSandCanvas (so back-lane bottom creatures walk cleanly around/in front of them!)
+    // Cache rocks as individual offscreen sprites so creatures can be painter-sorted behind & in front!
+    this.backRocks = [];
+    this.frontRocks = [];
     for (const r of rocks) {
-      if (r.isBack) this.drawSculptedRock(bctx, r, theme, style);
+      const sprite = this.createRockSprite(r, theme, style);
+      if (r.isBack) this.backRocks.push(sprite);
+      else this.frontRocks.push(sprite);
     }
+    this.backRocks.sort((a, b) => a.baseY - b.baseY);
+    this.frontRocks.sort((a, b) => a.baseY - b.baseY);
 
     // Branching mangrove driftwood in River style (randomized positions & scales)
     if (style === 'river') {
@@ -573,6 +602,61 @@ export class DecorRenderer {
       ctx.fill();
       ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
       ctx.fillRect(ax - 10, ay - 4, 20, 2);
+    }
+  }
+
+  private createRockSprite(
+    r: RockDef,
+    theme: TankThemeConfig,
+    style: AquascapeStyle
+  ): RockSprite {
+    const padX = Math.ceil(Math.hypot(r.w, r.h) * 0.65 + 22);
+    const padTop = Math.ceil(Math.hypot(r.w, r.h) * 0.72 + 22);
+    const padBot = Math.ceil(Math.hypot(r.w, r.h) * 0.56 + 24);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(2, padX * 2);
+    canvas.height = Math.max(2, padTop + padBot);
+    const rctx = canvas.getContext('2d');
+    if (rctx) {
+      this.drawSculptedRock(rctx, { ...r, x: padX, y: padTop }, theme, style);
+    }
+
+    const baseY = r.y + Math.min(20, r.h * 0.24);
+    const topY = r.y - r.h * 0.74;
+    const rx = r.w * 0.44;
+    const ry = Math.max(12, Math.min(20, r.h * 0.22));
+    return {
+      x: r.x,
+      y: r.y,
+      w: r.w,
+      h: r.h,
+      baseY,
+      topY,
+      rx,
+      ry,
+      isBack: r.isBack,
+      canvas,
+      drawX: r.x - padX,
+      drawY: r.y - padTop,
+      drawW: canvas.width,
+      drawH: canvas.height
+    };
+  }
+
+  public getGroundObstacles(): GroundObstacle[] {
+    return [...this.backRocks, ...this.frontRocks];
+  }
+
+  public getAirstonePositions(): { x: number; y: number; radius: number }[] {
+    return this.airstoneXRatios.map((ratio) => {
+      const x = this.width * ratio;
+      return { x, y: this.getSandY(x, this.height, this.width) - 1, radius: 18 };
+    });
+  }
+
+  public drawRockSprite(ctx: CanvasRenderingContext2D, rock: RockSprite, offsetX: number = 0): void {
+    if (rock.canvas.width > 1 && rock.canvas.height > 1) {
+      ctx.drawImage(rock.canvas, rock.drawX + offsetX, rock.drawY, rock.drawW, rock.drawH);
     }
   }
 
@@ -834,14 +918,27 @@ export class DecorRenderer {
       this.backgroundPlants.push(new PlantStalk(x, rootY, plantH, 'background', variety));
     }
 
-    // Randomized foreground anchor rosettes nestled beside rocks
+    const nudgeOffRock = (rawX: number, extraPad: number): number => {
+      let nx = rawX;
+      for (const rock of this.frontRocks) {
+        const dx = nx - rock.x;
+        const minGap = rock.rx * 0.9 + extraPad;
+        if (Math.abs(dx) < minGap) {
+          const dir = dx >= 0 ? 1 : -1;
+          nx = rock.x + dir * minGap;
+        }
+      }
+      return Math.max(24, Math.min(width - 24, nx));
+    };
+
+    // Randomized foreground anchor rosettes nestled beside rocks on sand (never floating across stone faces)
     const fgRatios = style === 'zen' ? [0.18, 0.82] : [0.06, 0.14, 0.28, 0.72, 0.85, 0.93];
     const targetFg = Math.max(1, Math.round(fgRatios.length * Math.min(1.25, effectiveDensity) * (0.8 + rand() * 0.35)));
 
     for (let i = 0; i < targetFg; i++) {
       const slot = fgRatios[Math.floor(rand() * fgRatios.length)];
       const ratio = slot + (rand() - 0.5) * 0.07;
-      const x = Math.max(16, Math.min(width - 16, width * ratio));
+      const x = nudgeOffRock(Math.max(16, Math.min(width - 16, width * ratio)), 14);
       const rootY = this.getSandY(x, height, width) + 8;
       const variety: FoliageType =
         style === 'reef' ? 'soft-coral' : rand() > 0.32 ? 'amazon-sword' : 'vallisneria';
@@ -849,13 +946,13 @@ export class DecorRenderer {
       this.foregroundPlants.push(new PlantStalk(x, rootY, plantH, 'foreground', variety));
     }
 
-    // Living Sea Anemones (randomized placement & count; fewer on compact portrait phones)
+    // Living Sea Anemones (randomized placement & count; nestled beside rocks rather than inside them)
     if (style !== 'zen') {
-      const a1x = width * (0.16 + rand() * 0.18);
-      const a2x = width * (0.66 + rand() * 0.18);
-      this.anemones.push(new SeaAnemone(a1x, this.getSandY(a1x, height, width) + 2, (style === 'reef' ? 0.92 : 0.72) + rand() * 0.26));
+      const a1x = nudgeOffRock(width * (0.16 + rand() * 0.18), 18);
+      const a2x = nudgeOffRock(width * (0.66 + rand() * 0.18), 18);
+      this.anemones.push(new SeaAnemone(a1x, this.getSandY(a1x, height, width) + 1, (style === 'reef' ? 0.92 : 0.72) + rand() * 0.26));
       if (width >= 520 && (style === 'reef' || rand() < 0.4)) {
-        this.anemones.push(new SeaAnemone(a2x, this.getSandY(a2x, height, width) + 2, 0.78 + rand() * 0.28));
+        this.anemones.push(new SeaAnemone(a2x, this.getSandY(a2x, height, width) + 1, 0.78 + rand() * 0.28));
       }
     }
   }
@@ -1008,10 +1105,13 @@ export class DecorRenderer {
     time: number,
     fishPositions: Vector2D[],
     currentStrength: number = 0.85,
-    isBio: boolean = false
+    isBio: boolean = false,
+    includeAnemones: boolean = true
   ): void {
-    for (let i = 0; i < this.anemones.length; i++) {
-      this.anemones[i].draw(ctx, time, currentStrength, isBio);
+    if (includeAnemones) {
+      for (let i = 0; i < this.anemones.length; i++) {
+        this.anemones[i].draw(ctx, time, currentStrength, isBio);
+      }
     }
     for (let i = 0; i < this.foregroundPlants.length; i++) {
       this.foregroundPlants[i].draw(ctx, time, fishPositions, currentStrength, isBio);

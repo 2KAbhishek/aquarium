@@ -7,7 +7,10 @@ import {
   drawSelectionReticle,
   isPointInRadius,
   drawGroundShadow,
-  getGroundLaneY
+  getGroundLaneY,
+  resolveGroundObstacles,
+  GroundRockCollider,
+  AirstoneSpot
 } from './EntityUtils.ts';
 
 /**
@@ -58,7 +61,9 @@ export class Starfish {
     w: number,
     h: number,
     _foods?: FoodPellet[],
-    getSandY?: (x: number) => number
+    getSandY?: (x: number) => number,
+    rocks?: GroundRockCollider[],
+    airstones?: AirstoneSpot[]
   ): void {
     const dt = Math.min(0.05, delta);
     this.phase += dt * 0.85;
@@ -85,7 +90,22 @@ export class Starfish {
     }
 
     const baseSand = getSandY ? getSandY(this.pos.x) : h - 150;
-    this.pos.y = getGroundLaneY(baseSand, this.depthLane) + 1;
+    const resolved = resolveGroundObstacles(
+      this.pos,
+      this.vel,
+      this.depthLane,
+      this.depthTarget,
+      baseSand,
+      rocks,
+      airstones,
+      20 * this.scale,
+      dt,
+      w,
+      pad
+    );
+    this.depthLane = resolved.depthLane;
+    this.depthTarget = resolved.depthTarget;
+    this.pos.y = getGroundLaneY(getSandY ? getSandY(this.pos.x) : h - 150, this.depthLane) + 1;
     this.facing = this.dir;
   }
 

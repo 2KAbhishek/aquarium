@@ -8,7 +8,10 @@ import {
   isPointInRadius,
   seekAndEatGroundFood,
   drawGroundShadow,
-  getGroundLaneY
+  getGroundLaneY,
+  resolveGroundObstacles,
+  GroundRockCollider,
+  AirstoneSpot
 } from './EntityUtils.ts';
 
 /**
@@ -67,7 +70,9 @@ export class CoralShrimp {
     w: number,
     h: number,
     foods: FoodPellet[],
-    getSandY?: (x: number) => number
+    getSandY?: (x: number) => number,
+    rocks?: GroundRockCollider[],
+    airstones?: AirstoneSpot[]
   ): void {
     const dt = Math.min(0.05, delta);
     const baseSand = getSandY ? getSandY(this.pos.x) : h - 150;
@@ -123,6 +128,26 @@ export class CoralShrimp {
     } else {
       this.legPhase += dt * 3.8; // Subtle pleopod ripple even while perched
     }
+
+    const resolved = resolveGroundObstacles(
+      this.pos,
+      this.vel,
+      this.depthLane,
+      this.depthTarget,
+      baseSand,
+      rocks,
+      airstones,
+      23 * this.scale,
+      dt,
+      w,
+      pad
+    );
+    this.depthLane = resolved.depthLane;
+    this.depthTarget = resolved.depthTarget;
+    if (resolved.nearRock && !this.isWalking && !groundSeek.isSeeking) {
+      this.walkTimer = Math.min(6.0, this.walkTimer + dt * 0.2);
+    }
+    this.pos.y = getGroundLaneY(getSandY ? getSandY(this.pos.x) : h - 150, this.depthLane) + 2;
 
     this.facing = this.targetFacing;
     if (this.heartTimer > 0) this.heartTimer -= dt;

@@ -8,7 +8,10 @@ import {
   isPointInRadius,
   seekAndEatGroundFood,
   drawGroundShadow,
-  getGroundLaneY
+  getGroundLaneY,
+  resolveGroundObstacles,
+  GroundRockCollider,
+  AirstoneSpot
 } from './EntityUtils.ts';
 
 /**
@@ -66,7 +69,9 @@ export class TrueCrab {
     w: number,
     h: number,
     foods: FoodPellet[],
-    getSandY?: (x: number) => number
+    getSandY?: (x: number) => number,
+    rocks?: GroundRockCollider[],
+    airstones?: AirstoneSpot[]
   ): void {
     const dt = Math.min(0.05, delta);
     const baseSand = getSandY ? getSandY(this.pos.x) : h - 150;
@@ -120,6 +125,26 @@ export class TrueCrab {
       this.depthLane += (this.depthTarget - this.depthLane) * Math.min(1, dt * 0.42);
       this.legPhase += dt * 11.0;
     }
+
+    const resolved = resolveGroundObstacles(
+      this.pos,
+      this.vel,
+      this.depthLane,
+      this.depthTarget,
+      baseSand,
+      rocks,
+      airstones,
+      26 * this.scale,
+      dt,
+      w,
+      pad
+    );
+    this.depthLane = resolved.depthLane;
+    this.depthTarget = resolved.depthTarget;
+    if (resolved.nearRock && !this.isWalking && !seek.isSeeking) {
+      this.walkTimer = Math.min(5.5, this.walkTimer + dt * 0.22);
+    }
+    this.pos.y = getGroundLaneY(getSandY ? getSandY(this.pos.x) : h - 150, this.depthLane) + 2;
 
     this.facing = this.targetFacing;
     if (this.heartTimer > 0) this.heartTimer -= dt;

@@ -11,6 +11,7 @@ export interface WakeEmitter {
   vx: number;
   vy: number;
   radius: number;
+  depthLayer?: number;
 }
 
 /**
@@ -35,7 +36,7 @@ export class PlantStalk {
   // Smooth spring-damper fluid wake state (eliminates sudden snapping!)
   private wakeOffset: number = 0;
   private wakeVel: number = 0;
-  private wakeImpactY: number = 0.5; // normalized height (0 root -> 1 tip) where fish passed
+  private wakeImpactY: number = 0.5; // normalized height (0 root -> 1 tip) where creature passed
 
   constructor(
     rootX: number,
@@ -110,7 +111,16 @@ export class PlantStalk {
   }
 
   /**
-   * Advances the damped underwater spring driven by smooth velocity-coupled creature wakes.
+   * Localized bend profile along a blade (0 root -> 1 tip) peaking near wakeImpactY.
+   */
+  private bendFactor(p: number): number {
+    const d = p - this.wakeImpactY;
+    const localBump = Math.exp(-d * d * 5.2);
+    return p * (0.55 + localBump * 0.72);
+  }
+
+  /**
+   * Advances the damped underwater spring driven by smooth depth-coupled creature wakes.
    */
   public updateWake(delta: number, wakes: WakeEmitter[]): void {
     const dt = Math.min(0.05, Math.max(0.001, delta));
@@ -124,35 +134,46 @@ export class PlantStalk {
     for (let i = 0; i < wakes.length; i++) {
       const w = wakes[i];
       const dy = this.rootY - w.y;
-      if (dy < -20 || dy > this.height + 36) continue;
+      if (dy < -28 || dy > this.height + 36) continue;
 
       const reach = Math.max(66, w.radius + 36);
       const dx = this.rootX - w.x;
       if (Math.abs(dx) > reach) continue;
 
+      // Couple wake strength naturally by depth layer (far fish mainly sway background plants,
+      // foreground/bottom creatures mainly brush foreground plants!)
+      let layerWeight = 1.0;
+      if (w.depthLayer !== undefined) {
+        if (this.layer === 'background') {
+          layerWeight = w.depthLayer === 0 ? 1.0 : w.depthLayer === 1 ? 0.52 : 0.28;
+        } else {
+          layerWeight = w.depthLayer === 0 ? 0.2 : w.depthLayer === 1 ? 0.72 : 1.0;
+        }
+      }
+
       // Smooth Gaussian spatial falloff (C∞ continuous — zero snapping at boundaries!)
       const u = dx / reach;
       const gauss = Math.exp(-u * u * 3.1);
-      const hFrac = Math.max(0.1, Math.min(1, dy / Math.max(1, this.height)));
+      const hFrac = Math.max(0.08, Math.min(1, dy / Math.max(1, this.height)));
       const verticalWeight = Math.sin(hFrac * Math.PI * 0.85) * 0.8 + 0.25;
 
-      // 1. Slipstream drag along fish's actual swim direction (smoothly parts in velocity direction!)
+      // 1. Slipstream drag along creature's actual swim/walk direction
       const dragForce = w.vx * 22.0 * gauss * verticalWeight;
 
       // 2. Smooth zero-crossing bow wave push (equals 0 cleanly at dx=0, never jumps sign!)
       const bowForce = u * 18.0 * gauss * verticalWeight;
 
-      const mag = (w.radius / 34);
-      targetImpulse += (dragForce + bowForce) * Math.min(1.6, Math.max(0.45, mag));
+      const mag = w.radius / 34;
+      targetImpulse += (dragForce + bowForce) * Math.min(1.6, Math.max(0.45, mag)) * layerWeight;
 
-      const wAmt = gauss * (Math.abs(w.vx) + 0.6);
+      const wAmt = gauss * (Math.abs(w.vx) + 0.6) * layerWeight;
       weightedY += hFrac * wAmt;
       totalW += wAmt;
     }
 
     if (totalW > 0.01) {
       const targetY = weightedY / totalW;
-      this.wakeImpactY += (targetY - this.wakeImpactY) * Math.min(1, dt * 4.0);
+      this.wakeImpactY += (targetY - this.wakeImpactY) * Math.min(1, dt * 4.5);
     }
 
     // Clamp max fluid impulse for calm, natural maximum bend
@@ -190,6 +211,13 @@ export class PlantStalk {
       ctx.globalAlpha = isBio ? 0.55 : 0.66;
     } else {
       ctx.globalAlpha = isBio ? 0.72 : 0.92;
+      // Subtle grounded root-crown AO shadow anchoring foreground flora into sand
+      ctx.save();
+      ctx.fillStyle = isBio ? 'rgba(4, 12, 22, 0.34)' : 'rgba(8, 18, 16, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(this.rootX, this.rootY + 2, this.variety === 'amazon-sword' ? 22 : 15, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     if (this.variety === 'vallisneria') {
@@ -218,6 +246,8 @@ export class PlantStalk {
   ): void {
     const baseW = this.layer === 'foreground' ? 6.5 : 4.6;
     const baseDrift = 14 * swayScale; // gentle right current lean
+    const midBend = this.bendFactor(0.52);
+    const tipBend = this.bendFactor(1.0);
 
     for (let i = 0; i < this.bladeOffsets.length; i++) {
       const b = this.bladeOffsets[i];
@@ -226,8 +256,8 @@ export class PlantStalk {
       const rx = this.rootX + b.dx;
       const ry = this.rootY;
 
-      const sway1 = Math.sin(t * 1.15 + this.waveOffset + b.phase) * this.swayAmplitude * 0.45 * swayScale + baseDrift * 0.45 + fishPushX * 0.4;
-      const sway2 = Math.sin(t * 1.15 + this.waveOffset + b.phase - 1.1) * this.swayAmplitude * 0.9 * swayScale + baseDrift + fishPushX;
+      const sway1 = Math.sin(t * 1.15 + this.waveOffset + b.phase) * this.swayAmplitude * 0.45 * swayScale + baseDrift * 0.45 + fishPushX * midBend;
+      const sway2 = Math.sin(t * 1.15 + this.waveOffset + b.phase - 1.1) * this.swayAmplitude * 0.9 * swayScale + baseDrift + fishPushX * tipBend;
 
       const mx = rx + b.curve * h * 0.25 + sway1;
       const my = ry - h * 0.52;
@@ -245,6 +275,7 @@ export class PlantStalk {
       ctx.fill();
 
       // Subtle translucent edge highlight catching top light
+      ctx.save();
       ctx.beginPath();
       ctx.moveTo(rx - w * 0.15, ry - 4);
       ctx.quadraticCurveTo(mx - w * 0.12, my, tx, ty + 2);
@@ -252,7 +283,7 @@ export class PlantStalk {
       ctx.globalAlpha *= 0.65;
       ctx.lineWidth = 1.0;
       ctx.stroke();
-      ctx.globalAlpha /= 0.65;
+      ctx.restore();
     }
   }
 
@@ -273,7 +304,7 @@ export class PlantStalk {
       const ry = this.rootY;
 
       const baseAngle = -Math.PI * 0.5 + b.curve * 0.78;
-      const sway = Math.sin(t * 1.1 + this.waveOffset + b.phase) * 0.08 * swayScale + (fishPushX * 0.008);
+      const sway = Math.sin(t * 1.1 + this.waveOffset + b.phase) * 0.08 * swayScale + (fishPushX * 0.014 * this.bendFactor(0.75));
       const ang = baseAngle + sway;
 
       const nx = -Math.sin(ang);
@@ -283,7 +314,7 @@ export class PlantStalk {
 
       const petiole = len * 0.22;
       const midDist = len * 0.58;
-      const tipX = rx + dx * len + Math.sin(t * 1.3 + b.phase) * 4 * swayScale;
+      const tipX = rx + dx * len + Math.sin(t * 1.3 + b.phase) * 4 * swayScale + fishPushX * 0.22 * this.bendFactor(1.0);
       const tipY = ry + dy * len;
 
       const pStartX = rx + dx * petiole;
@@ -345,21 +376,25 @@ export class PlantStalk {
         const sway =
           Math.sin(t * 1.2 + this.waveOffset + b.phase + p * 1.9) * Math.pow(p, 1.35) * this.swayAmplitude * 0.7 * swayScale +
           baseDrift * p +
-          fishPushX * p;
+          fishPushX * this.bendFactor(p);
         pts.push({
           x: rx + b.curve * h * 0.22 * p + sway,
           y: ry - h * p
         });
       }
 
-      // Thin organic stem
+      // Smooth organic quadratic stem reaching all the way to the tip
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i++) {
-        ctx.lineTo(pts[i].x, pts[i].y);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const xc = (pts[i].x + pts[i + 1].x) * 0.5;
+        const yc = (pts[i].y + pts[i + 1].y) * 0.5;
+        ctx.quadraticCurveTo(pts[i].x, pts[i].y, xc, yc);
       }
+      ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
       ctx.strokeStyle = this.primaryColor;
       ctx.lineWidth = this.layer === 'foreground' ? 2.2 : 1.5;
+      ctx.lineCap = 'round';
       ctx.stroke();
 
       // Layered pairs of soft lanceolate leaflets transitioning toward sunlit tip color
@@ -414,7 +449,7 @@ export class PlantStalk {
         const sway =
           Math.sin(t * 0.95 + this.waveOffset + b.phase + p * 2.2) * Math.pow(p, 1.3) * this.swayAmplitude * swayScale +
           baseDrift * p +
-          fishPushX * p;
+          fishPushX * this.bendFactor(p);
         pts.push({
           x: rx + b.curve * h * 0.16 * p + sway,
           y: ry - h * p
@@ -423,11 +458,12 @@ export class PlantStalk {
 
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i++) {
-        const xc = (pts[i - 1].x + pts[i].x) * 0.5;
-        const yc = (pts[i - 1].y + pts[i].y) * 0.5;
-        ctx.quadraticCurveTo(pts[i - 1].x, pts[i - 1].y, xc, yc);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const xc = (pts[i].x + pts[i + 1].x) * 0.5;
+        const yc = (pts[i].y + pts[i + 1].y) * 0.5;
+        ctx.quadraticCurveTo(pts[i].x, pts[i].y, xc, yc);
       }
+      ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
       ctx.strokeStyle = this.primaryColor;
       ctx.lineWidth = this.layer === 'foreground' ? 3.2 : 2.2;
       ctx.lineCap = 'round';
@@ -556,9 +592,10 @@ export class SeaAnemone {
     const reach = 58 * this.scale;
     for (let i = 0; i < wakes.length; i++) {
       const w = wakes[i];
+      if (w.depthLayer === 0) continue; // Far background swimmers don't brush foreground anemones
       const dx = this.rootX - w.x;
       const dy = this.rootY - 26 * this.scale - w.y;
-      if (Math.abs(dx) > reach || Math.abs(dy) > 52 * this.scale) continue;
+      if (Math.abs(dx) > reach || Math.abs(dy) > 54 * this.scale) continue;
       const u = dx / reach;
       const gauss = Math.exp(-u * u * 3.0);
       impulse += (w.vx * 16.0 + u * 10.0) * gauss;
